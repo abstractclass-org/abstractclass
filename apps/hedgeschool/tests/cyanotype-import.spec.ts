@@ -17,7 +17,8 @@ import { writePosition } from "../../cyanotype/src/lib/game/position.ts";
 import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
 import type { SitePosition } from "../../cyanotype/src/lib/board/position.ts";
 import { BOARD_AT_KEY, LAST_REVIEW_KEY } from "../../cyanotype/src/lib/site.ts";
-import { CYANOTYPE, ILLEGAL, ILLEGAL_MOVE, MOVES, REFUSED, keptGame, noReview, testRecord, toolLink } from "./cyanotype-review.ts";
+import { CYANOTYPE, ILLEGAL, ILLEGAL_MOVE, MOVES, REFUSED, keptGame, noReview, reviewOpened, siteLink, testRecord,
+         toolLink } from "./cyanotype-review.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { blockStorage, expectTabReview, fillStorage } from "./not-kept.ts";
 
@@ -27,8 +28,6 @@ const boardAt = (at?: number, record = testRecord()) => parseRecord(record).move
 const local = (page: Page, key: string) => page.evaluate(k => localStorage.getItem(k), key);
 /** The page's address has no game: the import page takes it out at once. */
 const noHash = (page: Page) => expect.poll(() => new URL(page.url()).hash).toBe("");
-/** Another site's link to the import page, with these parameters after the `#`. */
-const siteLink = (params: Record<string, string>) => new URL(`/import#${new URLSearchParams(params)}`, CYANOTYPE).href;
 /** A tool's game on the Analysis board: the choice once the engine has checked the record, then the board. */
 async function analyze(page: Page, link: string) {
   await page.goto(link);
@@ -68,10 +67,7 @@ test.describe("with the engine's files", () => {
     await expect(page.getByText("Move 5 is the second move of turn 3 in the record.")).toBeVisible();
     await page.getByRole("button", { name: "Review the game" }).click();
     // The import page keeps the record in the player's games with its check, then the review opens it by its id
-    await page.waitForURL(url => url.pathname === "/review" && url.hash.startsWith(`#game=review-${MOVES}-`), { timeout: 120_000 });
-    // The review's address comes first, then the page loads: a read during the load answers nothing
-    await expect.poll(() => local(page, LAST_REVIEW_KEY).catch(() => null), { timeout: 60_000 })
-      .toMatch(new RegExp(`^review-${MOVES}-`));
+    const id = await reviewOpened(page);
     await expect(page.getByRole("alert")).toHaveCount(0);
     const holdsRecord = (address: string) => {
       const url = new URL(address);
@@ -81,7 +77,6 @@ test.describe("with the engine's files", () => {
     // The rules checked the game once on the import page, in one worker, and the kept record has the check's marks
     const workers = await page.evaluate(() => sessionStorage.getItem("test-workers:/import"));
     expect(workers, "the import page's workers").toBe("1");
-    const id = new URLSearchParams(new URL(page.url()).hash.slice(1)).get("game")!;
     expect(parseRecord(String((await keptGame(page, id)).record)).marked).toEqual(parseRecord(testRecord()).marked);
     // The game is in the Review tab's list of the player's games, once, as on Hedge School
     await page.goto(new URL("/review", CYANOTYPE).href);
@@ -95,11 +90,8 @@ test.describe("with the engine's files", () => {
     await page.goto(siteLink({ record: testRecord(), save: "https://www.enclosuregame.com/cyanotype/save" }));
     // No click: the import page keeps the game and opens its review by its id, so the record leaves the address. (The
     // page can open the review before a poll sees its empty `#`.)
-    await page.waitForURL(url => url.pathname === "/review" && url.hash.startsWith(`#game=review-${MOVES}-`), { timeout: 120_000 });
-    await expect.poll(() => local(page, LAST_REVIEW_KEY).catch(() => null), { timeout: 60_000 })
-      .toMatch(new RegExp(`^review-${MOVES}-`));
+    const id = await reviewOpened(page);
     await expect(page.getByRole("alert")).toHaveCount(0);
-    const id = new URLSearchParams(new URL(page.url()).hash.slice(1)).get("game")!;
     expect((await keptGame(page, id)).partner, "the game keeps no partner").toBeUndefined();
   });
 

@@ -15,7 +15,7 @@ import { analysisKey, readAnalysisKey, readable } from "../../../packages/analys
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
 import { reviewLink } from "../../cyanotype/src/lib/game/share.ts";
-import { DISPLAY_KEY, ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
+import { DISPLAY_KEY, ENGINE_KEY, LAST_REVIEW_KEY } from "../../cyanotype/src/lib/site.ts";
 import { OTHER_STORED, STORED, TEST_GAME, TURNS, WHOLE_STORED, readStored, testRecord } from "./cyanotype-fixture.ts";
 import { countEngineWork, engineWork, expectNoSearch } from "./engine-work.ts";
 import { loadReviewFile, type ReviewFileInput } from "./review-file.ts";
@@ -55,6 +55,19 @@ export function toolLink(more: { tool?: string; v?: string; at?: number; record?
   const { tool = "bookmarklet", v = String(BOOKMARK_VERSION), at, record = testRecord() } = more;
   return new URL("/import#" + new URLSearchParams({ tool, v, site: "strategyjam.org", ...(at === undefined ? {} : { at: String(at) }), record }),
                  CYANOTYPE).href;
+}
+
+/** Another site's link to the import page, with these parameters after the `#`: `record`, `save`, `from`. */
+export const siteLink = (params: Record<string, string>) => new URL(`/import#${new URLSearchParams(params)}`, CYANOTYPE).href;
+
+/** Waits until the import page has kept the test game and its review has opened by the game's id, and answers the id. The
+ *  review's address comes first, then the page loads, and keeps the game as the last review. */
+export async function reviewOpened(page: Page): Promise<string> {
+  const id = `review-${MOVES}-`;
+  await page.waitForURL(url => url.pathname === "/review" && url.hash.startsWith(`#game=${id}`), { timeout: 120_000 });
+  await page.waitForFunction(([key, start]) => localStorage.getItem(key)?.startsWith(start), [LAST_REVIEW_KEY, id] as const,
+                             { timeout: 60_000, polling: 100 });
+  return new URLSearchParams(new URL(page.url()).hash.slice(1)).get("game")!;
 }
 
 /** The Analysis board on a position of more views: the practice bot's test position

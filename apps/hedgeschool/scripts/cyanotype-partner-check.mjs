@@ -19,8 +19,7 @@
 import { chromium } from "@playwright/test";
 import { checkLaunch } from "./edge.mjs";
 import config from "../playwright.config.ts";
-import { LAST_REVIEW_KEY } from "../../cyanotype/src/lib/site.ts";
-import { CYANOTYPE, LITE, MOVES, STORED, engineWork, keepSettings, keptGame, storeReview,
+import { CYANOTYPE, LITE, STORED, engineWork, keepSettings, keptGame, reviewOpened, siteLink, storeReview,
          testRecord } from "../tests/cyanotype-review.ts";
 import { EARLIER_REVIEWED, earlierReview } from "../tests/review-file.ts";
 
@@ -28,7 +27,7 @@ if (!CYANOTYPE) throw new Error("CYANOTYPE_BASE_URL gives no Cyanotype preview")
 const SITE = new URL(CYANOTYPE).origin;
 const PARTNER = "http://localhost"; // the local test site: Playwright's routes answer it
 const SAVE = `${PARTNER}/partner/save?game=1`;
-const LINK = new URL(`/import#${new URLSearchParams({ record: testRecord(), save: SAVE })}`, SITE).href;
+const LINK = siteLink({ record: testRecord(), save: SAVE });
 /** The address that a partner's page opens to send back a review that it kept: the review's (`path` /review), or the
  *  import page's, which takes it too. */
 const keptLink = path => new URL(`${path}#${new URLSearchParams({ from: PARTNER, save: SAVE })}`, SITE).href;
@@ -90,11 +89,8 @@ try {
   // The partner's game page opens the review: no choice, and the game keeps the save page
   await page.goto(`${PARTNER}/partner/game`);
   await page.getByRole("link", { name: "Review on Cyanotype" }).click();
-  await page.waitForURL(url => url.pathname === "/review" && url.hash.startsWith(`#game=review-${MOVES}-`), { timeout: 120_000 });
+  const id = await reviewOpened(page);
   check(true, "the link opens the review with no choice");
-  const reviewed = () => page.evaluate(k => localStorage.getItem(k), LAST_REVIEW_KEY).catch(() => null);
-  for (let i = 0; i < 120 && !(await reviewed()); i++) await page.waitForTimeout(500); // the review reloads once
-  const id = new URLSearchParams(new URL(page.url()).hash.slice(1)).get("game");
   const partner = (await keptGame(page, id)).partner;
   check(partner?.name === "the local test site" && partner?.save === SAVE,
         `the game keeps the partner's save page (${JSON.stringify(partner)})`);

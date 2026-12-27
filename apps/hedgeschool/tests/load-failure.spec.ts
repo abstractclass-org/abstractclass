@@ -522,8 +522,20 @@ for (const site of SITES) {
     test("a shared review whose link the site cannot read counts as `link`", async ({ page, baseURL }) => {
       await page.goto(at("/review#packed=AAAA", baseURL));
       await expect(alert(page)).toContainText(`${site.name} could not load the review`, { timeout: 60_000 });
+      // Cyanotype's and Mistak's line is a whole sentence (abscls-8tl1.93)
+      if (site.base) await expect(alert(page)).toHaveText(/[^.]\.$/);
       await expectFailed(page, "review_share_link", "link");
     });
+
+    // An empty `from` names no sender, so it is no partner's: one answer on the three sites and on both pages
+    for (const path of ["/review", "/import"]) {
+      test(`${path}#from= with no sender: the line says that the link names no partner`, async ({ page, baseURL }) => {
+        await page.goto(at(`${path}#from=`, baseURL));
+        await expect(alert(page)).toContainText(`${site.name} could not load the review: the link names a site that is `
+                                                + `not one of ${site.name}'s partners`, { timeout: 60_000 });
+        await expectFailed(page, "partner_review", "link");
+      });
+    }
 
     /** Opens the review from the partner's page, as window.open does, and answers the review's page. The partner's page
      *  sends `answer` when the review asks for its file. Skips the case where the site has no partners' test build. */
