@@ -969,6 +969,13 @@ a push to `main` that the owner did not say to make. The owner's word to release
   every launched site. That ends the rollback. **Deploy** gives each deployment its commit and the commit's first line
   (`--commit-hash`, `--commit-message`).
 
+  **Never roll back past a new version of the browser's store** (`VERSION` in `packages/storage/src/db.ts`). A browser
+  does not open a database at a lower version than the database has. So in each browser that had the undone release, no
+  page of the older one could open the player's games. Each page would say that a newer version of the site is open in
+  another tab, and a load of the page would not help. The games stay in the browser, and a release with the higher
+  version shows them again. In place of the rollback, revert the bad change on `dev`, keep `VERSION` and its upgrade as
+  they are, and release that.
+
   **The owner's steps, for each site to roll back.**
 
   1. Open the Cloudflare dashboard's **Workers & Pages** page,
@@ -979,7 +986,12 @@ a push to `main` that the owner did not say to make. The owner's word to release
      hub (`https://abstractclass.org`).
   3. Go to **Deployments**. In the **All deployments** list, find two production deployments (branch `main`): the one
      to undo, which is live now, and the one of the release before it. Note the commit of each. The list holds the
-     previews (other branches) too. Skip them.
+     previews (other branches) too. Skip them. For the hub, go to step 4. For the other sites, open a terminal in a
+     checkout of `dev`. Run `git fetch`. Then, for each of the two commits, run
+     `git grep "export const VERSION" <the commit> -- packages/storage/src/db.ts`. It prints one line with a number at
+     its end. If the two numbers are the same, go to step 4. If the commit to undo has the higher number, stop: a
+     rollback would hide the players' games. Tell the site's coordinator that the release needs a fix on `dev` in place
+     of a rollback.
   4. Select the three dotted actions menu of the deployment of the release before, then **Rollback to this
      deployment**. A confirmation window opens. Confirm the rollback in it. The site's production deployment changes
      at once.

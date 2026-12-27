@@ -74,6 +74,7 @@ for (const { name: site, at, skip } of SITES) {
       // WebKit's rules worker read the long game in 75 seconds on a loaded machine (Windows)
       await expect.poll(async () => (await paths(page)).length, { timeout: 150_000 }).toBeGreaterThan(1);
       const note = newerNote(page), had = await paths(page);
+      const about = page.getByRole("banner").getByRole("link", { name: "About", exact: true });
       await expect(note).toHaveCount(0);
 
       expect(await laterOpen(context, at("/robots.txt")), "no page of the site blocks a newer version").toEqual(GOT);
@@ -85,7 +86,7 @@ for (const { name: site, at, skip } of SITES) {
       const first = await playFromStart(page, PLAYS[key][0]);
       expect(await paths(page)).toEqual(expect.arrayContaining([...had, first]));
       // Another page of the site and back: the same note, and the tab's memory has the game with its new variation
-      await page.getByRole("banner").getByRole("link", { name: "About", exact: true }).click();
+      await about.click();
       await expect(page).toHaveURL(/\/about$/);
       await expect(note).toHaveCount(1);
       await page.goBack();
@@ -94,8 +95,11 @@ for (const { name: site, at, skip } of SITES) {
       await expect(noteOf(page)).toHaveCount(0); // the page's own note would say it twice
       await expect(page.getByRole("alert")).toHaveCount(0); // no error: the page works
 
-      await note.getByRole("button", { name: "Close" }).click();
+      await about.focus();
+      await note.getByRole("button", { name: "Close" }).focus();
+      await page.keyboard.press("Enter");
       await expect(note).toHaveCount(0);
+      await expect(about, "a close by key gives the focus back").toBeFocused();
       await playFromStart(page, PLAYS[key][1]);
       await expect(note).toHaveCount(0); // closed for this load of the page
     });

@@ -3,13 +3,12 @@
 // refused or said. Its own file, because db.ts opens the store once in a run. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { STORES, dbGet, dbKeep, holdsTabOnly, onNewerTab, onRefusal, refusedAtOpen } from "./db.ts";
+import { STORES, dbGet, dbKeep, holdsTabOnly, onRefusal, refusedAtOpen } from "./db.ts";
 import { memoryDb } from "./memoryDb.ts";
 
 test("a deletion of the database: the page closes, and then keeps its changes in the new store", async () => {
   const store = memoryDb(), heard: string[] = [];
   onRefusal(why => heard.push(why));
-  onNewerTab(() => heard.push("told"));
   assert.equal(await dbKeep(STORES.games, "a", 1), null);
   assert.equal(await store.askVersion(null), "done");
   assert.equal(await dbGet(STORES.games, "a"), undefined); // deleted with the database

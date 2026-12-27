@@ -51,6 +51,7 @@ const NOT_KEPT: Record<StoreFailure, { why: string; help: string }> = {
 const MAKE_SPACE = "make space on this device, or delete the data of other sites in the browser's settings.";
 const LET_KEEP = "open this site in a window that is not private. Make sure that the browser's settings let the site keep data.";
 const CLOSE_TABS = "close the other tabs of this site. Then load the page again.";
+const LOAD_REMOVES = "That load removes the games that are in this tab only.";
 
 /** For each refusal of the browser's store: the line that tells the player how to keep games, under the line that says
  *  that the game is in this tab alone (tabOnlyLines). The help of `otherTab` and of `newerTab` asks for a load of the
@@ -58,8 +59,8 @@ const CLOSE_TABS = "close the other tabs of this site. Then load the page again.
 const KEEP_GAMES: Record<StoreFailure, string> = {
   blocked: `To keep your games, ${LET_KEEP}`,
   full: `To keep your games, ${MAKE_SPACE}`,
-  otherTab: `To keep your next games, ${CLOSE_TABS} That load removes the games that are in this tab only.`,
-  newerTab: "To keep your next games, load this page again. That load removes the games that are in this tab only.",
+  otherTab: `To keep your next games, ${CLOSE_TABS} ${LOAD_REMOVES}`,
+  newerTab: `To keep your next games, load this page again. ${LOAD_REMOVES}`,
 };
 
 /** Why the game `id` is in this tab alone, when the browser did not keep it (db.ts, tabOnly: a refusal or a fault),
@@ -134,7 +135,7 @@ export function listLine(refused: StoreFailure | null, shown: boolean): string |
   if (refused === "newerTab") return shown ? "" : "To see your games, load this page again.";
   if (refused !== "otherTab") return null;
   return `${NOT_KEPT.otherTab.why} To see your games, ${CLOSE_TABS}`
-    + (shown ? " That load removes the games that are in this tab only." : "");
+    + (shown ? ` ${LOAD_REMOVES}` : "");
 }
 
 /** The review's words for a game that this browser lacks, `id`. `refused`: why the page has no store

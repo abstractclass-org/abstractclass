@@ -17263,8 +17263,9 @@ The outline has a cost: it cuts a thin strip out of the cells and the stars that
   that visit.
   - A store of 150 MB took 0.2 to 0.6 seconds to open in a Chromium that had just started (Windows). The time was not
     measured in WebKit: the script reached its limit of 80 seconds twice.
-  - Netflix's page gave an open 8 seconds, and Firefox on a slow memory card passed that
-    ([bug 1184703](https://bugzilla.mozilla.org/show_bug.cgi?id=1184703)).
+  - Netflix's page gave an open 8 seconds, and a Firefox whose profile was on a slow memory card reached that limit a
+    few times ([bug 1184703](https://bugzilla.mozilla.org/show_bug.cgi?id=1184703)). The report gives no time for the
+    open.
   - The cost: a page that an older tab blocks shows no list of games for 10 seconds, when it is not the first to wait.
   - An upgrade that has begun is not blocked, so it takes the time that it needs.
 - **"Your games"** gives the reason and the help in the place of its line while another tab has the store. The review of

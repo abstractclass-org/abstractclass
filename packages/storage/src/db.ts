@@ -9,6 +9,7 @@
 //   that the newer one can upgrade the database, and every later call reads and writes the memory. A write that was
 //   called before it ends in the store. The page reads the games and the variations once more as it closes (`last`), so
 //   that they stay readable in this tab, and a change of one is made to the value that the store had.
+// - The browser closes the connection by itself, with no `versionchange`: the next call opens the store again (attempt).
 // - A write that the browser refuses for space (a full store) goes to the memory, as the change that it makes to the
 //   store's record. A read makes that change to the record as the store has it now, so it joins the store's records and
 //   the memory's, by key, each key once. A later write that the store keeps takes the key out of the memory.
@@ -31,7 +32,8 @@
 // Versions: 1 had the analyses. 2 adds the games. 3 adds the variations (`branches`). An upgrade only adds stores, so data is never
 // lost.
 
-/** The database's name and version: the browser tests open the database by them. */
+/** The database's name and version: the browser tests open the database by them. A release that raises VERSION is never
+ *  rolled back to one with a lower VERSION: no page could then open the store (docs/hosting.md, "Roll back"). */
 export const NAME = "learn-enclosure";
 export const VERSION = 3;
 export const STORES = { analysis: "analysis", games: "games", branches: "branches" } as const;
@@ -40,9 +42,10 @@ let db: Promise<IDBDatabase | StoreFailure> | null = null;
 /** How long an open can take with no answer before the page takes it for blocked by an older tab, in milliseconds. The
  *  browser does not tell a slow open from one that waits. A slow open that this time cuts leaves a store that works
  *  unused for the visit, so the time is well over what one takes. A store of 150 MB took 0.2 to 0.6 seconds to open in a
- *  Chromium that had just started (Windows, measured). Netflix's page gave an open 8 seconds, and Firefox on a slow memory
- *  card passed them (https://bugzilla.mozilla.org/show_bug.cgi?id=1184703). A longer time would keep a page that is
- *  blocked with no list of games for longer, at each load. */
+ *  Chromium that had just started (Windows, measured). Netflix's page gave an open 8 seconds, and a Firefox whose profile was on
+ *  a slow memory card reached that limit a few times (https://bugzilla.mozilla.org/show_bug.cgi?id=1184703, which gives
+ *  no time for the open). A longer time would keep a page that is blocked with no list of games for longer, at each
+ *  load. */
 export const OPEN_WAIT = 10_000;
 
 /** Opens the store once: the database, or why the browser opens none (StoreFailure). A store that does not open is a
@@ -56,7 +59,7 @@ function openDb(): Promise<IDBDatabase | StoreFailure> {
   db ??= new Promise<IDBDatabase | StoreFailure>(resolve => {
     try {
       let late = false;
-      const giveUp = () => { late = true; resolve("otherTab"); };
+      const giveUp = () => { clearTimeout(timer); late = true; resolve("otherTab"); };
       const req = indexedDB.open(NAME, VERSION), timer = setTimeout(giveUp, OPEN_WAIT);
       req.onupgradeneeded = () => {
         clearTimeout(timer);
@@ -70,7 +73,7 @@ function openDb(): Promise<IDBDatabase | StoreFailure> {
         resolve(req.result);
       };
       req.onerror = () => { clearTimeout(timer); resolve(failure(req.error)); };
-      req.onblocked = () => { clearTimeout(timer); giveUp(); };
+      req.onblocked = giveUp;
     } catch (e) {
       resolve(failure(e));
     }
@@ -114,10 +117,16 @@ function giveWay(d: IDBDatabase, newVersion: number | null) {
   });
   refused("newerTab");
 }
-/** A store's entries as the page last read them (`last`), in key order, or null: the store gave no answer. */
+/** A store's entries as the page last read them (`last`), in key order, or null: the store gave no answer. Each read of
+ *  `last` gives a copy, as the browser's reads do. */
 const lastOf = <T>(store: string): [string, T][] | null => {
   const rows = last?.get(store);
-  return rows ? ([...rows] as [string, T][]) : null;
+  return rows ? (structuredClone([...rows]) as [string, T][]) : null;
+};
+/** One record as the page last read it (`last`), or null: the store gave no answer. */
+const lastValue = (store: string, key: string): Answer => {
+  const rows = last?.get(store);
+  return rows ? { value: structuredClone(rows.get(key)) } : null;
 };
 
 /** A change of a record: the new value from the one before (undefined: no record), or undefined to leave it as it is.
@@ -155,37 +164,23 @@ export function asFirstSeen(): (now: unknown) => boolean {
     return text === first;
   };
 }
-/** The browser's first refusal in this page's visit, or null. */
-let refusal: StoreFailure | null = null;
+/** The browser's refusals in this page's visit, each reason once, in the order that they came. */
+const refusals = new Set<StoreFailure>();
 const listeners = new Set<(why: StoreFailure) => void>();
-/** Whether a newer version of the site has the store ("newerTab"), and who hears it (onNewerTab). */
-let replaced = false;
-const replacedListeners = new Set<() => void>();
 function refused(why: StoreFailure) {
-  if (why === "newerTab" && !replaced) {
-    replaced = true;
-    for (const listen of replacedListeners) listen();
-  }
-  if (refusal) return;
-  refusal = why;
+  if (refusals.has(why)) return;
+  refusals.add(why);
   for (const listen of listeners) listen(why);
 }
 
-/** Hears the browser's first refusal of the store in this page's visit, at once when it came already: the site's
- *  analytics count it (store_refused). Answers the call that stops it. */
+/** Hears each reason of the browser's refusals of the store in this page's visit once, at once those that came already.
+ *  The site's analytics count the first (store_refused), and the site's frame says when a newer version of the site has
+ *  the store ("newerTab"), which can come after another one, such as a full store (@abstractclass/site's
+ *  newerTab.svelte.ts). Answers the call that stops it. */
 export function onRefusal(listen: (why: StoreFailure) => void): () => void {
   listeners.add(listen);
-  if (refusal) listen(refusal);
+  for (const why of refusals) listen(why);
   return () => listeners.delete(listen);
-}
-
-/** Hears that a newer version of the site has the store ("newerTab"), also after another refusal (a full store), at once
- *  when it came already: the page then says that this tab no longer saves (@abstractclass/site's SiteFrame). Answers the
- *  call that stops it. */
-export function onNewerTab(listen: () => void): () => void {
-  replacedListeners.add(listen);
-  if (replaced) listen();
-  return () => replacedListeners.delete(listen);
 }
 
 /** Whether the tab's memory holds a record: a load of the page would lose it
@@ -243,12 +238,24 @@ type Failed = { failure: StoreFailure; atOpen?: boolean; uncopyable?: boolean };
  *  their results once the transaction completes. Answers the results, or why storage failed (Failed). A value that the
  *  browser cannot copy (a Svelte state proxy: give $state.raw or $state.snapshot) fails as "blocked", and the console
  *  shows the error: the fault is in the code, not in the storage. A request that throws later, in an answer's handler,
- *  goes to `fail`. */
+ *  goes to `fail`.
+ *  A connection that the browser closed by itself begins no transaction (InvalidStateError), and the page would keep
+ *  nothing more: the call then opens the store again, once (`again`). WebKit closes the connection of a page that it keeps
+ *  for Back, when another page asks for a newer version, and the page hears no `versionchange`
+ *  (IDBConnectionProxy::fireVersionChangeEvent). The new open then says that a newer version has the store. */
 async function attempt<T>(store: string, mode: IDBTransactionMode,
                           body: (s: IDBObjectStore, tx: IDBTransaction, fail: (e: unknown) => void) => () => T,
-                          also: string[] = []): Promise<{ value: T } | Failed> {
-  const d = await openDb();
+                          also: string[] = [], again = true): Promise<{ value: T } | Failed> {
+  const opened = openDb(), d = await opened;
   if (typeof d === "string") return { failure: d, atOpen: true };
+  let tx: IDBTransaction;
+  try {
+    tx = d.transaction([store, ...also], mode);
+  } catch (e) {
+    if (!again || !(e instanceof DOMException) || e.name !== "InvalidStateError") return { failure: failure(e) };
+    if (db === opened) db = null; // else another call has opened it again
+    return attempt(store, mode, body, also, false);
+  }
   return new Promise(resolve => {
     const fail = (e: unknown) => {
       const uncopyable = e instanceof DOMException && e.name === "DataCloneError";
@@ -256,7 +263,6 @@ async function attempt<T>(store: string, mode: IDBTransactionMode,
       resolve({ failure: failure(e), uncopyable });
     };
     try {
-      const tx = d.transaction([store, ...also], mode);
       const result = body(tx.objectStore(store), tx, fail);
       tx.oncomplete = () => resolve({ value: result() });
       // A request's own error reaches the transaction before the transaction aborts, while tx.error is still null
@@ -283,8 +289,8 @@ const one = <T>(request: (s: IDBObjectStore) => IDBRequest) => (s: IDBObjectStor
 /** Reads one record of the store alone, without the memory: as the page last read it, once it closed the store for a
  *  newer version (`last`). */
 async function ask(store: string, key: string): Promise<{ value: unknown } | Failed> {
-  const outcome = await attempt(store, "readonly", one<unknown>(s => s.get(key))), rows = last?.get(store);
-  return "value" in outcome || !rows ? outcome : { value: rows.get(key) };
+  const outcome = await attempt(store, "readonly", one<unknown>(s => s.get(key)));
+  return "value" in outcome ? outcome : lastValue(store, key) ?? outcome;
 }
 const answerOf = (outcome: { value: unknown } | Failed): Answer => ("value" in outcome ? outcome : null);
 
@@ -324,7 +330,7 @@ export const dbEntries = async <T>(store: string) => joined(await run<[string, T
  *  fails and the memory holds none. */
 export async function dbKeys(store: string): Promise<IDBValidKey[]> {
   const stored = await run<IDBValidKey[] | null>(store, "readonly", one(s => s.getAllKeys()), null)
-    ?? lastOf(store)?.map(([key]) => key);
+    ?? (last?.has(store) ? [...last.get(store)!.keys()] : undefined);
   const rows = tab.get(store);
   if (!rows?.size) return stored ?? [];
   // A key that the store had and lacks now was deleted meanwhile (present)
@@ -354,9 +360,8 @@ export async function dbGetMany<T>(store: string, keys: string[]): Promise<(T | 
     const reqs = keys.map(k => s.get(k));
     return () => reqs.map(r => r.result as T | undefined);
   }, null);
-  const rows = tab.get(store), before = last?.get(store);
-  const answer = (k: string, i: number): Answer => (stored ? { value: stored[i] } : before ? { value: before.get(k) } : null);
-  return keys.map((k, i) => shown(rows?.get(k), answer(k, i)) as T | undefined);
+  const rows = tab.get(store);
+  return keys.map((k, i) => shown(rows?.get(k), stored ? { value: stored[i] } : lastValue(store, k)) as T | undefined);
 }
 
 /** Keeps the rows that `make` gives, of `store`, in the tab's memory after the failure `outcome`: the browser's refusal
@@ -467,9 +472,11 @@ export async function dbUpdate<T>(store: string, key: string, change: (value: T 
     return () => null;
   }, owner ? [owner] : []);
   if (thrown) throw thrown.error;
-  // With no store, the memory and the page's last read of the store tell whether the owner is there
-  if (gone || (owner && "atOpen" in outcome && outcome.atOpen
-               && present(tab.get(owner)?.get(key), last?.get(owner)?.get(key)) === undefined)) {
+  // With no store, the memory and the page's last read of the store tell whether the owner is there. A newer version's
+  // store that this page did not read as it closed (`last`) can hold the owner, so the memory then keeps the change
+  if (owner && "atOpen" in outcome && outcome.atOpen && (outcome.failure !== "newerTab" || last?.has(owner)))
+    gone = present(tab.get(owner)?.get(key), last?.get(owner)?.get(key)) === undefined;
+  if (gone) {
     forget(store, [key]);
     return null;
   }

@@ -121,7 +121,7 @@ export class Analytics {
       this.#client = posthog.load().then(m => m.startPostHog(posthog.key, properties, this.#leaving)).catch(() => null);
     }
     onRefusal(why => {
-      this.#refusal = why;
+      this.#refusal ??= why; // the first reason
       this.#sendRefusal();
     });
   };

@@ -41,7 +41,9 @@ come first, and the look. The site is static, and the engine runs in the visitor
      (`NewerTabNote.svelte` in `@abstractclass/site`): "A newer version of this site is open in another tab, so this tab
      no longer saves. To keep your next changes, load this page again. That load removes the changes that are in this
      tab only." A page whose store is already of a newer version when it opens says the same. When the site's data is
-     deleted, the page closes its store too, and opens a new one at its next read or write.
+     deleted, the page closes its store too, and opens a new one at its next read or write. A browser can also close the
+     store by itself and not tell the page, as Safari does to a page that it keeps for Back. The page then opens the
+     store again at its next read or write.
    - **An open that gets no answer in 10 seconds counts as blocked by another tab.** The browser reports a blocked open
      to the first page that waits, and tells a later page nothing. An upgrade that has begun can take longer. The time
      is `OPEN_WAIT` in `db.ts`, with its reasons.

@@ -5,14 +5,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { STORES, dbDelete, dbDeleteWhere, dbEntries, dbEntriesWhere, dbGet, dbGetMany, dbKeep, dbKeys, dbRead,
-         dbReadThenDelete, dbUpdate, holdsTabOnly, onNewerTab, onRefusal, refusedAtOpen, tabOnly } from "./db.ts";
+         dbReadThenDelete, dbUpdate, holdsTabOnly, onRefusal, refusedAtOpen, tabOnly } from "./db.ts";
 import { memoryDb } from "./memoryDb.ts";
 
 const store = memoryDb();
 const heard: string[] = [];
 onRefusal(why => heard.push(why));
-let told = 0;
-onNewerTab(() => told++);
 
 test("a write that runs as the newer version asks is kept, and the newer version gets the store after it", async () => {
   assert.equal(await dbKeep(STORES.games, "kept", { n: 1 }), null);
@@ -23,7 +21,7 @@ test("a write that runs as the newer version asks is kept, and the newer version
   await new Promise(done => setTimeout(done, 5)); // both transactions have begun, and neither has ended
   let asked: string | null = null;
   const newer = store.askVersion(4).then(answer => (asked = answer));
-  assert.equal(told, 1); // the page hears it at that moment
+  assert.deepEqual(heard, ["newerTab"]); // the page hears it at that moment
   const after = dbKeep(STORES.games, "after", { n: 4 });
   await new Promise(done => setTimeout(done, 5));
   assert.equal(asked, null); // the running writes come first
@@ -74,7 +72,17 @@ test("after it, no removal is told as made: the store still holds the records", 
 });
 
 test("a page that listens after it hears it at once, and the refusal is told once", () => {
-  let late = 0;
-  onNewerTab(() => late++);
-  assert.deepEqual([late, told, heard], [1, 1, ["newerTab"]]);
+  const late: string[] = [];
+  onRefusal(why => late.push(why));
+  assert.deepEqual([late, heard], [["newerTab"], ["newerTab"]]);
+});
+
+test("after it, each read of the store's records gives a copy, as the browser's reads do", async () => {
+  const reads = [async () => (await dbGet<{ n: number }>(STORES.games, "running"))!,
+                 async () => (await dbGetMany<{ n: number }>(STORES.games, ["running"]))[0]!,
+                 async () => (await dbEntriesWhere<{ n: number }>(STORES.games, k => k === "running"))[0][1]];
+  for (const read of reads) {
+    (await read()).n = 9;
+    assert.deepEqual(await read(), { n: 2 });
+  }
 });

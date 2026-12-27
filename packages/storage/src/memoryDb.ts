@@ -11,7 +11,8 @@
 // earlier ones on a store of its own, and one that reads waits for the earlier writes there, but for held ones, which a
 // test reads past. A transaction ends once no request of it waits for an answer, and a request made after that throws,
 // as the browser's does (TransactionInactiveError). Another tab can ask for a newer version of the store, or for its
-// deletion (askVersion): a connection that closes then ends its transactions first, and starts no other.
+// deletion (askVersion): a connection that closes then ends its transactions first, and starts no other. The browser can
+// also close the connections by itself (lose).
 // Call it before the first read or write: db.ts opens the store once.
 
 /** A connection to the store, as db.ts uses it. */
@@ -163,6 +164,8 @@ export function memoryDb(later: (step: () => void) => void = step => setTimeout(
       if (newVersion === null) stores.clear(); else version = newVersion;
       return "done";
     },
+    /** The browser closes each connection by itself, and no `versionchange` comes: a later transaction on it throws. */
+    lose() { for (const c of [...connections]) c.close(); },
     /** The keys written to the store `name`, in order: each write, also one that failed. */
     puts,
     /** Holds the writes from now on: their transactions wait for release(). */

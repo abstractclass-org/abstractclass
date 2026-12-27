@@ -159,12 +159,9 @@
     try {
       await store.deleteGame(id);
     } catch (e) {
-      if ((await refusedAtOpen()) === "newerTab") { // no error: only a tab of the newer version can delete it
-        deleteProblem = { id, text: "The site did not delete the game. Load this page again. Then try again." };
-        return;
-      }
-      deleteProblem = { id, text: "The site did not delete the game. Try again." };
-      events.siteError(e, "delete");
+      const newer = (await refusedAtOpen()) === "newerTab"; // no error: only a tab of the newer version can delete it
+      deleteProblem = { id, text: `The site did not delete the game. ${newer ? "Load this page again. Then try" : "Try"} again.` };
+      if (!newer) events.siteError(e, "delete");
       return;
     }
     games = games.filter(g => g.game.id !== id);
