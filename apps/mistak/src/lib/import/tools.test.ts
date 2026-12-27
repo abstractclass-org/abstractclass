@@ -33,7 +33,7 @@ test("the userscript's header names the script, playtak's pages, its rights and 
 });
 
 test("the userscript's author is the holder in the sites' copyright line, with no sign and no year", () => {
-  // tools.ts takes the name from SITE_COPYRIGHT, the one line where the hooks' check of private words allows it.
+  // tools.ts takes the name from copyright.ts, whose one line is where the hooks' check of private words allows it.
   const author = meta(userscriptHeader(ORIGIN, "2026.11.26.1200"), "author");
   assert.equal(author.length, 1);
   assert.match(author[0], /\S/);

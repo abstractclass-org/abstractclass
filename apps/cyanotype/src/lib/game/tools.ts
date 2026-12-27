@@ -9,6 +9,7 @@ import type { Tool } from "@abstractclass/import/importHash.ts";
 import type { Found } from "@abstractclass/import/pageCode.ts";
 import { userscriptHeader as header, userscriptSource as source, type ButtonPlace,
          type UserscriptSite } from "@abstractclass/import/userscript.ts";
+import { COPYRIGHT_HOLDER } from "@abstractclass/site/copyright.ts";
 import { LOGO, svgElement } from "#lib/brand/logo.ts";
 import { SITE_NAME } from "#lib/site.ts";
 import { jamRecord } from "./strategyjam.ts";
@@ -54,7 +55,7 @@ const svg = (size: number) => svgElement(LOGO, size);
 const SITE: UserscriptSite<typeof PAGE_CODE> = {
   name: SITE_NAME, toolName: TOOL_NAME, id: "cyanotype", icon: svg, places: BUTTON_PLACES,
   description: "Opens the game of Blueprints on the strategyjam.org page in Cyanotype. It reads the game from the page. It sends no request to strategyjam.org, and it does not use your login.",
-  author: "Yshan", homepage: "https://yhkao.com",
+  author: COPYRIGHT_HOLDER, homepage: "https://yhkao.com",
   matches: ["https://strategyjam.org/blueprints/game/*"],
   page: PAGE_CODE,
 };

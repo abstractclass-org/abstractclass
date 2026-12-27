@@ -11,8 +11,9 @@ import { userscriptHeader as header, userscriptSource as source, type ButtonPlac
          type UserscriptSite } from "@abstractclass/import/userscript.ts";
 import { svgTag } from "@abstractclass/site/brand.ts";
 import { drawingMarkup } from "@abstractclass/site/brandGradient.ts";
+import { COPYRIGHT_HOLDER } from "@abstractclass/site/copyright.ts";
 import { LOGO_SMALL } from "#lib/brand/logo.ts";
-import { SITE_COPYRIGHT, SITE_NAME } from "#lib/site.ts";
+import { SITE_NAME } from "#lib/site.ts";
 import { explain, findPlaytakGame, pageRecord } from "./playtakPage.ts";
 
 /** The functions that `read` reaches through its page: each self-contained. */
@@ -51,9 +52,7 @@ const svg = (size: number) => svgTag(size, ' aria-hidden="true"') + drawingMarku
 const SITE: UserscriptSite<typeof PAGE_CODE> = {
   name: SITE_NAME, toolName: TOOL_NAME, id: "mistak", icon: svg, places: BUTTON_PLACES,
   description: "Opens the game on the playtak.com board in Mistak. It reads the game from the page. It sends no request to playtak.com, and it does not use your login.",
-  // The author is the holder of the sites' copyright: the hooks' check of private words allows the name only in
-  // copyright.ts's one line, so it comes from there.
-  author: SITE_COPYRIGHT.replace(/^© \d+ /, ""), homepage: "https://yhkao.com",
+  author: COPYRIGHT_HOLDER, homepage: "https://yhkao.com",
   matches: ["https://playtak.com/*", "https://www.playtak.com/*"],
   page: PAGE_CODE,
 };

@@ -16,6 +16,7 @@ import type { Tool } from "@abstractclass/import/importHash.ts";
 import type { Found } from "@abstractclass/import/pageCode.ts";
 import { FIXED_PLACE, userscriptHeader as header, userscriptSource as source, type ButtonPlace,
          type UserscriptSite } from "@abstractclass/import/userscript.ts";
+import { COPYRIGHT_HOLDER } from "@abstractclass/site/copyright.ts";
 import { meafRecord } from "./meaf.ts";
 import { explain, findGame, missingMoves, shownMove, watcherUrl } from "./meafPage.ts";
 import type { ImportSource } from "./sources.ts";
@@ -72,7 +73,7 @@ const svg = (size: number) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="
 const SITE: UserscriptSite<typeof PAGE_CODE> = {
   name: "Hedge School", toolName: USERSCRIPT_NAME, id: "hedge-school", icon: svg, places: BUTTON_PLACES,
   description: "Opens the meaf.us or strategyjam.org game on screen in Hedge School, to review it or to analyze it on the board. Reads the game from the page: no request to the game's site, nothing from your login.",
-  author: "Yshan", homepage: "https://yhkao.com",
+  author: COPYRIGHT_HOLDER, homepage: "https://yhkao.com",
   matches: ["https://meaf.us/sst1/*", "https://strategyjam.org/enclosure/game/*"],
   page: PAGE_CODE,
 };
