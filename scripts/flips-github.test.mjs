@@ -154,6 +154,44 @@ test("--run with a run of another table, commit or variables is refused", async 
   assert.deepEqual(await of({ commit: COMMIT.replace(/.$/, "8"), table: [] }), refused("table and commit"));
 });
 
+test("--only sends the chosen runs alone, and the last line counts the others", async t => {
+  // GitHub, the look ahead and private-check would each refuse the third run
+  const three = [...TABLE, { ...TABLE[0], name: "bad", case: "x".repeat(65_535), must: "nowhere" }], [red] = TABLE;
+  const start = "flips: 1 runs at 01234567, logs in /tmp/x";
+  const pass = "flips: PASS (1 of 1 as they must; no control: red)";
+  const answers = { "jobs/5/logs": ok(stamped(...given({ table: [red] }), start, pass)) };
+  const check = text => ({ status: Number(text.includes("nowhere")), stdout: "", stderr: "" });
+  const { code, last, started } = await call(t, { table: three, args: ["--only", "red"], answers, check });
+  assert.equal(last, "flips: PASS (1 of 1 as they must; no control: red; 2 left out by --only), GitHub run 77");
+  assert.equal(code, 0);
+  assert.equal(JSON.parse(started[0].input).inputs.table, JSON.stringify([red]));
+
+  const both = await call(t, { table: three, args: ["--only", "control,red"], check });
+  assert.equal(both.last, "flips: PASS (2 of 2 as they must; 1 left out by --only), GitHub run 77");
+});
+
+test("--only with a name that no run has, or with none, is refused before GitHub is asked", async t => {
+  for (const [only, name] of [["red,other", "other"], ["", ""]]) {
+    const { code, last, asked } = await call(t, { args: ["--only", only] });
+    assert.deepEqual([code, last, asked.length], [2, `flips: refused: no run has the name "${name}"`, 0]);
+  }
+});
+
+test("--run with another --only than the run had is refused", async t => {
+  const start = "flips: 1 runs at 01234567, logs in /tmp/x", pass = "flips: PASS (1 of 1 as they must)";
+  const answers = { "jobs/5/logs": ok(stamped(...given({ table: [TABLE[1]] }), start, pass)) };
+  const of = async (...only) => {
+    const { code, last, started } = await call(t, { args: ["--run", "77", ...only], answers });
+    assert.equal(started.length, 0);
+    return [code, last];
+  };
+  const refused = [2, "flips: refused: the run does not have this call's table, GitHub run 77"];
+  assert.deepEqual(await of("--only", "control"),
+    [0, "flips: PASS (1 of 1 as they must; 1 left out by --only), GitHub run 77"]);
+  assert.deepEqual(await of("--only", "red"), refused);
+  assert.deepEqual(await of(), refused);
+});
+
 test("what cannot start is refused with its reason, and starts no run", async t => {
   const refused = async (options, why) => {
     const { code, last, started } = await call(t, options);

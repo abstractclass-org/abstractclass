@@ -1,19 +1,22 @@
 // Runs a flips table on GitHub's runner (.github/workflows/flips.yml), and not in this machine's queue: the proof that
 // a browser case can fail (scripts/flips.mjs, whose header gives a table's keys).
-//   node scripts/flips-github.mjs TABLE --commit REV [--ref BRANCH] [--variables "NAME=value ..."] [--run ID]
+//   node scripts/flips-github.mjs TABLE --commit REV [--only NAME,...] [--ref BRANCH] [--variables "NAME=value ..."]
+//     [--run ID]
 // TABLE is flips.mjs's: a JSON file, or an .mjs file with a default export. It goes to GitHub as JSON, so what an .mjs
 // table imports or reads is read here, from the current folder, and not at REV. Before the start it looks at the table
 // as flips.mjs does (that header says what is refused), with the files at REV.
+// --only is flips.mjs's too. GitHub gets the chosen runs alone, and what this header says of the table is about them.
 // REV is the commit under test. GitHub must have it: this script pushes nothing, and names the push that is missing.
 // BRANCH (dev when left out) is a branch of origin that has flips.yml. Its flips.mjs is the one that runs.
 // The variables are for the builds, beside check:all's own.
 // The table, the run and its log are public. So planning's scripts/private-check reads the table's texts first.
 // Its last line is flips.mjs's own result with the run's number: "flips: PASS (N of N as they must), GitHub run ID"
-// (exit 0), "flips: FAIL (...), GitHub run ID" (exit 1) or "flips: refused: <why>" (exit 2). After the number it names
+// (exit 0), "flips: FAIL (...), GitHub run ID" (exit 1) or "flips: refused: <why>" (exit 2). PASS also says how many
+// runs --only left out, which the run's own log does not know. After the number it names
 // the attempt of a run that was started again, and the branch whose flips.mjs ran when that is not dev. A run that was
 // cut, that gave no result or that GitHub did not give is a FAIL, and its reason says so. A call that is stopped leaves
 // its run going on GitHub: the same call with --run ID starts none, and waits for that one. A run of another table,
-// commit or variables is refused.
+// commit or variables is refused, so a call with --only needs the same --only again.
 // The runner is Linux. What stays in this machine's queue (node scripts/flips.mjs in scripts/machine run) is a case
 // whose fault shows on Windows or in Segoe UI alone.
 // Tests: node --test "scripts/*.test.mjs"
@@ -23,7 +26,7 @@ import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs, stripVTControlCharacters } from "node:util";
 import { allSteps } from "./check-all.mjs";
-import { lookAhead, readTable } from "./flips.mjs";
+import { chosenRuns, lookAhead, readTable } from "./flips.mjs";
 
 const LIMIT = 65_535; // characters of a run's inputs, by GitHub's workflow syntax
 const API = "repos/{owner}/{repo}"; // gh fills these in from the current folder's origin
@@ -51,9 +54,10 @@ const linesOf = log => stripVTControlCharacters(log).split(/\r?\n/).map(line => 
 const resultIn = lines => lines.findLast(line => /^flips: (PASS|FAIL|refused)\b/.test(line));
 const fail = why => ({ line: `flips: FAIL (${why})`, code: 1 });
 
-/** The result line of a run and its exit code, by the run's conclusion and its job's log. The log shows the run's
+/** The result line of a run and its exit code, by the run's conclusion and its job's log. A PASS also names the runs
+ *  that --only `left` out of the call, as GitHub's flips.mjs had only the others. The log shows the run's
  *  inputs in the environment of the step that runs the table (flips.yml), and they must be the call's. */
-export function resultOf({ conclusion, log, count, commit, inputs }) {
+export function resultOf({ conclusion, log, count, left, commit, inputs }) {
   const lines = linesOf(log), result = resultIn(lines);
   if (!result) return fail(`no result line: the run ended as ${conclusion}`);
   const other = Object.keys(inputs).filter(name => !lines.includes(`  ${name.toUpperCase()}: ${inputs[name]}`));
@@ -63,14 +67,16 @@ export function resultOf({ conclusion, log, count, commit, inputs }) {
   if (conclusion !== "success") return fail(`the run ended as ${conclusion} after "${result}"`);
   const fits = lines.some(line => line.startsWith(`flips: ${count} runs at ${commit.slice(0, 8)},`))
     && result.startsWith(`flips: PASS (${count} of ${count} as they must`);
-  return fits ? { line: result, code: 0 } : fail(`the log is not of ${count} runs at ${commit.slice(0, 8)}`);
+  const line = left ? result.replace(/\)$/, `; ${left} left out by --only)`) : result;
+  return fits ? { line, code: 0 } : fail(`the log is not of ${count} runs at ${commit.slice(0, 8)}`);
 }
 
 const words = ({ stderr, stdout }) => (stderr || stdout || "no answer").trim().split("\n").at(-1);
 
 /** What the run needs. It throws the reason of a refusal. */
 async function readCall(args, { git, gh, check }) {
-  const options = Object.fromEntries(["commit", "ref", "variables", "run"].map(name => [name, { type: "string" }]));
+  const names = ["commit", "only", "ref", "variables", "run"];
+  const options = Object.fromEntries(names.map(name => [name, { type: "string" }]));
   const { values, positionals: [file, ...more] } = parseArgs({ args, allowPositionals: true, options });
   const { ref = "dev", variables = "", run } = values;
   if (!file || more.length) throw new Error("give one table file");
@@ -81,7 +87,7 @@ async function readCall(args, { git, gh, check }) {
   const root = git("rev-parse", "--show-toplevel").stdout.trim();
   const commit = git("rev-parse", "--verify", "--quiet", `${values.commit}^{commit}`).stdout.trim();
   if (!commit) throw new Error(`${values.commit} is no commit of this repository`);
-  const runs = await readTable(file, root), table = JSON.stringify(runs);
+  const { runs, left } = chosenRuns(await readTable(file, root), values.only), table = JSON.stringify(runs);
   if (table.length + variables.length + commit.length > LIMIT) {
     throw new Error(`the table has ${table.length} characters, and GitHub takes ${LIMIT} for all inputs`);
   }
@@ -93,7 +99,7 @@ async function readCall(args, { git, gh, check }) {
     throw new Error(`GitHub does not have ${commit}. This push sends it: git push origin ${commit}:refs/heads/BRANCH`);
   }
   if (there.stdout.trim() !== commit) throw new Error(`GitHub did not say whether it has ${commit}: ${words(there)}`);
-  return { ref, run, notes, count: runs.length, commit, inputs: { table, commit, variables } };
+  return { ref, run, notes, count: runs.length, left, commit, inputs: { table, commit, variables } };
 }
 
 /** Runs the call and gives its exit code. `tools` are the programs it starts, so that a test can stand in for them. */

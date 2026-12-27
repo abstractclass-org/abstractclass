@@ -146,8 +146,14 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   The script starts the workflow **Flips** (`.github/workflows/flips.yml`), waits for its end, and prints the result as
   its last line, with the number of the GitHub run. Start the script as a background shell: a table takes longer than a
   call of the Bash tool may. When the script is stopped, the GitHub run goes on, and the same call with `--run ID` waits
-  for it. The ID is the number at the end of the address that the script prints first. The last line says one of these:
-  - **PASS:** each run of the table did what it must.
+  for it. The ID is the number at the end of the address that the script prints first.
+
+  For some runs of a larger table, add `--only NAME,...` with their names. GitHub gets these runs alone, and the last
+  line of a PASS says how many runs were left out. `--run ID` then needs the same `--only`. A control counts only when
+  it is one of the names.
+
+  The last line says one of these:
+  - **PASS:** each run of the table, or each one that `--only` names, did what it must.
   - **FAIL with names:** these runs of the table did not. The line of each run, above the last one, says why: a failed
     `npm ci`, build or preview is no result of the case. A red GitHub run keeps its logs for a week
     (`gh run download ID -n flips`).
@@ -174,8 +180,8 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   another check, before the line that `must` names, now stops the case: only the run shows that.
 
   A case whose fault shows on Windows or in Segoe UI alone stays on this machine: `node scripts/flips.mjs TABLE` in one
-  job of `scripts/machine run` (2 threads). There `--only NAME` does one run of the table again. The headers of the two
-  scripts give the other keys and options.
+  job of `scripts/machine run` (2 threads). There too, `--only NAME` does one run of the table again. The headers of the
+  two scripts give the other keys and options.
 
   PASS says where each case failed. It does not say why, so read these in the table and in the last line:
   - **Each edit** changes only the behaviour that the line checks. An edit that breaks the whole page also makes the

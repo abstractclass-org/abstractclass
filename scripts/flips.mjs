@@ -14,7 +14,8 @@
 //   times    how often the case runs on the run's build, 2 or more (once when left out). The run is as it must only
 //            when each repeat is. Its line says how many were, and what each other repeat did. A repeat with no result
 //            (it passed its minutes or the case's own time limit, or it left no report) ends the run's repeats
-// scripts/flips-github.mjs runs a table on GitHub, out of this machine's queue.
+// --only takes the runs with these names alone, and refuses a name that no run has.
+// scripts/flips-github.mjs runs a table on GitHub, out of this machine's queue, and takes --only too.
 // Before any run it reads the files at REV, with each run's edits, and refuses a table with a run that cannot come out
 // right: a file is not there, an edit's text is not there once, two titles hold the `case` text, or `must` is in a
 // helper or not in one line of the case. A title can be built when the spec runs, and a case can run only sometimes.
@@ -463,6 +464,15 @@ export async function readTable(table, root) {
   return all;
 }
 
+/** The runs of a table that --only names, or all when it is left out, and how many are `left` out. It throws the reason
+ *  of a refusal. */
+export function chosenRuns(all, only) {
+  const names = only?.split(","), unknown = names?.find(name => !all.some(run => run.name === name));
+  if (unknown !== undefined) throw new Error(`no run has the name "${unknown}"`);
+  const runs = all.filter(run => names?.includes(run.name) ?? true);
+  return { runs, left: all.length - runs.length };
+}
+
 /** The call's runs and settings. It throws the reason of a refusal. */
 async function readCall(args) {
   const options = Object.fromEntries(["commit", "only", "out", "port"].map(name => [name, { type: "string" }]));
@@ -473,15 +483,12 @@ async function readCall(args) {
   const commit = git(root, "rev-parse", "--verify", "--quiet", `${values.commit ?? "HEAD"}^{commit}`).stdout.trim();
   if (!commit) throw new Error(`${values.commit} is no commit`);
   if (!/^\d{4,5}$/.test(values.port ?? "4000")) throw new Error(`${values.port} is no port`);
-  const all = await readTable(table, root);
-  const only = values.only?.split(","), unknown = only?.find(name => !all.some(run => run.name === name));
-  if (unknown !== undefined) throw new Error(`no run has the name "${unknown}"`);
-  const runs = all.filter(run => only?.includes(run.name) ?? true)
-    .map(run => ({ ...run, sites: [run.sites].flat(), edits: run.edits ?? [] }));
+  const { runs: chosen, left } = chosenRuns(await readTable(table, root), values.only);
+  const runs = chosen.map(run => ({ ...run, sites: [run.sites].flat(), edits: run.edits ?? [] }));
   const notes = lookAhead(runs, commit, (...words) => git(root, ...words));
   const out = values.out ? resolve(values.out) : mkdtempSync(join(tmpdir(), "flips-logs-"));
   mkdirSync(out, { recursive: true });
-  return { runs, notes, left: all.length - runs.length, root, commit, out, port: Number(values.port ?? 0) };
+  return { runs, notes, left, root, commit, out, port: Number(values.port ?? 0) };
 }
 
 async function main() {

@@ -9,7 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { edited, endAll, lookAhead, removeTree, tableFault, tally, verdict } from "./flips.mjs";
+import { chosenRuns, edited, endAll, lookAhead, removeTree, tableFault, tally, verdict } from "./flips.mjs";
 
 const RUNNER = join(import.meta.dirname, "flips.mjs");
 const RUN = {
@@ -29,6 +29,16 @@ function write(root, files) {
     writeFileSync(join(root, file), typeof text === "string" ? text : JSON.stringify(text));
   }
 }
+
+test("--only takes the runs that it names, counts the others, and refuses a name that no run has", () => {
+  const all = ["one", "two", "three"].map(name => ({ ...RUN, name }));
+  assert.deepEqual(chosenRuns(all, "two"), { runs: [all[1]], left: 2 });
+  assert.deepEqual(chosenRuns(all, "three,one"), { runs: [all[0], all[2]], left: 1 });
+  assert.deepEqual(chosenRuns(all, undefined), { runs: all, left: 0 });
+  for (const [only, name] of [["two,other", "other"], ["", ""], ["two,", ""], ["TWO", "TWO"]]) {
+    assert.throws(() => chosenRuns(all, only), { message: `no run has the name "${name}"` });
+  }
+});
 
 test("a table's faults are each refused with their reason", () => {
   const fault = change => tableFault([{ ...RUN, ...change }], ["mistak", "hub2"]);
