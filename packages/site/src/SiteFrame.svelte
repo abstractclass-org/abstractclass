@@ -18,10 +18,14 @@
 	// While the tab's memory holds the site's data (the browser refused its store, tabPage.svelte.ts), a load of the page
 	// mounts the page again here (pageMount), and a link that the router leaves to the browser goes through the router
 	// (keepTab), so that the memory stays.
+	//
+	// When a newer version of the site takes the store in another tab, the frame says once that this tab no longer saves
+	// (NewerTabNote.svelte). The note comes before the page, so that a page's own short note shows over it.
 	import { onMount, type Snippet } from 'svelte';
 	import { afterNavigate, goto, replaceState, snapshot } from '$app/navigation';
 	import { setSiteOrigin } from './origin.ts';
 	import { startTheme } from './theme.svelte.ts';
+	import NewerTabNote from './NewerTabNote.svelte';
 	import { keepEntries, keepTab, pageMount, useRouter } from './tabPage.svelte.ts';
 
 	let { header, children, origin, themeKey, placesKey }: {
@@ -71,6 +75,7 @@
 <header class="flex-none flex items-center gap-3 max-[400px]:gap-2 sm:gap-6 px-4 max-[400px]:px-3 py-2 min-h-(--site-header) bg-panel border-b border-line">
 	{@render header()}
 </header>
+<NewerTabNote />
 <!-- The area is not in the Tab order and shows no outline (tabindex -1). It takes the focus after each navigation, so
      that the keys scroll it. It is a container (`page`): a page sized to the window takes its width from the area
      (`100cqw`), which leaves out its scroll bar's room, where `100vw` would count that room in. -->

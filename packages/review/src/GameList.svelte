@@ -22,13 +22,15 @@
   // player clicked, since the list can be longer than the window. The page scrolls it into view, clear of the corner
   // card. Below 640 pixels the page keeps room for that scroll (site.css). From 640 pixels it keeps none, so the list
   // keeps the room under it while the line and the card show.
+  // `line` takes the place of the line on what the browser keeps, when another tab of the site has the store (games.ts,
+  // listLine): how to see the games. The section then shows with no games too.
   // Each row's Export is the menu's light form (ExportMenu.svelte, `light`): a plain button until its first use.
   import ExportMenu from "./ExportMenu.svelte";
   import ConfirmDialog, { type Answer } from "@abstractclass/site/ConfirmDialog.svelte";
   import { intoView, intoViewClearOfCard } from "@abstractclass/site/pageScroll.ts";
 
-  let { games, kept, site, problem = null, ondelete, ondecide }:
-    { games: GameRow[]; kept: boolean; site: string; problem?: { id: string; text: string } | null;
+  let { games, kept, line = null, site, problem = null, ondelete, ondecide }:
+    { games: GameRow[]; kept: boolean; line?: string | null; site: string; problem?: { id: string; text: string } | null;
       ondelete: (id: string) => Promise<void>; ondecide?: (answer: Answer) => void } = $props();
 
   // The game whose Delete was clicked, while its question shows.
@@ -42,10 +44,10 @@
   }
 </script>
 
-{#if games.length}
+{#if games.length || line}
   <section class={["bg-panel border border-line rounded-lg px-5 py-5", problem && "sm:mb-[var(--corner-card,0px)]"]}>
     <h2 class="mb-2 text-lg font-bold">Your games</h2>
-    <ul class="grid gap-1.25 mb-1.5">
+    {#if games.length}<ul class="grid gap-1.25 mb-1.5">
       {#each games as game (game.id)}
         <!-- A game's link leaves its click to the browser, not to the router (data-sveltekit-reload): a change of the
              `#` alone, which the review page answers with its review of that game (its hashchange). `anywhere`: a name
@@ -61,12 +63,13 @@
           {/if}
         </li>
       {/each}
-    </ul>
-    <p class="text-sm text-muted">
+    </ul>{/if}
+    {#if line === null}<p class="text-sm text-muted">
       {#if kept}Kept in this browser until you delete them.
       {:else}Kept in this browser only, which may clear them when its disk is almost full, or Safari after seven days
         without a visit. Export the games you want to keep.{/if}
     </p>
+    {:else if line}<p class="text-sm">{line}</p>{/if}
   </section>
 {/if}
 <!-- Text that a player follows: strict Simplified Technical English. -->

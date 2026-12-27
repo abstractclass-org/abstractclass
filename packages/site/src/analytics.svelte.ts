@@ -127,8 +127,8 @@ export class Analytics {
   };
 
   /** The event store_refused, once in the page's life, when the browser refused the site's store: after the visitor's
-   *  choice, where the site asks for consent. Its one property says why: "blocked", "full" or "otherTab"
-   *  (StoreFailure). */
+   *  choice, where the site asks for consent. Its one property says why: "blocked", "full", "otherTab" or
+   *  "newerTab" (StoreFailure). */
   #sendRefusal() {
     if (!this.#refusal || !this.consentChosen()) return;
     this.trackOnce("store_refused", "store_refused", { store_failure: this.#refusal });

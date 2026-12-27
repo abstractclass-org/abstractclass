@@ -97,8 +97,8 @@ for (const failure of STORE_FAILURES) {
 }
 
 test.describe(NOT_KEPT.otherTab.title, () => {
-  // Each case opens the store once while the older tab is open: the browser fires `blocked` at the first open alone, and
-  // a later one (a second load, or another tab) waits behind it with no event
+  // Each case opens the store once while the older tab is open: the browser fires `blocked` at the first open alone. A
+  // later one waits behind it with no event, until the page's own limit (newer-tab.spec.ts)
   test("the paste's review says to close the other tabs, and the late store does not stay open", async ({ page, context }) => {
     const older = await olderTab(context);
     await page.goto("/review");
@@ -112,11 +112,12 @@ test.describe(NOT_KEPT.otherTab.title, () => {
     await expectTabReview(page, "otherTab");
   });
 
-  test("a kept game's address says that the page cannot look for it, and its help opens the game", async ({ page, context }) => {
+  test("a kept game's address says that the page cannot look for it, with no import, and its help opens the game",
+       async ({ page, context }) => {
     const older = await olderTab(context), id = "kept-game", words = page.getByText(/^This (page|browser) .* game/);
     await keepInOlderTab(older, id, text);
     await page.goto(`/review#game=${id}`);
-    await expect(words).toHaveText(missingText(id, "otherTab", " Import it in the Review tab."), { timeout: 60_000 });
+    await expect(words).toHaveText(missingText(id, "otherTab"), { timeout: 60_000 });
     await older.close();
     await page.reload();
     await expect.poll(async () => (await paths(page)).length, { timeout: 60_000 }).toBeGreaterThan(1);

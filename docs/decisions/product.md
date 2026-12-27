@@ -17245,3 +17245,31 @@ Not chosen:
   dark theme a black bar cut the star of the cell that moves.
 
 The outline has a cost: it cuts a thin strip out of the cells and the stars that an arrow crosses.
+
+### A page gives its store to a newer version of the site (2026-12-27)
+
+- **The rule:** when a newer version of the site opens its store in another tab, the older tab closes its own
+  connection, works on from its memory, and says so. It does not load itself again. This is ready before the store's
+  next version: `VERSION` stays 3, and only a release that raises it can bring the case about.
+- **The words,** once, on every page, until the player closes them: "A newer version of this site is open in another
+  tab, so this tab no longer saves. To keep your next changes, load this page again. That load removes the changes that
+  are in this tab only." The note has no button. The frame's own load of a page runs the old code again, and only the
+  browser's load gets the newer version.
+- **The writes in flight are kept.** `close()` lets the transactions that began finish. In Chromium 153 and WebKit 26.6
+  a close during 300 writes of 200 kB kept all 300, and the newer version's open came through after 0.3 and 0.6 seconds.
+  The page reads its games and its variations once more in the same order, so that it goes on showing them.
+- **An open with no answer counts as `otherTab` after 10 seconds.** The browser fires `blocked` at the first open that
+  waits, and a later one gets no event. Too short a time is worse than too long: a page that gives up keeps nothing in
+  that visit.
+  - A store of 150 MB took 0.2 to 0.6 seconds to open in a Chromium that had just started (Windows). The time was not
+    measured in WebKit: the script reached its limit of 80 seconds twice.
+  - Netflix's page gave an open 8 seconds, and Firefox on a slow memory card passed that
+    ([bug 1184703](https://bugzilla.mozilla.org/show_bug.cgi?id=1184703)).
+  - The cost: a page that an older tab blocks shows no list of games for 10 seconds, when it is not the first to wait.
+  - An upgrade that has begun is not blocked, so it takes the time that it needs.
+- **"Your games"** gives the reason and the help in the place of its line while another tab has the store. The review of
+  a kept game's address then offers no import, and sends no `game_missing`: the browser can hold the game.
+- **A delete of a game** that the store does not take, because another tab has it, no longer counts as done.
+- **Checked** in unit tests (`newerTab.test.ts`, `newerOpen.test.ts`, `deletedDb.test.ts`, `silentOpen.test.ts` and
+  `slowUpgrade.test.ts` in `packages/storage`), and on the three sites with a later release's open made by hand
+  (`tests/newer-tab.spec.ts`).

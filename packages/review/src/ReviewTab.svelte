@@ -79,7 +79,7 @@
   // src/lib/review/ReviewHome.svelte).
   import { untrack } from "svelte";
   import { loadReviewTabFile, type TabFileProblem } from "@abstractclass/analysis/files.ts";
-  import { keepHelp, loadFailure } from "@abstractclass/analysis/games.ts";
+  import { cannotLook, keepHelp, listLine, loadFailure } from "@abstractclass/analysis/games.ts";
   import { loadManifest } from "@abstractclass/engine/client.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
   import { openHeld } from "@abstractclass/import/openReview.ts";
@@ -87,6 +87,7 @@
   import { reportCheck } from "@abstractclass/site/checkReport.ts";
   import { GAME_RANGES, range } from "@abstractclass/site/measure.ts";
   import { intoViewClearOfCard } from "@abstractclass/site/pageScroll.ts";
+  import { refusedAtOpen, type StoreFailure } from "@abstractclass/storage/db.ts";
   import { keepStorage, storageKept } from "@abstractclass/storage/persist.ts";
   import ChooseNetwork, { NetworkChoice } from "./ChooseNetwork.svelte";
   import GameList, { type GameRow } from "./GameList.svelte";
@@ -123,6 +124,7 @@
   let manifestLoad: Promise<Manifest | null> = Promise.resolve(null); // asked for as the tab opens, for the files too
   // Whether the browser keeps the games for good (@abstractclass/storage/persist.ts): it asked when a game was kept.
   let kept = $state(false);
+  let refused = $state<StoreFailure | null>(null); // why the page has no store, as it read the games
   // The tab's fixed parts are in the prerendered page: the heading, the text, the import and the footer. "Continue your
   // last review", the list and the storage line come together once the browser's games are read (`read`). Until then
   // the link's room is kept where the head's script found a last review (pageMarks.ts, `review-last`), and the footer
@@ -138,8 +140,10 @@
     // A file chosen before the page's code ran: the prerendered page shows the input before Svelte attaches a handler.
     if (fileInput) loadInputFile(fileInput);
     [games, kept] = await Promise.all([store.listGames(), storageKept().then(Boolean)]); // the list with its line on storage
+    refused = await refusedAtOpen();
     lastId = store.lastReview();
     read = true;
+    if (cannotLook(refused)) return; // the store can hold more games than the list shows
     events.setVisitor({ games_stored: range(games.length, GAME_RANGES) }); // how many games a visitor keeps
     if (games.length && !kept) void keepStorage().then(k => (kept = k));
   }
@@ -155,6 +159,10 @@
     try {
       await store.deleteGame(id);
     } catch (e) {
+      if ((await refusedAtOpen()) === "newerTab") { // no error: only a tab of the newer version can delete it
+        deleteProblem = { id, text: "The site did not delete the game. Load this page again. Then try again." };
+        return;
+      }
       deleteProblem = { id, text: "The site did not delete the game. Try again." };
       events.siteError(e, "delete");
       return;
@@ -309,7 +317,7 @@
       {#if fileProblem.help}<p class="mt-1 text-sm">{fileProblem.help}</p>{/if}</div>{/if}
   </section>
 
-  <GameList games={rows} {kept} {site} problem={deleteProblem} ondelete={removeGame}
+  <GameList games={rows} {kept} line={listLine(refused, games.length > 0)} {site} problem={deleteProblem} ondelete={removeGame}
             ondecide={answer => { if (answer === "no") events.track("game_delete_cancel"); }} />
 </main>
 

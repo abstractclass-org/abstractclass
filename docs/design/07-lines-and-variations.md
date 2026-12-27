@@ -195,6 +195,8 @@ cut edges that are on the board, so a line drawn over the board can show edges t
      | The browser opens no store for the site. | "it does not let this site keep data. You lose them when you close this tab or load the page again. To keep your next changes, open this site in a window that is not private. Make sure that the browser's settings let the site keep data." |
      | Another tab deleted the game. | "you deleted the game in another tab. You lose them when you leave this page or load it again." |
 
+     - When a newer version of the site takes the store (design 04, item 1), this note does not show: the site's own
+       note says it, on every page, and one more move would not help.
      - One note shows at a time, with the latest reason. It never shows with the line above it ("did not read").
      - After a refused or failed write, the change is in the tab's memory alone. The next change that the store keeps
        takes it along, and the note goes. The store does not try again without a change, so the note asks for one more

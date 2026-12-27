@@ -10,8 +10,14 @@
 // browser does: their requests get no answer. Transactions run in IndexedDB's order: one that writes waits for the
 // earlier ones on a store of its own, and one that reads waits for the earlier writes there, but for held ones, which a
 // test reads past. A transaction ends once no request of it waits for an answer, and a request made after that throws,
-// as the browser's does (TransactionInactiveError).
+// as the browser's does (TransactionInactiveError). Another tab can ask for a newer version of the store, or for its
+// deletion (askVersion): a connection that closes then ends its transactions first, and starts no other.
 // Call it before the first read or write: db.ts opens the store once.
+
+/** A connection to the store, as db.ts uses it. */
+interface Connection {
+  transaction: unknown; close(): void; onversionchange?: (event: { newVersion: number | null }) => void;
+}
 
 export function memoryDb(later: (step: () => void) => void = step => setTimeout(step)) {
   const stores = new Map<string, Map<IDBValidKey, unknown>>(), written = new Map<string, IDBValidKey[]>();
@@ -21,13 +27,17 @@ export function memoryDb(later: (step: () => void) => void = step => setTimeout(
   // The transactions that have not ended, in the order they began
   const live = new Set<{ names: string[]; writes: boolean; ended: Promise<void> }>();
   const rows = (name: string) => stores.get(name) ?? stores.set(name, new Map()).get(name)!;
+  const connections = new Set<Connection>(); // the open ones
+  let version = 0; // the store's version once a newer one took it (askVersion)
+  let asking = false; // while the connections hear askVersion: a read that begins then waits for held writes too
   const puts = (name: string) => written.get(name) ?? written.set(name, []).get(name)!;
   const transaction = (names: string[], mode: IDBTransactionMode = "readonly") => {
     const undo: (() => void)[] = []; // its writes, undone when it fails
     const writes = mode === "readwrite";
     const fails = failing.left > 0 && failing.mode === mode && names[0] === failing.store;
     if (fails) failing.left--;
-    const before = [...live].filter(t => (writes || (t.writes && !holding)) && t.names.some(name => names.includes(name)));
+    const before = [...live].filter(t => (writes || (t.writes && (!holding || asking)))
+                                      && t.names.some(name => names.includes(name)));
     let waiting: (() => void)[] | null = before.length ? [] : null; // its requests, until the transactions `before` it end
     let open = 0, atEnd: (() => void) | null = null, over = false; // its requests with no answer yet, and its end after them
     /** Makes a request: `run` runs once the transaction starts, then `answer` in a microtask, in the order the requests
@@ -119,14 +129,40 @@ export function memoryDb(later: (step: () => void) => void = step => setTimeout(
     return tx;
   };
   globalThis.indexedDB = {
-    open: () => {
-      const req: { result: { transaction: typeof transaction }; onsuccess?: () => void } = { result: { transaction } };
-      later(() => req.onsuccess?.());
+    open: (_name: string, wanted: number) => {
+      let closed = false;
+      const connection: Connection = {
+        transaction: (...args: Parameters<typeof transaction>) => {
+          if (closed) throw new DOMException("The database connection is closing.", "InvalidStateError");
+          return transaction(...args);
+        },
+        close: () => { closed = true; connections.delete(connection); },
+      };
+      const req: { result: Connection; error: DOMException | null; onsuccess?: () => void; onerror?: () => void } =
+        { result: connection, error: null };
+      later(() => {
+        if (version > wanted) {
+          req.error = new DOMException("The requested version is less than the existing version.", "VersionError");
+          req.onerror?.();
+        } else { connections.add(connection); req.onsuccess?.(); }
+      });
       return req;
     },
   } as unknown as IDBFactory;
   return {
     rows, scans: () => scans,
+    /** Another tab asks for the version `newVersion` of the store, or for its deletion (null). Each open connection hears
+     *  it (`versionchange`), and the other tab has its answer once they have closed and their transactions have ended:
+     *  "blocked" where one stays open, as the browser tells it. A deletion empties the store. */
+    async askVersion(newVersion: number | null): Promise<"blocked" | "done"> {
+      asking = true;
+      for (const c of [...connections]) c.onversionchange?.({ newVersion });
+      asking = false;
+      if (connections.size) return "blocked";
+      await Promise.all([...live].map(t => t.ended));
+      if (newVersion === null) stores.clear(); else version = newVersion;
+      return "done";
+    },
     /** The keys written to the store `name`, in order: each write, also one that failed. */
     puts,
     /** Holds the writes from now on: their transactions wait for release(). */

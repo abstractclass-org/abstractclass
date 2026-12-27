@@ -41,7 +41,7 @@
   import AlertText from "@abstractclass/site/AlertText.svelte";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import LinesOver from "@abstractclass/review/LinesOver.svelte";
-  import { gameTabOnly, heldOfGame, missingGame } from "@abstractclass/analysis/games.ts";
+  import { cannotLook, gameTabOnly, heldOfGame, missingGame } from "@abstractclass/analysis/games.ts";
   import { reviewLoads } from "@abstractclass/import/importHash.ts";
   import { refusedAtOpen } from "@abstractclass/storage/db.ts";
   import { reloadPage } from "@abstractclass/site/tabPage.svelte.ts";
@@ -285,14 +285,18 @@
     }
   });
 
+  let canPaste = $state(true); // whether the page of a game that it did not find offers the paste (readGame)
   /** Reads the game to review, `id`, the one named in the address, and answers its record. Throws when this browser
    *  lacks it. */
   async function readGame(id: string): Promise<GameRecord> {
     const stored = await loadGame(id);
     if (!stored) {
-      // A review's address opened in a browser that lacks its game (a review's address sent to someone): counted.
-      track("game_missing");
-      throw new Error(missingGame(id, await refusedAtOpen()));
+      // A review's address opened in a browser that lacks its game (a review's address sent to someone): counted. Where
+      // another tab has the store, the browser can have the game: no count, and no line that offers the paste.
+      const refused = await refusedAtOpen();
+      canPaste = !cannotLook(refused);
+      if (canPaste) track("game_missing");
+      throw new Error(missingGame(id, refused));
     }
     // A game that this tab alone holds is no last review: a later visit would not find it
     if (!gameTabOnly(id)) rememberReview(id);
@@ -418,7 +422,7 @@
 {:else if failure}
   <div class={MESSAGE}>
     <p class="error-quote" role="alert"><AlertText line={failure} /></p>
-    {#if !kept}<p class="mt-2">You can paste a game's PTN in the <a href="/review" data-sveltekit-reload>Review tab</a>.</p>{/if}
+    {#if !kept && canPaste}<p class="mt-2">You can paste a game's PTN in the <a href="/review" data-sveltekit-reload>Review tab</a>.</p>{/if}
   </div>
 {:else if !shown}
   {#if shown === undefined}<p class="{MESSAGE} text-muted hidden review-game:block">Reading the game with the engine's rules…</p>{/if}

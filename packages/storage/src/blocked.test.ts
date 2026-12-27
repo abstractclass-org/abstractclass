@@ -51,6 +51,6 @@ test("blocked storage: many values, a removal and a chosen removal work in the m
     assert.deepEqual(keys, ["k2", "k3"]);
     assert.deepEqual(entries[STORES.games].map(([k]) => k), ["a", "b"]);
     return ["k3"];
-  }), true);
+  }), false); // the memory let it go, and the store, which this page never read, can hold others
   assert.deepEqual(await dbEntries(STORES.analysis), [["k2", 2]]);
 });

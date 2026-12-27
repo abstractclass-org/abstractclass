@@ -28,6 +28,11 @@ export const NOT_KEPT = {
     keep: "To keep your next games, close the other tabs of this site. Then load the page again. That load removes the "
       + "games that are in this tab only.",
   },
+  newerTab: {
+    title: "a newer version of the site in another tab",
+    why: "A newer version of this site is open in another tab, so this tab no longer saves.",
+    keep: "To keep your next changes, load this page again. That load removes the changes that are in this tab only.",
+  },
 } as const satisfies Record<StoreFailure, { title: string; why: string; keep: string }>;
 
 /** Until when the player can review a game that this tab alone holds: "this game", or "your last game" (`last`,
@@ -36,12 +41,35 @@ const untilText = (last = false) => `You can review ${last ? "your last game" : 
   + "or load the page again.";
 
 /** The line of a game that this tab alone holds (TabOnlyLine.svelte), for the refusal `failure`: of "this game", or
- *  of "your last game" (`last`, Practice's card). */
-export const tabOnlyText = (failure: StoreFailure, last = false) =>
-  `${NOT_KEPT[failure].why} ${untilText(last)} ${NOT_KEPT[failure].keep}`;
+ *  of "your last game" (`last`, Practice's card). A page that a newer version replaced says only until when: the site's
+ *  note says the rest (newerNote). */
+export const tabOnlyText = (failure: StoreFailure, last = false) => (failure === "newerTab" ? untilText(last)
+  : `${NOT_KEPT[failure].why} ${untilText(last)} ${NOT_KEPT[failure].keep}`);
+
+/** The note of a tab whose store a newer version of the site has (NewerTabNote.svelte in packages/site), and its text. */
+export const newerNote = (page: Page) => page.locator('[role="status"]', { hasText: NOT_KEPT.newerTab.why });
+export const NEWER_TEXT = `${NOT_KEPT.newerTab.why} ${NOT_KEPT.newerTab.keep}`;
+
+/** Counts, from the page's next load, each status that came into the page with `words` already in it. Some screen
+ *  readers do not say such a text. Answers the call that reads the count. */
+export async function lateStatuses(page: Page, words: string) {
+  await page.addInitScript(words => {
+    const found = window as { lateStatuses?: number };
+    found.lateStatuses = 0;
+    new MutationObserver(changes => {
+      for (const node of changes.flatMap(c => [...c.addedNodes])) {
+        if (!(node instanceof Element)) continue;
+        for (const el of [node, ...node.querySelectorAll("*")]) {
+          if (el.matches('[role="status"]') && el.textContent!.includes(words)) found.lateStatuses!++;
+        }
+      }
+    }).observe(document, { childList: true, subtree: true });
+  }, words);
+  return () => page.evaluate(() => (window as { lateStatuses?: number }).lateStatuses);
+}
 
 /** The refusals that the cases of each way in and of Practice make (failBeforeLoad, failAfterLoad). An older tab (olderTab)
- *  has its own cases, in keep-failure.spec.ts. */
+ *  has its own cases, in keep-failure.spec.ts and newer-tab.spec.ts, and a newer one (laterOpen) in newer-tab.spec.ts. */
 export const STORE_FAILURES = ["blocked", "full"] as const satisfies StoreFailure[];
 
 /** Blocked site data: the browser opens no database, in each page of `target` (a page, or its browser context, for
@@ -180,10 +208,10 @@ export async function fillStorageAfterWrites(page: Page) {
 /** An older tab of the site, made by hand: a static page of the site's origin, which runs none of its code, makes the
  *  site's database at the version before the site's, and keeps it open. The browser then fires `blocked` at the first
  *  open by a page of the site in `context`. A later open waits behind that one with no event, until the tab closes.
- *  Answers the tab. */
-export async function olderTab(context: BrowserContext): Promise<Page> {
+ *  `address`: the static page, else Hedge School's. Answers the tab. */
+export async function olderTab(context: BrowserContext, address = "/robots.txt"): Promise<Page> {
   const tab = await context.newPage();
-  await tab.goto("/robots.txt");
+  await tab.goto(address);
   await tab.evaluate(([name, version, stores]) => new Promise<void>((resolve, reject) => {
     const open = indexedDB.open(name, version);
     open.onupgradeneeded = () => { for (const store of stores) open.result.createObjectStore(store); };
@@ -203,11 +231,13 @@ export const keepInOlderTab = (tab: Page, id: string, record: string) => tab.eva
   }), [STORES.games, id, record] as const);
 
 /** A later release's open of the site's database, one version after the site's, from a static page of its own. It waits
- *  for the opens that came before it. Answers "blocked" when a page still holds the database open. Else it answers the
- *  version and the stores that it finds, and deletes the database. */
-export async function laterOpen(context: BrowserContext): Promise<"blocked" | { from: number; stores: string[] }> {
+ *  for the opens that came before it. Answers "blocked" when a page still holds the database open, which no page of the
+ *  site does: each closes its store when a newer version asks (db.ts). Else it answers the version and the stores that
+ *  it finds, and deletes the database. `address` as olderTab's. */
+export async function laterOpen(context: BrowserContext, address = "/robots.txt"):
+  Promise<"blocked" | { from: number; stores: string[] }> {
   const page = await context.newPage();
-  await page.goto("/robots.txt");
+  await page.goto(address);
   const found = await page.evaluate(([name, version]) => new Promise<"blocked" | { from: number; stores: string[] }>((resolve, reject) => {
     const open = indexedDB.open(name, version);
     let from = version;
@@ -286,8 +316,8 @@ async function reviewAddress(page: Page): Promise<string> {
 /** The page loaded again: the tab's memory is gone, and the review says that this browser has no game `id`, why, and
  *  that a game stays only until its tab closes or the page loads again. While an older tab blocks the store, the browser
  *  can have the game: the review says that it cannot look for it, why, and what to do. `tail`: the site's own next
- *  step. */
-export const missingText = (id: string, failure: StoreFailure, tail = "") => (failure === "otherTab"
+ *  step, which no site gives while an older tab blocks the store. */
+export const missingText = (id: string, failure: Exclude<StoreFailure, "newerTab">, tail = "") => (failure === "otherTab"
   ? `This page cannot look for game ${id}. ${NOT_KEPT.otherTab.why} To look for the game, close the other tabs of this site. `
     + "Then load the page again."
   : `This browser has no game ${id}. ${NOT_KEPT[failure].why} The site keeps a game only until you close its tab or load the `

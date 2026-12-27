@@ -1854,7 +1854,7 @@
      "name": "Browsers that refuse to keep games by reason and site",
      "report": 6,
      "row": "Browsers that keep nothing",
-     "description": "Browsers that refuse to keep the site's data (store_refused), by the reason and the site, once in each load of a page. The reason is blocked (the store does not open) or full (no space is left). The player's games then stay in the tab only. Count is the page loads, and Visitors the browsers. Many visitors here mean that the site needs another place for the games.",
+     "description": "Browsers that refuse to keep the site's data (store_refused), by the reason and the site, once in each load of a page. The reason is blocked (the store does not open), full (no space is left), otherTab (a tab with an older version of the site blocks the store) or newerTab (a newer version of the site in another tab has the store). The player's games then stay in the tab only. Count is the page loads, and Visitors the browsers. Many visitors here mean that the site needs another place for the games.",
      "id": 15706865,
      "short_id": "d6II0oOL",
      "url": "https://us.posthog.com/project/721449/insights/d6II0oOL",

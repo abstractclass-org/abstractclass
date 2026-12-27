@@ -7,7 +7,8 @@
 	// browser did not keep the game comes first, as the error that it is (site.css's error text), then the rest. When
 	// the page said the fault and its help already (`told`: Practice's NotKeptLine), only until when shows, in the
 	// words of the last game. For a change that the browser refused of a game that it keeps (`why.change`: the result that
-	// the game was brought again with), the line has no until when: the game stays.
+	// the game was brought again with), the line has no until when: the game stays. When a newer version of the site has
+	// the store, only until when shows too: the site's frame says the rest (@abstractclass/site/NewerTabNote.svelte).
 	import AlertText from '@abstractclass/site/AlertText.svelte';
 	import { tabOnlyLines, type HeldOfGame } from '@abstractclass/analysis/games.ts';
 
@@ -20,7 +21,7 @@
 	const words = $derived(tabOnlyLines(why.why, last || told));
 </script>
 
-{#if told}
+{#if told || why.why === 'newerTab'}
 	<p class={['text-sm', cls]} role="status" data-tab-only={why.why}>{words.until}</p>
 {:else if why.fault}
 	<div class={['text-sm', cls]} data-tab-only={why.why} data-fault>

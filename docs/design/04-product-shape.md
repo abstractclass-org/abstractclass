@@ -18,8 +18,9 @@ come first, and the look. The site is static, and the engine runs in the visitor
    Another tab of the site that holds an older version of the store open also stops a page from opening it. The help is
    then to close the site's other tabs and to load the page again. The help also says that this load removes the games
    that are in the tab only. The store can hold games then, so the review of a game's address says that the page cannot
-   look for the game, and not that the browser has none. In each case the tab holds the player's games and their reviews
-   in its memory, and every page of the site works with them, until the tab closes or the page loads again
+   look for the game, and not that the browser has none, and it offers no import of the game. The Review tab gives the
+   same reason and help in the place of the line under "Your games". In each case the tab holds the player's games and
+   their reviews in its memory, and every page of the site works with them, until the tab closes or the page loads again
    (`@abstractclass/storage`, `db.ts`). The site says so where such a game shows, with how to keep games. A store that
    opens keeps all that it holds: the site deletes nothing in it and moves nothing out of it. No store holds the
    engine's network files for the tab. A write that fails for another reason (a fault of the store) keeps the game in
@@ -32,6 +33,18 @@ come first, and the look. The site is static, and the engine runs in the visitor
    bring it again after a resignation or a loss on time. The game keeps its id, the time it came, its review's mark
    and results, its variations, its settings and its partner site. A kept game with a result never changes. A
    record's result is an ending that the site's review can say: `*`, or a `Result` tag of `?`, is none.
+   - **A page gives its store to a newer version of the site.** The browser cannot open a newer version of the store
+     while a page holds the older one open. So a page closes its store as soon as a newer version asks for it
+     (`versionchange`). The writes that it began go through first. It then works on from the tab's memory, with the
+     games and the variations that the store held at that moment. The page does not load itself again, because that
+     would take the player's place from them and lose what the tab alone holds. It says once, on every page of the site
+     (`NewerTabNote.svelte` in `@abstractclass/site`): "A newer version of this site is open in another tab, so this tab
+     no longer saves. To keep your next changes, load this page again. That load removes the changes that are in this
+     tab only." A page whose store is already of a newer version when it opens says the same. When the site's data is
+     deleted, the page closes its store too, and opens a new one at its next read or write.
+   - **An open that gets no answer in 10 seconds counts as blocked by another tab.** The browser reports a blocked open
+     to the first page that waits, and tells a later page nothing. An upgrade that has begun can take longer. The time
+     is `OPEN_WAIT` in `db.ts`, with its reasons.
    - **A stored game changes in one transaction,** which reads the game and writes it (`db.ts`, `dbUpdate`). Two tabs
      can change one game at the same moment, and both changes stay. Variations that come with a game (a review file, a
      shared review) join the kept ones in the same way.

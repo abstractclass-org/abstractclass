@@ -33,7 +33,8 @@ import { keepBoard, storedBoard } from "./keep-board.ts";
 import { generateImage } from "./line-image.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { MISTAK, NO_MISTAK, keepEngineOff } from "./mistak-review.ts";
-import { blockStorage, faultWritesNow, fillStorageAfterWrites, freeStorage, fullAtOpen, noteOf } from "./not-kept.ts";
+import { blockStorage, faultWritesNow, fillStorageAfterWrites, freeStorage, fullAtOpen, lateStatuses, noteOf }
+  from "./not-kept.ts";
 import { REVIEW_SITES, gameShown, keepOpenings, openWithVariation } from "./review-file.ts";
 import { PLAYS, paths, playFromStart, type Play } from "./start-moves.ts";
 
@@ -63,24 +64,6 @@ const places = (page: Page) => page.evaluate(() => [...document.querySelectorAll
 async function expectNoNoteAtOpen(page: Page) {
   await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 200)));
   await expect(noteOf(page)).toHaveCount(0);
-}
-
-/** Counts, from the page's next load, each status that came into the page with `words` already in it. Some screen
- *  readers do not say such a text. Answers the call that reads the count. */
-async function lateStatuses(page: Page, words: string) {
-  await page.addInitScript(words => {
-    const found = window as { lateStatuses?: number };
-    found.lateStatuses = 0;
-    new MutationObserver(changes => {
-      for (const node of changes.flatMap(c => [...c.addedNodes])) {
-        if (!(node instanceof Element)) continue;
-        for (const el of [node, ...node.querySelectorAll("*")]) {
-          if (el.matches('[role="status"]') && el.textContent!.includes(words)) found.lateStatuses!++;
-        }
-      }
-    }).observe(document, { childList: true, subtree: true });
-  }, words);
-  return () => page.evaluate(() => (window as { lateStatuses?: number }).lateStatuses);
 }
 
 /** The two failures that a later change gets over, each in the page on screen: it answers the call that ends it. */
