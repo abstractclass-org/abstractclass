@@ -3,9 +3,10 @@
 // own vite.config.ts, which decides it (buildSite.ts, setPartnerTest), and builds nothing.
 import { env } from "node:process";
 
-/** The builds to check: the deploy's of partner_test, of main (the live site), of dev and of other branches, one whose
- *  name only starts with partner_test, and a local build, which names no branch. */
-const BRANCHES = ["partner_test", "main", "dev", "abscls-1", "partner_test2", undefined];
+/** The builds to check: the deploy's of main (the live site), of dev and of other branches, one whose name only starts
+ *  with partner_test, a local build, which names no branch, and the deploy's of partner_test. That one is last: if Node
+ *  ran the file for the first branch alone, partner_test would be off, and the test would fail. */
+const BRANCHES = ["main", "dev", "abscls-1", "partner_test2", undefined, "partner_test"];
 
 /** The branches whose build of the site turns the partners' test on. `load` imports the site's vite.config.ts with the
  *  query that it gets, so that Node runs the file again for each branch. */

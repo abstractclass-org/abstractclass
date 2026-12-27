@@ -146,8 +146,9 @@ What the repository holds for the deploy and for Pages:
   3. Select the Pages project of the partner's site: **hedgeschool** for a partner of Hedge School, **cyanotype** for
      a partner of Cyanotype, **mistak** for a partner of Mistak.
   4. Go to **Deployments**. In the **All deployments** list, find the deployment of the branch `partner_test`. Copy
-     its own address, not the branch's address: `https://<hash>.hedgeschool.pages.dev` in **hedgeschool**,
-     `https://<hash>.cyanotype-ztp.pages.dev` in **cyanotype**, `https://<hash>.mistak.pages.dev` in **mistak**.
+     the deployment's own address. It starts with a hash: `https://<hash>.hedgeschool.pages.dev` in **hedgeschool**,
+     `https://<hash>.cyanotype-ztp.pages.dev` in **cyanotype**. In **mistak**, the project's own pages.dev address
+     comes after `https://<hash>.`. Do not copy the branch's address, which starts with `https://partner-test.`.
   5. Give the partner that address. It shows that deployment only, and a later push gives a new address.
   6. To withdraw the address, select the deployment's **⋯** menu, then **Delete deployment**.
 
