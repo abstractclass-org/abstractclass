@@ -31,7 +31,8 @@ export const turnRow = (judged = false, oneMoveALine = false) => oneMoveALine
  *  edge take two lines (`turnRow`). */
 export const TURN_REM = 1.375;
 export const TURN_NUMBER = "text-muted tabular-nums";
-const MOVE = "mv flex items-baseline gap-1 px-[0.2rem] py-px font-mono text-[0.95em] text-left whitespace-nowrap bg-transparent border-0";
+/** The box of a move, and of a turn's judgement cell (ReviewView.svelte): its line, its padding and its font. */
+export const MOVE_BOX = "flex items-baseline gap-1 px-[0.2rem] py-px font-mono text-[0.95em] text-left whitespace-nowrap";
 export const MOVE_HERE = "here bg-panel-2 outline outline-accent -outline-offset-1";
 export const MOVE_HOVER = "hover:bg-panel-2 hover:outline hover:outline-line hover:-outline-offset-1";
 /** The pointer's look on a group of moves (by turn, a turn's edges and its label, ReviewView.svelte's `lightsTurn`): a
@@ -42,8 +43,10 @@ export const GROUP_HOVER = "bg-panel-2 outline outline-line -outline-offset-1";
 export const ROUND_HERE = "here outline-2 outline-accent";
 export const ROUND_HOVER = "hover:outline hover:outline-ink";
 export const ROUND_GROUP = "outline outline-ink";
-/** A move's button: the mover's colour, and its state, by default the pointer's outline. */
-export const moveButton = (player: Player, state: string = MOVE_HOVER) => [MOVE, SIDE_TEXT[player], state];
+/** A move's button: the mark `mv`, by which keepInView finds a move, the box, the mover's colour, and its state, by
+ *  default the pointer's outline. */
+export const moveButton = (player: Player, state: string = MOVE_HOVER) =>
+  ["mv", MOVE_BOX, "bg-transparent border-0", SIDE_TEXT[player], state];
 
 /** Keeps the move on the board (`.mv.here`) four rows from the list's top, as the position changes. A click on a move
  *  does not focus it (Lichess's moves take no focus): the lists keep a move's mouse-down from focusing it. */

@@ -11,7 +11,7 @@
   import { ONE_COLUMN } from "./oneColumn.ts"; // the analysis under the board, as the style below has it
   import { byMouse } from "./byMouse.ts";
   import { intoView, pageScrollTop } from "@abstractclass/site/pageScroll.ts";
-  import { GROUP_HOVER, MOVE_HERE, MOVE_HOVER, MOVE_LIST, ROUND_GROUP, ROUND_HERE, ROUND_HOVER, TURN_NUMBER, TURN_REM, keepInView, moveButton,
+  import { GROUP_HOVER, MOVE_BOX, MOVE_HERE, MOVE_HOVER, MOVE_LIST, ROUND_GROUP, ROUND_HERE, ROUND_HOVER, TURN_NUMBER, TURN_REM, keepInView, moveButton,
            turnRow } from "./moveList.ts";
   import { chartMarks, listed, type Analysis } from "@abstractclass/analysis/model.ts";
   import type { GameTypes, MoveNumber, Player } from "@abstractclass/analysis/game.ts";
@@ -2563,11 +2563,10 @@
                                 board ? searchNote(hard, t.edges.map(e => R.data.analysis[e.index])) : "")}
           {@const loss = lossShort(t)}
           {@const slotted = !!t.label && (bookAfter !== undefined || listed(t.label))}
-          <!-- The cell's look is a move's (moveList.ts, MOVE), its label at the slot's left. With one move a line, the cell
+          <!-- The cell's look is a move's (moveList.ts, MOVE_BOX), its label at the slot's left. With one move a line, the cell
                takes the third column and no row: it comes after the turn's moves, so the grid puts it on the row of the
                last (`turnRow`). The move on the board and the cell then light on one row. -->
-          {@const cell = [view.oneMoveALine ? "col-start-3" : "col-start-4",
-                          "flex items-baseline gap-1 px-[0.2rem] py-px font-mono text-[0.95em] text-left whitespace-nowrap", SIDE_TEXT[t.player]]}
+          {@const cell = [view.oneMoveALine ? "col-start-3" : "col-start-4", MOVE_BOX, SIDE_TEXT[t.player]]}
           {#snippet judgement()}
             {@render labelSlot(t.label, tip, bookAfter, "w-[2.2ch]")}
             <span class="w-[1.2ch] text-[0.8em] text-muted text-center" title={hard ? HARD_NOTE : undefined}>{hard ? "◆" : ""}</span>
