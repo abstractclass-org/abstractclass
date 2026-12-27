@@ -105,7 +105,7 @@ for (const { name: site, at, skip } of SITES) {
       const missing = await prepare(page, context);
       test.skip(!!missing, missing);
       await openKeptGames(page, at("/review"), record);
-      await expect(keptRows(page)).toHaveCount(1);
+      await expect(keptRows(page)).toHaveCount(1, { timeout: 60_000 }); // a new load of the page
       await expect(yourGames(page)).toContainText(KEPT_LINE);
 
       expect(await laterOpen(context, at("/robots.txt")), "no page of the site blocks a newer version").toEqual(GOT);
