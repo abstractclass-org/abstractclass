@@ -1270,3 +1270,25 @@ now look at the spec's text first (`lookAhead` in `scripts/flips.mjs`).
   `partner_test`, and off for `main`, `dev`, other branches and no branch. A test of the function alone would not see a
   site that does not call it, or that sets the variable itself. A live site that has the setting on takes a page of
   the player's own computer as a partner.
+
+### A failure line ends once, and a review file has no size limit (2026-12-27)
+
+- **`errorSentence` adds a period only to a text that does not end its sentence itself:** with ".", "?", "!" or "…",
+  and any closing quotes or brackets after it (abscls-5papt). The texts that can end so are a partner's own words in
+  its `failed` message, and a refusal that ends with the player's own text, such as a move with the mark `?` or `!`.
+- **A review file has no size limit, because no real file comes near a harm.** Measured in Node 26, not in a browser:
+
+  | The file | Size | `JSON.stringify` | `readSiteFile` |
+  | --- | --- | --- | --- |
+  | The largest fixture (`hedgefund-review.json`, a whole game) | 1.4 MB | 55 ms | 34 ms |
+  | 10 times its results | 14.3 MB | 0.1 s | 0.1 s |
+  | 100 times its results | 142.7 MB | 1.3 s | 1.3 s |
+
+  A partner's review takes both steps. A file that the player loads is parsed once more, to tell its kind: 1.8 s for
+  the largest.
+- **Real sizes, estimated from the fixtures' real results:** a game of 120 to 300 plies has 1.5 to 6.5 MB, and with
+  1,000 more positions in its variations 14 MB (Hedge School), 38 MB (Cyanotype) and 28 MB (Mistak). The longest of the
+  836,181 playtak games that Mistak reviews has 300 plies.
+- **A limit would stand between two sizes that no player meets.** Mistak's review of a made game of 4,029 plies wrote a
+  legal file of 159.5 MB, and it worked. The code's own words, "Invalid string length", come past about 537 million
+  characters.

@@ -1,9 +1,15 @@
 /** A caught error as text for the page: its message, without the "Error: " that String() puts before it. */
 export const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** A caught error, or a problem's text, as the end of a whole sentence on the page: its text (errorText), ended by
- *  one period. */
-export const errorSentence = (e: unknown) => errorText(e).replace(/\.?$/, ".");
+/** A text that ends its sentence itself: with ".", "?", "!" or "…", and any closing quotes or brackets after it. */
+const ENDED = /[.?!…]["'”’»)\]}]*$/;
+
+/** A caught error, or a problem's text, as the end of a whole sentence on the page: its text (errorText), ended once.
+ *  A text that does not end its sentence itself (ENDED) gets a period. */
+export const errorSentence = (e: unknown) => {
+  const text = errorText(e);
+  return ENDED.test(text) ? text : `${text}.`;
+};
 
 /** Why a site's review refuses a game, as the page says it: the site's name `site`, then the problem as a whole
  *  sentence (errorSentence). */

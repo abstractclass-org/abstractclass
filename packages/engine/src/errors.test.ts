@@ -14,6 +14,25 @@ test("an error as a sentence's end has one period", () => {
   assert.equal(errorSentence(new Error("the file is empty")), "the file is empty.");
   assert.equal(errorSentence("the file is empty."), "the file is empty.");
   assert.equal(errorSentence("move 3 is not legal"), "move 3 is not legal.");
+  assert.equal(errorSentence("the record stops here..."), "the record stops here...");
+  assert.equal(errorSentence(""), ".");
+});
+
+test("a text that ends its sentence itself gets no second stop, a closing quote or bracket after the stop too", () => {
+  for (const ended of ["Is this your game?", "Sign in first!", "the page still loads…",
+    'the page says "sign in."', 'the page asks "who are you?"', "the page says 'no!'", "the page says “wait…”",
+    "the page asks ‘who?’", "sign in (is this your game?)", "sign in (at the top.)", 'sign in (it says "now!")',
+    "sign in [now!]"]) {
+    assert.equal(errorSentence(ended), ended);
+    assert.equal(errorSentence(new Error(ended)), ended);
+  }
+});
+
+test("a closing quote or bracket with no stop before it still gets a period", () => {
+  assert.equal(errorSentence('not a hex: "3"'), 'not a hex: "3".');
+  assert.equal(errorSentence("nothing may follow the result (1-0)"), "nothing may follow the result (1-0).");
+  assert.equal(errorSentence("is it (a) or b"), "is it (a) or b.");
+  assert.equal(errorSentence("Who? nobody"), "Who? nobody."); // a stop inside the text ends nothing
 });
 
 test("a review's refusal names the site, then the problem as a sentence's end", () => {
