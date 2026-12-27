@@ -41,6 +41,8 @@ test("a link with no position, one that is not TPS, or a size that the network d
     encodeShare({ module: "00000000", model: "00000000", visits: 1, tags, moves: [], branches: [] });
   assert.throws(() => readBoardLink(packed({}), null), /the link has no position/);
   assert.throws(() => readBoardLink(packed({ Position: "x5/x5 1" }), null), /the position of the link is not TPS/);
+  assert.throws(() => readBoardLink(packed({ Position: "x5/x5/x9,x4/x5/x5 1 1" }), null),
+                { message: 'the position of the link is not TPS: "X9" is not a square of a position' });
   assert.throws(() => readBoardLink(packed({ Position: emptyBoard(4) }), null),
                 /the board of the link is 4 × 4: the engine learned the sizes 5 × 5 and 6 × 6 only/);
 });

@@ -60,26 +60,26 @@ export function reservesProblem(tags: Record<string, string>, size: number,
  *  reader checks it after these), and the engine checks the reserve (reservesProblem). */
 function tagsProblem(tags: Record<string, string>, trained: boolean): { tag: string | null; problem: string } | null {
   const size = value(tags, "Size"), tps = value(tags, "TPS");
-  const at = (tag: string) => shared.quotedTag(tag, tags[tag]);
+  const named = (tag: string) => shared.quotedTag(tag, tags[tag]);
   if (value(tags, "Position") !== null)
-    return { tag: "Position", problem: `${at("Position")}: a Tak record gives its start in a TPS tag, not in a Position tag` };
-  if (size !== null && !/^[3-8]$/.test(size)) return { tag: "Size", problem: `${at("Size")} must be a number from 3 to 8` };
+    return { tag: "Position", problem: `${named("Position")}: a Tak record gives its start in a TPS tag, not in a Position tag` };
+  if (size !== null && !/^[3-8]$/.test(size)) return { tag: "Size", problem: `${named("Size")} must be a number from 3 to 8` };
   let side = Number(size);
   if (tps !== null) {
     const position = readPosition(tps);
-    if (typeof position === "string") return { tag: "TPS", problem: `${at("TPS")}: ${position}` };
+    if (typeof position === "string") return { tag: "TPS", problem: `${named("TPS")}: ${position}` };
     if (size !== null && side !== position.size)
-      return { tag: "Size", problem: `${at("Size")} is not the size of the TPS tag's board (${position.size})` };
+      return { tag: "Size", problem: `${named("Size")} is not the size of the TPS tag's board (${position.size})` };
     side = position.size;
   } else if (size === null) return { tag: null, problem: "the record must have a Size tag, such as [Size \"6\"]" };
   const opening = openingOf(tags);
-  if (opening === null) return { tag: "Opening", problem: `${at("Opening")} must be one of ${OPENINGS.join(", ")}` };
+  if (opening === null) return { tag: "Opening", problem: `${named("Opening")} must be one of ${OPENINGS.join(", ")}` };
   if (trained && !TRAINED_SIZES.includes(side)) {
     const problem = `${LEARNED_SIZES}, so the site does not take a game of another size`;
-    return size === null ? { tag: null, problem: `${problem}: ${side}` } : { tag: "Size", problem: `${at("Size")}: ${problem}` };
+    return size === null ? { tag: null, problem: `${problem}: ${side}` } : { tag: "Size", problem: `${named("Size")}: ${problem}` };
   }
   if (trained && opening !== "swap")
-    return { tag: "Opening", problem: `${at("Opening")}: the engine learned the swap opening only, so the site does not take ` +
+    return { tag: "Opening", problem: `${named("Opening")}: the engine learned the swap opening only, so the site does not take ` +
       "a game with another opening" };
   return null;
 }

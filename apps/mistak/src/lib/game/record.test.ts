@@ -287,6 +287,7 @@ test("the reserve: the reader takes any tag, and the engine's reserve checks it"
     assert.equal(reservesProblem(tags(`[Caps${player} "2"]`), 6, own),
                  `the Caps${player} tag "2" must be 1, each player's capstones on 6 × 6`);
   }
+  assert.equal(reservesProblem(tags('[Caps "1?"]'), 6, own), `the Caps tag "1?" must be 1, each player's capstones on 6 × 6`);
   assert.equal(reservesProblem(tags('[flats "no"]'), 6, own),
                `the Flats tag "no" must be 30, each player's stones on 6 × 6`);
   // An empty tag names nothing.
@@ -332,6 +333,7 @@ test("a tag's value that ends in ? stands in quotes after the tag's name, and th
   assert.equal(six('[Opening "swap?"]'), 'the Opening tag "swap?" must be one of swap, no-swap, double black stack');
   assert.equal(six('[TPS "x5?"]'), 'the TPS tag "x5?": a position must look like x5/x5/x5/x5/x5 1 1');
   assert.equal(six('[Komi "2?"]'), 'the Komi tag "2?" must be a number of flats, whole or half, such as "2" or "-2"');
+  assert.equal(six('[Position "x?"]'), 'the Position tag "x?": a Tak record gives its start in a TPS tag, not in a Position tag');
   assert.equal(six('[Result "who?"]'), 'the Result tag "who?" is not a result');
   assert.equal(refused(SIX + "1. a9?")[0], '"a9?" is not a move, a number or a result');
   assert.equal(refused('[TPS "x5/x5/x9,x4/x5/x5 1 1"]\n\n1. a1')[0],

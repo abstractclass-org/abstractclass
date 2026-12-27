@@ -51,6 +51,7 @@ test("the reader says what is wrong with a position's form", () => {
   const wrong = (text: string, why: RegExp) => assert.throws(() => readPosition(text), why);
   wrong("- - b1 0/0 0", /seven fields/);
   wrong("0,0x - -|-|- -|-|- b1 0/0 0", /^Error: "0,0x" is not a cell of Blue's cells \(a cell is q,r, then s for a star or w for a wall\)$/);
+  wrong("0,0? - -|-|- -|-|- b1 0/0 0", /^Error: "0,0\?" is not a cell of Blue's cells \(a cell is/);
   wrong("0,0;0,0s - -|-|- -|-|- b1 0/0 0", /two cells are at 0,0 in Blue's cells/);
   wrong("0,0 0,0 -|-|- -|-|- b1 0/0 0", /Blue and Red both have a cell at 0,0/);
   wrong("- - 1,0;2,0|-|- -|-|- b1 0/0 0", /Blue's blueprint 1 is not in its frame: its anchor cell, the first in reading order, is at 1,0/);
@@ -59,7 +60,9 @@ test("the reader says what is wrong with a position's form", () => {
   wrong("- - -|-|- -|-|- r1 0/0 121", /^Error: "121" is not a count of moves played from 0 to 120$/);
   wrong("- - -|-|- -|-|- r1 0/0 5?", /^Error: "5\?" is not a count of moves played from 0 to 120$/);
   wrong("- - -|-|- -|-|- b1 0/-1 0", /^Error: "0\/-1" is not two scores \(Blue's, then Red's, such as 0\/24\)$/);
+  wrong("- - -|-|- -|-|- b1 0/0? 0", /^Error: "0\/0\?" is not two scores \(Blue's/);
   wrong("- - -|-|- -|-|- x1 0/0 0", /^Error: "x1" is not a mover and its moves left \(such as b1 or r2\)$/);
+  wrong("- - -|-|- -|-|- b1? 0/0 0", /^Error: "b1\?" is not a mover and its moves left \(such as/);
 });
 
 test("a cut position says what is wrong, unless a cut inside its moves played leaves a count with the same mover", () => {

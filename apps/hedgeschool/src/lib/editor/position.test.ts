@@ -101,6 +101,7 @@ test("a position that is not well formed says why", () => {
   assert.throws(() => readPosition("D10? Q10-T10 b1 0/0 0"), /^Error: "D10\?" is not an edge$/);
   assert.throws(() => readPosition("A10-D99 Q10-T10 b1 0/0 0"), /^Error: "D99" is not a point$/);
   assert.throws(() => readPosition("A10-D10 Q10-T10 x1 0/0 0"), /^Error: "x1" is not a mover and its edges left$/);
+  assert.throws(() => readPosition("A10-D10 Q10-T10 b1? 0/0 0"), /^Error: "b1\?" is not a mover and its edges left$/);
   assert.throws(() => readPosition("A10-D10 Q10-T10 b1 0 0"), /^Error: "0" is not two scores$/);
   assert.throws(() => readPosition("A10-D10 Q10-T10 b1 0/0 121"), /^Error: "121" is not an edge count from 0 to 120$/);
 });
