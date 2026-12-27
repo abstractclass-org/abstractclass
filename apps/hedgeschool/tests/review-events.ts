@@ -20,7 +20,8 @@ export async function keepEvents(context: BrowserContext): Promise<Sent[]> {
  *  to 6 seconds more (retry-queue.js). A poll ends as soon as its events are there. */
 export const EVENT_WAIT = { timeout: 30_000 };
 
-/** Waits for a page view: the build measures. A build without the key sends none, and the case fails here. */
+/** Waits for a page view: the build measures. On a server without the key the case fails here at once, and says so
+ *  (posthog.ts, answerPostHog). */
 export const expectMeasured = (sent: Sent[]) =>
   expect.poll(() => sent.some(e => e.event === "$pageview"), EVENT_WAIT).toBe(true);
 

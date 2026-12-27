@@ -294,7 +294,39 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   Tailscale name from the user environment variable `__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS`. The name stays out of
   the repository.
 - **Local builds leave `VITE_POSTHOG_KEY` unset** (`VITE_EDITION=early npm run build`), so that test visits do not
-  reach PostHog ([hosting.md](hosting.md), section 4).
+  reach PostHog ([hosting.md](hosting.md), section 4). The browser cases that read PostHog's events need a server with
+  a key. On a server without one, such a case fails at its first look at the events and names the variable
+  (`tests/posthog.ts`, `answerPostHog`).
+- **A development server for the browser cases** needs the variables of `scripts/check-all.mjs`'s builds, with the
+  made-up key (`TEST_POSTHOG_KEY` there). These are the whole commands, each from the root of the repository, in Git
+  Bash, after `npm ci` and after `npm run engine` in the site's folder. Hedge School:
+
+  ```sh
+  cd apps/hedgeschool && VITE_EDITION=early VITE_STORE_PRACTICE_GAMES=on \
+    VITE_POSTHOG_KEY=phc_TEST0000000000000000000000000000000000000000 \
+    node ../../node_modules/vite/bin/vite.js dev --host 127.0.0.1 --port 4180 --strictPort
+  ```
+
+  Cyanotype:
+
+  ```sh
+  cd apps/cyanotype && VITE_EDITION=early VITE_STORE_PRACTICE_GAMES=on \
+    VITE_POSTHOG_KEY=phc_TEST0000000000000000000000000000000000000000 \
+    node ../../node_modules/vite/bin/vite.js dev --host 127.0.0.1 --port 4181 --strictPort
+  ```
+
+  Mistak:
+
+  ```sh
+  cd apps/mistak && VITE_EDITION=early VITE_STORE_PRACTICE_GAMES=on \
+    VITE_POSTHOG_KEY=phc_TEST0000000000000000000000000000000000000000 \
+    node ../../node_modules/vite/bin/vite.js dev --host 127.0.0.1 --port 4220 --strictPort
+  ```
+
+  Give the tests the addresses in `BASE_URL`, `CYANOTYPE_BASE_URL` and `MISTAK_BASE_URL`. A worker takes its own ports.
+  Open the pages once before the first run: two of Cyanotype's cases failed on the first visits to a new server, and
+  passed on the next run. `error-page.spec.ts` and `load-notice.spec.ts` need a build: they stop the
+  files under `/_app/immutable/`, which a development server does not have.
 - **This machine is often loaded** by the engine repository's training: its speed numbers are no baseline then.
   Compare two builds in pairs: each pair is one build's set of runs, then the other's, back to back, and the build
   that runs first takes turns. Before each set, read the machine's state (`scripts/machine status` in the planning

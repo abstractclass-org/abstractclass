@@ -17209,3 +17209,7 @@ own line for it.
 - **What stays:** a request that a handler holds can still go on to its server as the page closes. WebKit did that
   before this change too.
 - **A context that a case makes is closed at the case's end.** A context for several cases is made in a `beforeAll`.
+
+abscls-jxc5.127. A case that reads PostHog's events on a server without `VITE_POSTHOG_KEY` now fails at its first look
+at them and says why (`tests/posthog.ts`). The sign is the site's own analytics module, served with no key in it, and
+not a shorter wait. A check that a page sent no event fails there too, as it would pass and show nothing.

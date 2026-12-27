@@ -8,6 +8,7 @@
 // Playwright's route nor its events see (Chromium's CDP does not report it either). keepBeacons keeps those in the
 // page, and withBeacons adds them.
 import { gunzipSync } from "node:zlib";
+import type { Response } from "@playwright/test";
 import { expect, test, type BrowserContext, type Page } from "./page-log.ts";
 import { POSTHOG_PATH } from "../../../packages/site/src/posthogProxy.ts";
 
@@ -61,16 +62,48 @@ function events(url: string, body: Buffer): Sent[] {
   });
 }
 
+/** Whether the server at each origin has a PostHog key, as far as the worker's pages have shown. */
+const withKey = new Map<string, boolean>();
+
+/** Whether the server that gave `response` has a PostHog key, or undefined while no page has loaded the code that tells
+ *  it. That code is the module that starts PostHog (packages/site/src/analytics.svelte.ts), known by the attribute of
+ *  Cloudflare's script, which stands in no other module of the sites. A build has the key in the same file, and the
+ *  development server puts its variables at the module's top. So the module with no key in it is a certain sign,
+ *  however slow the page is. */
+async function hasKey(response: Response): Promise<boolean | undefined> {
+  const { origin } = new URL(response.url());
+  if (!withKey.has(origin) && /javascript/.test(response.headers()["content-type"] ?? "")) {
+    const code = await response.text();
+    if (code.includes("data-cf-beacon")) withKey.set(origin, /\bphc_[A-Za-z0-9]/.test(code));
+  }
+  return withKey.get(origin);
+}
+
+const NO_KEY = "this server has no VITE_POSTHOG_KEY, so its pages send no event: start it with the made-up key of " +
+  "scripts/check-all.mjs (TEST_POSTHOG_KEY), as docs/working-notes.md says";
+
 /** Answers every request to PostHog in PostHog's place, and returns the events that the pages sent, with each
- *  request's origin and path. */
+ *  request's origin and path. On a server with no PostHog key, each read of the events throws, so that a case fails at
+ *  its first look at them and says why: a wait for an event would end at its time limit, and a check that a page sent
+ *  none would pass and show nothing. */
 export async function answerPostHog(context: BrowserContext): Promise<Sent[]> {
   const sent: Sent[] = [];
+  let keyless = false;
+  // A body that the browser no longer has (the page went on) tells nothing: the next page's does.
+  context.on("response", response => {
+    hasKey(response).then(has => { if (has === false) keyless = true; }, () => undefined);
+  });
   await context.route(toPostHog, async (route, request) => {
     const body = request.postDataBuffer();
     if (body) sent.push(...events(request.url(), body));
     await route.fulfill({ contentType: "application/json", body: JSON.stringify({ status: 1 }) });
   });
-  return sent;
+  return new Proxy(sent, {
+    get(events, key) {
+      if (keyless) throw new Error(NO_KEY);
+      return Reflect.get(events, key);
+    },
+  });
 }
 
 /** The properties that PostHog's client adds to every event: its own (`$…`), the project's key and the visitor's id,
