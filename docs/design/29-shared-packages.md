@@ -145,7 +145,7 @@ edit in the same commit), so their changes still apply.
      described: unknown;      // describe's reply: a position with its legal moves
      rules: unknown;          // a position's rules, for the player's own moves. Enclosure: the legal edges and nodes
      step: unknown;           // a move of a line, played: what the board draws after it. Enclosure: the cut, the regions
-     walls: unknown;          // a position's weak walls, as the engine gives them. Enclosure: the protocol's WeakWalls
+     walls: unknown;          // a position's weak walls, as the engine gives them. Enclosure: its site's WeakWalls
    }
    /** What the analysis reads of a position. */
    interface PositionInfo { player: Player; over: boolean; scores: [number, number]; count?: number }

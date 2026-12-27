@@ -1873,10 +1873,10 @@ export class GameAnalysis<G extends GameTypes> {
       const { reply } = await engine.analyse({ ...query, maxVisits: 1, includeWeakWalls: true }).done;
       if (era !== this.era) return;
       if (!reply.weakWalls) this.wallsUnsupported = true;
-      // The walls get the game's type here only. The engine package types them as Enclosure's (WeakWalls), and a
-      // game that has walls types them as its engine gives them
+      // The walls get the game's type here only (GameTypes, `walls`), and nothing checks them: the engine package gives
+      // them as unknown, and a game that has walls types them as its engine gives them
       else {
-        this.walls = { ...this.walls, [key]: reply.weakWalls as G["walls"] };
+        this.walls = { ...this.walls, [key]: reply.weakWalls };
         this.markFailed(`walls ${key}`, null); // an earlier search's failure holds no more
       }
     }, { cpu: true })

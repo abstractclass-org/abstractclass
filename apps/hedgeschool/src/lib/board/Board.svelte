@@ -10,8 +10,6 @@
   /** An edge of the engine's line from the position, with its mover, and, once the engine's rules have played it, the
    *  edge it cuts and the regions after it. */
   export interface BoardLineEdge { edge: Edge; player: 0 | 1; cut?: Edge | null; regions?: Position["regions"] }
-  export interface BoardLayers { regions: boolean; protected: boolean; candidates: boolean; marks: boolean; coordinates: boolean }
-  export const DEFAULT_LAYERS: BoardLayers = { regions: true, protected: true, candidates: true, marks: true, coordinates: true };
   export type { BoardNote, NoteBrush } from "@abstractclass/review/notes.ts";
   /** A click on a point: with the right button (only with `rightClicks`), and whether it begins an edge (a drag's press,
    *  whatever point is pending). */
@@ -32,6 +30,7 @@
   import { byMouse } from "@abstractclass/review/byMouse.ts";
   import { warningTriangle } from "@abstractclass/review/warningTriangle.ts";
   import { wallInk, type WallMark } from "#lib/review/weakWalls.ts";
+  import { DEFAULT_LAYERS, type BoardLayers } from "./layers.ts";
   import { numberPlaces } from "./lineNumbers.ts";
 
   interface Props {

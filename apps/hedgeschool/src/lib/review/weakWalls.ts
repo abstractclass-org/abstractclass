@@ -4,11 +4,17 @@
 // "The root's maps"). The board marks the points, not the edges. A point's chance is the chance that some edge at the
 // point is cut. An edge's own chance is at most the smallest chance on its points, so the board names no edge's chance.
 // Each mark is a ring of one size whose colour gives the chance.
-import type { WeakWalls } from "@abstractclass/engine/protocol.ts";
 import { pointName } from "#lib/engine/notation.ts";
 import { PLAYER_NAME } from "./enclosure.ts";
 
 const N = 19;
+
+/** The engine's weak walls (protocol 0.6.2, the engine repository's docs/design/04-notation-and-protocol.md, "The root's
+ *  maps"): for each player ("b", "r"), a value at each of the 361 points (index y * 19 + x). At each point of the
+ *  player's edges, their ends and the lattice points that they pass through, it is the chance that an edge of this
+ *  player at this point is cut before the game ends. It is null at the other points. A point's chance is not an edge's:
+ *  an edge's chance is at most the smallest chance on its points. */
+export interface WeakWalls { b: (number | null)[]; r: (number | null)[] }
 
 /** A point's mark: the point, and the chance that an edge there is cut. */
 export interface WallMark { x: number; y: number; chance: number }

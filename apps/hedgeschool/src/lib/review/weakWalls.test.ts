@@ -2,10 +2,9 @@
 // rings' colours, and a point's reading under the pointer. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { WeakWalls } from "@abstractclass/engine/protocol.ts";
 import { siteThemes } from "@abstractclass/site/themeTokens.ts";
 import * as colour from "../colour.ts";
-import { WALL_MIN, chanceText, wallInk, wallMarks, wallReading } from "./weakWalls.ts";
+import { WALL_MIN, chanceText, wallInk, wallMarks, wallReading, type WeakWalls } from "./weakWalls.ts";
 
 const N = 19;
 /** The engine's field with these chances, by player and point, and null elsewhere. */
