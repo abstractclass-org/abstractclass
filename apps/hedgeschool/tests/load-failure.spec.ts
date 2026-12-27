@@ -305,9 +305,10 @@ for (const site of SITES) {
     });
 
     // The lines of Practice, the review, the editors, the import pages, the book and the engine measure that can come
-    // with their page, or as soon as the engine or the store answers, with no action of the player. Each has the same wait (packages/site/src/AlertText.svelte).
-    // `title`: the line, in the case's title. `says`: a part of it. `within`: what holds its alert, where the page before
-    // says the same in an alert of its own. `open`: brings the page, after the clock stops.
+    // with their page, or as soon as the engine or the store answers, with no action of the player. Each has the same
+    // wait (packages/site/src/AlertText.svelte). `title`: the line, in the case's title. `says`: a part of it.
+    // `within`: what holds its alert, where the page before says the same in an alert of its own. `open`: brings the
+    // page, after the clock stops.
     const noManifest = (page: Page) => page.route(MANIFEST, route => route.fulfill({ status: 404, body: "" }));
     type Bring = (page: Page, at: (path: string) => string) => Promise<unknown>;
     const early: { title: string; says: string; within?: string; before?: Bring; open: Bring }[] = [
@@ -334,9 +335,9 @@ for (const site of SITES) {
           await failDescribes(page);
         },
         open: page => page.reload() },
-      // The import page keeps the link's game and opens its review by itself
+      // The import page keeps the link's game and opens its review by itself. It says the fault too, until the router
+      // opens the review.
       { title: "the review's line for a link's game that only this tab holds after a fault of the store",
-        // The import page says it too, until the router opens the review
         says: FAULT.why, within: "[data-tab-only]", before: page => faultWrites(page),
         open: (page, at) => page.goto(at("/import#" + new URLSearchParams({ record: site.record }))) },
     ];

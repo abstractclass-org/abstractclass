@@ -17121,8 +17121,10 @@ the review, the board editors, the import pages and the lines over a board did n
   came at 89 milliseconds on one site and at 296 on another. A faster machine can bring them sooner, so they wait too.
   So does Practice's line for a kept game that the page cannot make, whose time was not measured.
 - **Which alerts do not wait:** those that only an action brings. They are the fields of Practice's settings, a
-  delete that failed, the Import, the Review tab's paste and the network put back.
-- **Three lines got the wait later** (abscls-ri4xk). They can come with no action of the player too:
+  delete that failed, the Import, the Review tab's paste and the network put back. So are Learn's two lines, which come
+  after the player opens a lesson, and the engine measure's lines for a hidden tab and for a copy that the browser
+  refused.
+- **These lines got the wait later** (abscls-ri4xk). They can come with no action of the player too:
   - The review's line of a game that this tab alone holds after a fault of the browser's store (`TabOnlyLine.svelte`).
     When a link brings the game, the import page opens the review by itself. The line came 389 milliseconds after the
     review's title on Hedge School, 245 on Cyanotype and 166 on Mistak.
