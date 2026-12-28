@@ -841,7 +841,7 @@ build). The decision log gives the measurements that led to each choice.
      line and the game's turn in learning from mistakes. All the outlines are under all the arrows, rings and numbers,
      so that none hides another arrow. They are also under each blueprint's own number and its rank chips, which an
      arrow can cross. The game's turn there is faint, and its outline is as faint.
-   - **A number is never too small to read** (`numberPlaces` in `src/lib/board/stack.ts`): the field shows the whole
+   - **A number is never too small to read** (`markPlaces` in `src/lib/board/stack.ts`): the field shows the whole
      game, so a hex is about 9 pixels wide after move 86 on a wide page, and 5 on a phone. A number of a line on the
      field is 14 pixels wide or more. While its usual place gives it that width, nothing changes. In smaller hexes the
      disc keeps 14 pixels and stays on its hex. A disc wider than 65% of the hex's width hides the cell. Then the
@@ -860,12 +860,30 @@ build). The decision log gives the measurements that led to each choice.
      shows, the number stands right beside its hex, and the panel or an edge can hide it too. Far away, across the
      panel, it would not read as that hex's number. A number that is wide enough in its usual place stays there, also
      where the panel or an edge covers it.
-   - **When the places change:** at a new line, at each step of a zoom or a pinch, and when the field changes its
-     size. A pan or a drag of the panel changes them at its end. During a pan with one pointer the numbers move with
-     the cells.
-   - **Another site** whose field grows would take `numberPlaces` from here into a package, with its own hexes'
-     middles and its own usual place. Hedge School's and Mistak's boards have a fixed size and keep their own places.
-     On a phone their numbers are also under 14 pixels wide, by a calculation from their code.
+   - **The quality labels and the first three ranks follow the same rule.** A label's usual place is the upper right
+     corner of its placement's footprint, and a rank's is the middle of its hex (`labelAndRankMarks`). Both are too
+     wide for a small hex, so a label or a rank under 14 pixels wide goes beside its hex at once. Each rank after the
+     third stays small on its hex. The rank of the candidate that is pointed at, tapped or picked in the list has the
+     14 pixels too. Three is a limit on what the marks cover (`LARGE_RANKS`): with every rank large, 139 of the 717
+     cells of the fullest stored position are covered on a phone. With three, no stored position has more than 26.
+   - **Their order keeps them still.** The labels take their places first, then the first three ranks, then the active
+     one. So a rank that the pointer makes large moves no other mark, and a search that renews the ranks moves no
+     label. The marks that come at once keep clear of each other's hexes. A label does not know the ranks' hexes, so in
+     a few positions the hex of a rank, with its dot, lies under a label. The short line then comes out from under the
+     label.
+   - **A mark beside its hex stands for that hex:** the pointer, a press, a tap and a note of the right button on it
+     take the hex that its short line leads to, not the hex under the mark. The whole mark takes the press. While a
+     line hides the ranks, the rank under the pointer keeps its place for the pointer, so that its line stays. While the
+     player has begun a move, a press takes the hex under the pointer, because the dots of that move lie over the marks.
+     The note of a candidate's win chance stands beside its rank there. The numbers of a line take no press.
+   - **When the places change:** at a new line or new candidates, at each step of a zoom or a pinch, and when the field
+     changes its size. A pan or a drag of the panel changes them at its end. During a pan with one pointer the marks
+     move with the cells.
+   - **The rule is for Cyanotype's board alone**, whose field grows: Hedge School's and Mistak's boards have a fixed
+     size and keep their own places, as do the home page's still boards, and a second board whose field grows would take
+     `markPlaces` from here into a package, with its own hexes' middles and its own usual places. On a phone the numbers
+     of the two other boards are also under 14 pixels wide, by a calculation from their code. A saved image has no
+     labels and no ranks.
 7. **The marks of a turn:** at each position, the board marks every move of the turn so far: each placement's outline,
    and each edit's arrow in the hand. By turn and by move alike: the review's unit changes the labels' grouping only.
    Hedge School's board marks the edges of a turn so too. The turn's second edit can move a blueprint's frame, so the
@@ -2003,14 +2021,15 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
     box and its frame's grid. A blueprint's anchor cell has no mark: it is the first in reading order. An empty
     blueprint shows its hex 0,0 dashed, where an edit can put a cell. All six blueprints have one scale.
   - The candidates: each placement's candidate outline round its footprint, the first choice's thicker and in the
-    engine's colour, the others grey. The rank goes on the footprint's hex nearest its middle, or on the next nearest
-    that keeps clear of a better candidate's rank and anchor hex. The outlines show each move's shape, and the board's
-    cells stay visible. In the hands, a rank chip goes on each blueprint that a placement places, and an edit's rank
-    goes on the cell that it moves, with an arrow to its new place, which is dashed. So a reader sees which blueprint
+    engine's colour, the others grey. The rank goes on the footprint's hex nearest its middle, or on the next
+    nearest that keeps clear of a better candidate's rank and anchor hex. In small hexes the first three ranks stand
+    beside their hexes ("The board's numbers" above). The outlines show each move's shape, and the board's cells
+    stay visible. In the hands, a rank chip goes on each blueprint that a placement places, and an edit's rank goes
+    on the cell that it moves, with an arrow to its new place, which is dashed. So a reader sees which blueprint
     each candidate takes without a hover. When a candidate is pointed at or pinned, its cells show faded in the
-    mover's colour. A hover or a click finds a candidate by its anchor hex (the hex that its name, `K@q,r`, gives) or
-    by its rank's hex. While a line shows, the candidates are hidden, and the pointer finds only the candidate whose
-    line it is, as on Hedge School's board.
+    mover's colour. A hover or a click finds a candidate by its anchor hex (the hex that its name, `K@q,r`, gives)
+    or by its rank's hex, and by the whole of a rank that stands beside its hex. While a line shows, the candidates
+    are hidden, and the pointer finds only the candidate whose line it is, as on Hedge School's board.
   - The view: the board fits the cells until the player pans or zooms, and again after "Show all the cells". It keeps
     its fit while a pointer is down. A drag or one finger pans, two fingers pinch, and the wheel zooms round the
     pointer by d3-zoom's steps.

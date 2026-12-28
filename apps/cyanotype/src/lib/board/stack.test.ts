@@ -1,9 +1,11 @@
-// Checks where marks of one place stand (stack.ts): a line's numbers on the field and in the hands, and a turn's labels
-// in the hands. Run: npm test.
+// Checks where the board's marks stand (stack.ts): the marks of one place (a line's numbers on the field and in the hands,
+// and a turn's labels in the hands), and the field's marks where its hexes are small (a line's numbers, the candidates'
+// ranks and the quality labels). Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { center, hexAt, sameHex, TOUCHING, type Hex } from "./hex.ts";
-import { DISC, discAt, HEX_ROOM, NUMBER_MIN, numberPlaces, stackY, type NumberPlace, type Sight } from "./stack.ts";
+import { DISC, discAt, HEX_ROOM, inMark, LABEL, LARGE_RANKS, labelAndRankMarks, MARK_MIN, markPlaces, numberMarks, RANK_R, stackY,
+         type MarkPlace, type Sight } from "./stack.ts";
 import { toArea, toPlane } from "./view.ts";
 
 const same = (a: string, b: string) => a === b;
@@ -66,14 +68,16 @@ const wide = (scale: number, cx = 0, cy = 0): Sight => ({ view: { cx, cy, scale 
   over: [{ x: 323, y: 6, width: 326, height: 230 }, { x: 551, y: 652, width: 98, height: 30 }] });
 /** The same field with nothing over it. */
 const bare = (scale: number): Sight => ({ ...wide(scale), over: [] });
+/** The places of the numbers of a line with the anchor hexes `anchors`. */
+const numberPlaces = (anchors: readonly (Hex | null)[], sight: Sight) => markPlaces(numberMarks(anchors), sight);
 /** The scales of the seed12 game's board after move 86, on that page and on a phone. */
 const PAGE = 5.45, PHONE = 2.854;
-const shown = (places: (NumberPlace | null)[]) => places.filter(p => p !== null);
-/** No two numbers touch, each is at least NUMBER_MIN pixels wide, and no short line of one goes under another. */
-function assertReadable(places: (NumberPlace | null)[], scale: number, lines = true) {
+const shown = (places: (MarkPlace | null)[]) => places.filter(p => p !== null);
+/** No two numbers touch, each is at least MARK_MIN pixels wide, and no short line of one goes under another. */
+function assertReadable(places: (MarkPlace | null)[], scale: number, lines = true) {
   const all = shown(places);
   all.forEach((a, i) => {
-    assert(2 * a.r * scale >= NUMBER_MIN - 1e-9, `${i}: ${2 * a.r * scale} pixels`);
+    assert(2 * a.r * scale >= MARK_MIN - 1e-9, `${i}: ${2 * a.r * scale} pixels`);
     all.forEach((b, j) => {
       if (i === j) return;
       assert(Math.hypot(a.x - b.x, a.y - b.y) >= a.r + b.r, `${i} and ${j} touch`);
@@ -88,7 +92,7 @@ function assertReadable(places: (NumberPlace | null)[], scale: number, lines = t
 }
 
 test("a number that is wide enough in its usual place stays there, to the pixel", () => {
-  const line = [...STORED, null, [0, 0], [0, 0], [0, 0]] as (Hex | null)[], scale = NUMBER_MIN / 2 / DISC.r;
+  const line = [...STORED, null, [0, 0], [0, 0], [0, 0]] as (Hex | null)[], scale = MARK_MIN / 2 / DISC.r;
   // Also under the panel, and in a view that cuts it
   for (const sight of [bare(scale), bare(40), wide(scale), wide(30, 9, 9)])
     assert.deepEqual(numberPlaces(line, sight), line.map((_, i) => {
@@ -107,7 +111,7 @@ test("where the hexes get smaller, a number grows on its hex, then stands beside
   // The short line starts at the middle of the number's own hex
   beside.forEach((p, i) => assert.deepEqual(p!.from, center(line[i])));
 });
-const sameHexAt = (p: NumberPlace, h: Hex) => sameHex(hexAt(p.x, p.y), h);
+const sameHexAt = (p: MarkPlace, h: Hex) => sameHex(hexAt(p.x, p.y), h);
 
 test("beside the hexes, no number touches another or stands on an anchor hex before it", () => {
   const seven: Hex[] = [[0, 0], ...TOUCHING];
@@ -170,7 +174,7 @@ test("a hex of which only a part of the dot shows at the panel's edge gets no nu
   };
   // The panel covers a part of the dot, then the field's edge cuts it: the number stands right beside its hex
   for (const [py, scale] of [[5, PAGE], [1, PAGE], [3, 12]])
-    assert(far(strip(py, scale)) < 2 * NUMBER_MIN, `${py} at ${scale}`);
+    assert(far(strip(py, scale)) < 2 * MARK_MIN, `${py} at ${scale}`);
   // The whole dot shows: the number shows whole too, on the panel's other side
   assert(far(strip(3, PAGE)) > 160);
 });
@@ -184,4 +188,95 @@ test("a long line finds a place for each number, and a full field makes them sma
   const tiny: Sight = { ...phone, field: { width: 40, height: 40 } }, places = shown(numberPlaces(many.map(() => [0, 0]), tiny));
   const small = places.filter(p => p.r === DISC.r);
   assert(small.length > 100 && small.every(p => p.from === null));
+});
+
+/** Positions of the stored reviews, by turn: the hexes of the labels, the ranks with their hexes, and what the player sees
+ *  at 1,376 pixels wide and on a phone. Seed 13's after move 105 has the most cells covered on a phone. */
+const zoomButtons = { x: 551, y: 652, width: 98, height: 30 }, phoneButtons = { x: 239, y: 373, width: 98, height: 30 };
+const both = (cx: number, cy: number, page: number, phone: number, panel: [x: number, y: number]): Sight[] => [
+  { view: { cx, cy, scale: page }, field: { width: 655, height: 688 }, over: [{ x: panel[0], y: panel[1], width: 326, height: 230 }, zoomButtons] },
+  { view: { cx, cy, scale: phone }, field: { width: 343, height: 409 }, over: [phoneButtons] }];
+const STORED_MARKS: { name: string; labels: Hex[]; ranks: [rank: number, hex: Hex][]; sights: Sight[] }[] = [
+  { name: "seed 12 after move 59", labels: [[6, -16], [10, -19]], ranks: [[1, [13, -17]], [2, [15, -17]], [3, [-45, -2]], [4, [-45, -3]]],
+    sights: both(-24.6817, -6, 5.48974, 2.87478, [6, 452]) },
+  { name: "seed 12 after move 101", labels: [[-31, -7], [-32, -8]],
+    ranks: [[1, [-37, -4]], [2, [-5, 4]], [3, [10, -16]], [4, [7, -10]], [5, [13, -22]], [11, [-31, -9]], [13, [-33, -8]], [14, [16, -29]],
+            [15, [0, 1]], [16, [13, -26]]],
+    sights: both(-29.44486, -18, 5.45018, 2.85407, [6, 6]) },
+  { name: "seed 13 after move 105", labels: [[-20, -34], [-18, -36]],
+    ranks: [[1, [-28, -33]], [2, [-15, -30]], [3, [-16, -31]], [4, [-7, -38]]], sights: both(-36.80608, -42, 5.33485, 2.79367, [323, 6]) },
+];
+/** The marks of a stored position with their places, where the candidate of the rank `active` is the active one. */
+function marksOf({ labels, ranks }: Pick<typeof STORED_MARKS[number], "labels" | "ranks">, sight: Sight, active = 0) {
+  const marks = labelAndRankMarks(labels, ranks.map(([rank, hex]) => ({ rank, hex, active: rank === active })));
+  const all = [...marks.labels.map((mark, i) => ({ mark, name: `label ${i}` })), ...marks.ranks.map(mark => ({ mark, name: `rank ${mark.of.rank}` }))];
+  const places = markPlaces(all.map(m => m.mark), sight);
+  return all.map((m, i) => ({ ...m, at: places[i]! }));
+}
+const usualPlace = ({ mark }: ReturnType<typeof marksOf>[number]): MarkPlace => ({ x: mark.at(mark.r)[0], y: mark.at(mark.r)[1], r: mark.r, from: null });
+
+test("the labels, the first three ranks and the active one can be read, and each other rank stays small on its hex", () => {
+  for (const at of STORED_MARKS) for (const sight of at.sights) for (const active of [0, 1, 4]) {
+    const { scale } = sight.view, where = `${at.name} at ${scale}, rank ${active} active`, all = marksOf(at, sight, active);
+    const large = all.filter(m => !m.name.startsWith("rank") || Number(m.name.slice(5)) <= 3 || m.name === `rank ${active}`);
+    assert.equal(LARGE_RANKS, 3);
+    for (const m of large) {
+      assert(2 * m.at.r * scale >= MARK_MIN - 1e-9, `${where}: ${m.name} is ${2 * m.at.r * scale} pixels wide`);
+      assert.deepEqual(m.at.from, center(m.mark.hex), `${where}: the short line of ${m.name} starts on its hex`);
+    }
+    for (const m of all.filter(m => !large.includes(m))) assert.deepEqual(m.at, usualPlace(m), `${where}: ${m.name}`);
+    large.forEach((a, i) => large.slice(i + 1).forEach(b => {
+      const dx = Math.abs(a.at.x - b.at.x), dy = Math.abs(a.at.y - b.at.y), square = a.mark.square || b.mark.square;
+      assert((square ? Math.max(dx, dy) : Math.hypot(dx, dy)) >= a.at.r + b.at.r, `${where}: ${a.name} and ${b.name} touch`);
+    }));
+  }
+});
+
+test("a rank beside its hex covers no hex of a label or of the first three ranks", () => {
+  for (const at of STORED_MARKS) for (const sight of at.sights) {
+    const all = marksOf(at, sight), hexes = all.filter(m => !m.mark.small);
+    for (const m of all.filter(m => m.mark.square && !m.mark.small)) for (const other of hexes)
+      assert(!inMark(m.mark, m.at, ...center(other.mark.hex)), `${at.name} at ${sight.view.scale}: ${m.name} on the hex of ${other.name}`);
+  }
+});
+
+test("the pointer on a small rank moves no other mark, and new ranks move no label", () => {
+  for (const at of STORED_MARKS) for (const sight of at.sights) {
+    const still = marksOf(at, sight), placeOf = (all: typeof still, name: string) => all.find(m => m.name === name)!.at;
+    for (const [rank] of at.ranks.filter(([rank]) => rank > 3)) {
+      const pointed = marksOf(at, sight, rank);
+      assert(placeOf(pointed, `rank ${rank}`).r > RANK_R, `rank ${rank} turns large`);
+      for (const { name } of still) if (name !== `rank ${rank}`) assert.deepEqual(placeOf(pointed, name), placeOf(still, name), `${at.name}: ${name}`);
+    }
+    // A search in progress: the first rank comes to the hex under a label
+    for (const under of ["label 0", "label 1"]) {
+      const { x, y } = placeOf(still, under), searched = marksOf({ ...at, ranks: [[1, hexAt(x, y)], ...at.ranks.slice(1)] }, sight);
+      for (const name of ["label 0", "label 1"]) assert.deepEqual(placeOf(searched, name), placeOf(still, name), `${at.name}: ${name}`);
+    }
+  }
+});
+
+test("a rank and a label that are wide enough in their usual places stay there, to the pixel", () => {
+  const fits = MARK_MIN / 2 / RANK_R;
+  for (const at of STORED_MARKS) for (const scale of [fits, 20, 40]) {
+    // Also where the field's edge cuts them, or the panel covers them
+    const all = marksOf(at, { ...at.sights[0], view: { ...at.sights[0].view, scale } }, 4);
+    for (const m of all) assert.deepEqual(m.at, usualPlace(m), `${at.name} at ${scale}: ${m.name}`);
+  }
+  assert.deepEqual([LABEL.r, LABEL.dx, LABEL.dy, RANK_R], [0.62, 0.75, -0.55, 0.6]);
+  // Just under that size a rank leaves its hex, and at no least size (a still board) none does
+  const [at] = STORED_MARKS, under = { ...bare(fits - 0.01), view: { cx: -4.33, cy: -26, scale: fits - 0.01 } };
+  assert(marksOf(at, under).find(m => m.name === "rank 1")!.at.from);
+  const marks = labelAndRankMarks(at.labels, []).labels;
+  assert(markPlaces(marks, bare(PHONE), 0).every(p => p!.from === null && p!.r === LABEL.r));
+});
+
+test("a press on the whole of a mark finds it: a rank's corners, and no more than a label's disc", () => {
+  const { labels: [label], ranks: [rank] } = labelAndRankMarks([[0, 0]], [{ hex: [5, 0], rank: 1, active: false }]);
+  const at: MarkPlace = { x: 3, y: -2, r: 1.5, from: [0, 0] };
+  for (const [dx, dy] of [[1.45, 1.45], [-1.45, 1.45], [1.45, -1.45], [-1.45, -1.45]]) {
+    assert(inMark(rank, at, 3 + dx, -2 + dy));
+    assert(!inMark(label, at, 3 + dx, -2 + dy));
+  }
+  assert(inMark(label, at, 4.45, -2) && !inMark(rank, at, 4.55, -2));
 });

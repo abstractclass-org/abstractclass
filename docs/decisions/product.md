@@ -17398,3 +17398,23 @@ words. Measured in headless Chromium 153 on the three sites' development servers
 variation with wider names then made every name smaller: from 0.949 to 0.916 of the full size at 390 pixels in Segoe UI,
 in the test's game. The review page reads the variations' results from the store before it shows the review, so the
 measure now has their names too. The case is in `table-columns.spec.ts`.
+
+### Cyanotype's labels and first three ranks can be read in small hexes (2026-12-28)
+
+The issue abscls-fk68x. The rule is in design 33, "The board's numbers".
+
+- **The count:** 567 of the 614 positions of six stored reviews have a label or a rank on the field. In a window 1,376
+  pixels wide, 469 of the 567 have one under 14 pixels wide. On a phone all 567 do.
+- **The two ways:** every rank large, or the first three and the active one. The cells that the marks cover, at the
+  median and at the most:
+
+  | Width | Every rank | The first three |
+  | --- | --- | --- |
+  | 1,376 | 1 and 66 | 1 and 10 |
+  | 390 | 3 and 139 | 3 and 26 |
+
+- **Why three:** the most of 139 is in a position of 717 cells with 44 ranks. The first three are the ones that a
+  player compares first, and each other rank turns large under the pointer, at a tap or when it is picked in the list.
+- **Not mended:** the short line of 3 of the 1,446 marks at 1,376 pixels, and of 6 at 390, starts under a label. If the
+  labels kept clear of the first three ranks' hexes, 3 labels would move at 1,376 pixels and 16 at 390, and a label
+  would then jump when a search changes the ranks.

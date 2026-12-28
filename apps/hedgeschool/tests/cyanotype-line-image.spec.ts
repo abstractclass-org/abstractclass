@@ -9,19 +9,22 @@
 // old place on its own cell's hexes, at each length, on the page and in its image. The head of each edit's arrow stands
 // out from the player's own cells there. Where the line places twice on one anchor hex, both numbers belong to it and
 // nothing hides either. Late in a game each number can be read, on a wide page, on a phone and in the image. A number
-// keeps its place while the line is drawn one move at a time, and a pan moves none beside the cells. The engine is off.
+// keeps its place while the line is drawn one move at a time, and a pan moves none beside the cells. By the same rule, the
+// quality labels and the first three candidates' ranks can be read there, on a wide page and on a phone. The pointer on
+// a smaller rank makes it large and moves no other mark, and a press on a rank beside its hex picks its candidate. The
+// engine is off.
 // Without the engine's files the tests skip, with a message. With LINE_IMAGE_DIR set, the spec also saves each image
 // there, for a look. Run:
 // npx playwright test tests/cyanotype-line-image.spec.ts --project=chromium, with CYANOTYPE_BASE_URL.
 import { copyFileSync } from "node:fs";
 import { join } from "node:path";
-import { hexAt, hexKey } from "../../cyanotype/src/lib/board/hex.ts";
+import { center, hexAt, hexKey, sameHex, type Hex } from "../../cyanotype/src/lib/board/hex.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { analysisAt } from "./cyanotype-notes.ts";
 import { noReview, pasteRecord, readStored, reviewTestGame, storeReview, testRecord } from "./cyanotype-review.ts";
 import { downloaded, expectThemedImages, generateImage, imageBoards, keepImageBoards, lineImageBoard, numbersDrawn, type ImageChecks }
   from "./line-image.ts";
-import { candidateRows, toMove } from "./move-header.ts";
+import { candidateRows, tableBox, toMove } from "./move-header.ts";
 import { expect, test, type Locator, type Page } from "./page-log.ts";
 
 /** Where the board's colour shows in Cyanotype's image: the field's top left corner, under Blue's hand. The board is
@@ -279,11 +282,14 @@ const named = (numbers: Awaited<ReturnType<typeof numbersDrawn>>) => numbers
  *  moves 1 and 5 have one anchor hex. At the board's own fit a hex is about 9 pixels wide there, on a wide page. The
  *  board shows a line at once, or one move at a time (`lineSteps`, the site's default). */
 async function lateLine(page: Page, lineSteps = false) {
+  await openSeed12(page, 86, lineSteps);
+}
+async function openSeed12(page: Page, move: number, lineSteps = false) {
   const results = readStored("tests/fixtures/cyanotype-seed12-whole-review.json").analyses;
   await storeReview(page, { lineSteps }, { results });
   await pasteRecord(page, testRecord(Infinity, "stampduty-seed12.txt"));
   await expect(page.getByText(/^Review done/)).toBeAttached({ timeout: 120_000 });
-  await toMove(page, 86);
+  await toMove(page, move);
 }
 const LATE = ["1 on -6,5", "2 on -8,7", "3 on -4,5", "4 on -6,4", "5 on -6,5"];
 
@@ -355,6 +361,77 @@ test("a pan moves the line's numbers with the cells, and sets their places again
   await page.mouse.up();
   await expect.poll(async () => (await numbersDrawn(page))[2].seen, "the third number shows whole after the pan").toBe(true);
   expect((await places(page))[2], "its place after the pan").not.toEqual([third.x, third.y]);
+});
+
+/** The seed12 game after move 59: the hexes of its two labels and of its candidates' ranks (their footprints' middles). */
+const MARKS_59: Record<string, Hex> = { "label 1": [6, -16], "label 2": [10, -19], 1: [13, -17], 2: [15, -17], 3: [-45, -2], 4: [-45, -3] };
+/** The quality labels and the candidates' ranks on the field, by name: each mark's middle in the plane's units (`at`) and
+ *  in the window, and its width in pixels, without its edge. */
+const marksOnField = (page: Page) => page.locator(".field > svg").first().evaluate((svg: SVGSVGElement) => {
+  const m = svg.getScreenCTM()!, n = (e: Element, name: string) => Number(e.getAttribute(name));
+  const mark = (name: string, square: boolean, x: number, y: number, w: number) =>
+    ({ name, square, at: [x, y] as [number, number], x: m.a * x + m.e, y: m.d * y + m.f, w: m.a * w });
+  return [...[...svg.querySelectorAll('g[role="img"] > circle')].map((e, i) => mark(`label ${i + 1}`, false, n(e, "cx"), n(e, "cy"), 2 * n(e, "r"))),
+    ...[...svg.querySelectorAll("g.candidate > rect.rank")].map(e => mark(e.parentElement!.querySelector("text")!.textContent!, true,
+      n(e, "x") + n(e, "width") / 2, n(e, "y") + n(e, "height") / 2, n(e, "width")))];
+});
+type FieldMark = Awaited<ReturnType<typeof marksOnField>>[number];
+
+for (const [width, height] of [[1376, 952], [390, 844]]) test.describe(`the marks of a late position, ${width} wide`, () => {
+  test.use({ hasTouch: width < 800 });
+
+  async function openMarks(page: Page): Promise<Map<string, FieldMark>> {
+    await page.setViewportSize({ width, height });
+    await openSeed12(page, 59);
+    if (width < 800) await page.getByRole("tab", { name: "Analysis", exact: true }).click();
+    return backToMarks(page);
+  }
+  /** Goes to the position again, with no candidate chosen and the pointer off the board, and gives its marks. */
+  async function backToMarks(page: Page) {
+    await toMove(page, 59);
+    await page.mouse.move(2, 2);
+    await page.locator(".board-wrap").first().evaluate(e => e.scrollIntoView({ block: "center" }));
+    await expect.poll(async () => (await marksOnField(page)).map(m => m.name).sort(), "the marks").toEqual(Object.keys(MARKS_59).sort());
+    return new Map((await marksOnField(page)).map(m => [m.name, m]));
+  }
+
+  test("the labels and the first three ranks can be read, and the pointer on another rank moves none", async ({ page }) => {
+    test.setTimeout(180_000);
+    const marks = await openMarks(page), small = marks.get("4")!, large = [...marks.values()].filter(m => m !== small);
+    expect(Math.min(...large.map(m => m.w)), "the narrowest of the labels and the first three ranks, in pixels").toBeGreaterThan(13.99);
+    const gaps = large.flatMap((a, i) => large.slice(0, i).map(b => {
+      const dx = Math.abs(a.x - b.x), dy = Math.abs(a.y - b.y);
+      return (a.square || b.square ? Math.max(dx, dy) : Math.hypot(dx, dy)) - (a.w + b.w) / 2;
+    }));
+    expect(Math.min(...gaps), "the smallest gap between two of them, in pixels").toBeGreaterThan(0);
+    expect(small.w, "the fourth rank's width, in pixels").toBeLessThan(10);
+    expect(small.at, "the fourth rank's place").toEqual([...center(MARKS_59["4"])]);
+    await page.mouse.move(small.x, small.y);
+    await expect.poll(async () => (await marksOnField(page)).find(m => m.name === "4")?.w, "the fourth rank under the pointer, in pixels")
+      .toBeGreaterThan(13.99);
+    const pointed = await marksOnField(page);
+    for (const { name, at, w } of large) expect(pointed.find(m => m.name === name), `the place of ${name}`).toMatchObject({ at, w });
+  });
+
+  test("a press on a rank beside its hex picks its candidate", async ({ page }) => {
+    test.setTimeout(180_000);
+    let marks = await openMarks(page);
+    for (const rank of ["1", "2", "3"]) {
+      const { x, y, at } = marks.get(rank)!;
+      expect(sameHex(hexAt(...at), MARKS_59[rank]), `rank ${rank} is on its own hex`).toBe(false);
+      if (width < 800) await page.touchscreen.tap(x, y);
+      else await page.mouse.click(x, y);
+      await page.mouse.move(2, 2); // off the board: the table marks the chosen candidate, not the one under the pointer
+      await expect(tableBox(page).locator("tbody tr[class*='inset_3px'] td").first(), `the candidate of rank ${rank}`).toHaveText(rank);
+      marks = await backToMarks(page);
+    }
+    // The third candidate's line hides the ranks. The pointer that goes on over its rank keeps the line
+    const { x, y } = marks.get("3")!;
+    for (const by of [0, 2, 4]) {
+      await page.mouse.move(x + by, y);
+      await expect.poll(async () => (await numbersDrawn(page)).length, `the line's numbers, ${by} pixels on`).toBeGreaterThan(0);
+    }
+  });
 });
 
 test("the engine's line shows both numbers of two placements on one anchor cell", async ({ page }) => {
