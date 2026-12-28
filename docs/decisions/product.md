@@ -17393,3 +17393,8 @@ words. Measured in headless Chromium 153 on the three sites' development servers
   Chromium 153 showed that a `max-width` in `cqw` caps what an item asks of its `auto` grid column.
 - **The cases** are in `layout.spec.ts` and `practice-one-layout.spec.ts`, with `card-numbers.ts`. Each fails on the old
   row in both fonts.
+
+**abscls-snuy.** The name slot's measure at the review's open left out the stored variations' results. A step into a
+variation with wider names then made every name smaller: from 0.949 to 0.916 of the full size at 390 pixels in Segoe UI,
+in the test's game. The review page reads the variations' results from the store before it shows the review, so the
+measure now has their names too. The case is in `table-columns.spec.ts`.

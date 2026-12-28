@@ -1257,15 +1257,26 @@
     if (em > nameEm) nameEm = em;
   }
   // The names of the review's results, each once: the candidates of each position's results and of the searched
-  // results (the table's names come from these and from the position's results, `analysis`)
+  // results (the table's names come from these, from the variations' results and from the position's, `analysis`)
   const resultNames = $derived.by(() => {
     const names = new Set<string>();
     for (const a of [...R.data.analysis, ...(R.data.searched ?? [])])
       if (a) for (const c of distinctCandidates(a)) names.add(view.moveName(c.edge));
     return names;
   });
+  // The names of the variations' results. A stored variation has its results when the review opens (fromStore), so the
+  // slot has room for its names before the player steps into it. Apart from resultNames, which each result of the
+  // game's line makes again.
+  const variationNames = $derived.by(() => {
+    const names = new Set<string>();
+    for (const [key, node] of Object.entries(branches)) {
+      const a = node.analysis && game?.analysisOf(key.split(" "));
+      if (a) for (const c of distinctCandidates(a)) names.add(view.moveName(c.edge));
+    }
+    return names;
+  });
   const reviewNames = $derived.by(() => {
-    const names = new Set(resultNames);
+    const names = new Set([...resultNames, ...variationNames]);
     if (analysis) for (const c of distinctCandidates(analysis)) names.add(view.moveName(c.edge));
     return [...names].join("\n");
   });

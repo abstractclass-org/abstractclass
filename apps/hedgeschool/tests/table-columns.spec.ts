@@ -10,8 +10,10 @@
 // The engine is off, so that the pages show the stored results.
 // Run: npx playwright test tests/table-columns.spec.ts --project=chromium. In CI's Linux font on another system:
 // HS_TEST_FONTS=<a folder with DejaVuSans.ttf and DejaVuSans-Bold.ttf> (page-log.ts).
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
 import type { ReviewFileInput } from "./review-file.ts";
+import { edgeName, parseEdge, type Edge } from "../src/lib/engine/notation.ts";
 import { changed, FIXTURE, openReview } from "./win-review.ts";
 import { CYANOTYPE, noReview, reviewStoredFile } from "./cyanotype-review.ts";
 import { MISTAK, MISTAK_REVIEW, NO_MISTAK, openMistakReview, readMistakReview } from "./mistak-review.ts";
@@ -222,6 +224,65 @@ for (const width of [360, 390])
     }
     expect(firstEm, "the first position's widest name, narrower than the review's").toBeLessThan(widestEm - 0.01);
     expect(found).toEqual([]);
+  });
+
+/** The fixture with a stored variation: Red's M10-N11 in place of the game's K9-N11, then Blue's turn. Its last
+ *  position has a stored result, made of the one after the game's first edge, whose two candidates (Red's edges from M10) have
+ *  names wider than each name of the game's results: the game's candidates from M to M, the widest names of all, are
+ *  left out. */
+const VARIATION = ["M10-N11", "D9-G10", "D10-G9"], WIDE_NAMES = ["M10-M13", "M10-O13"];
+const variationPath = (n: number) => ["A10-D9", "N11-Q10", ...VARIATION.slice(0, n)].join(" ");
+function withWideVariation(): ReviewFileInput {
+  const f = JSON.parse(readFileSync(FIXTURE, "utf8")), start = "|A10-D9";
+  const analyses = f.analyses as [string, { candidates: { edge: Edge }[] }][];
+  for (const [, result] of analyses)
+    result.candidates = result.candidates.filter(c => !/^M.*-M/.test(edgeName(c.edge)));
+  const results = analyses.filter(([key]) => key.endsWith(start));
+  expect(results.length, "the fixture's results after its first edge").toBeGreaterThan(0);
+  for (const [key, result] of results) {
+    const candidates = WIDE_NAMES.map(parseEdge).map((edge, i) => ({ ...result.candidates[i], edge, line: [edge] }));
+    analyses.push([`${key.slice(0, -start.length)}|${variationPath(VARIATION.length)}`, { ...result, candidates }]);
+  }
+  f.branches = { version: 2, nodes: VARIATION.map((_, i) => [variationPath(i + 1), 0]) };
+  return { name: "wide-variation.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(f)) };
+}
+
+// The slot's measure at the open takes the stored variations' results too (abscls-snuy): a step into a variation whose
+// names are wider than each name of the game leaves the names' size as it was. The slot sets the size where the names
+// are smaller than their cell's text and larger than their least size: at 390 px in Segoe UI, and in a wider window in
+// DejaVu Sans (HS_TEST_FONTS). So the case reads the size at each of these widths before the step and after it, and
+// makes sure that the slot sets it at one of them.
+test("Hedge School's table from 390 px: a step into a stored variation with wider names keeps the names' size",
+  async ({ page }) => {
+    await openReview(page, withWideVariation(), 390);
+    const tab = page.getByRole("tab", { name: "Analysis", exact: true }), names = tableBox(page).locator("[data-name]");
+    await tab.click();
+    const read = async () => {
+      const out: { width: number; share: number; em: number }[] = [];
+      for (const width of [390, 420, 450, 480]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+        const { sizes, em, cut } = await tableBox(page).evaluate(readNames);
+        const cell = await names.first().evaluate(el => parseFloat(getComputedStyle(el.closest("td")!).fontSize));
+        expect(new Set(sizes).size, `the names' sizes at ${width} px`).toBe(1);
+        expect(cut, `the names that the slot cuts at ${width} px`).toEqual([]);
+        out.push({ width, share: Math.round(1000 * sizes[0] / cell) / 1000, em });
+      }
+      return out;
+    };
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("Home");
+    for (let k = 0; k < 2; k++) await page.keyboard.press("ArrowRight");
+    await expect(names.filter({ hasText: VARIATION[0] })).toBeVisible();
+    const before = await read();
+    await page.locator(`button.mv[data-path="${variationPath(VARIATION.length)}"]`).click();
+    await expect(names.filter({ hasText: WIDE_NAMES[0] })).toBeVisible();
+    const after = await read();
+    expect(after[0].em, "the variation's widest name, wider than the game's").toBeGreaterThan(before[0].em + 0.01);
+    const bySlot = before.filter(b => b.share > 0.705 && b.share < 0.995);
+    expect(bySlot, "the widths where the slot sets the size").not.toEqual([]);
+    const shares = (all: typeof before) => all.map(b => `${b.width} px: ${b.share}`);
+    expect(shares(after), "the names' size as a share of their cell's text").toEqual(shares(before));
   });
 
 test("Cyanotype's table: each column holds its widest text", async ({ page }) => {
