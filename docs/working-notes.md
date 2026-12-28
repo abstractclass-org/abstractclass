@@ -47,12 +47,20 @@ learn one, and remove a note when it stops being true. The work itself is in bea
     Markdown line over 120 characters, by
     the rules of the workflow Documents (below). It also refuses a staged file that starts with `#!` at mode 100644,
     and gives the command that sets the mode to 100755: `git update-index --chmod=+x -- <file>`. Git for Windows stages
-    each new file at mode 100644, so the hook refuses the first commit of each new script. A refused commit is not
-    made: correct the message, the lines or the mode, and commit again. The pre-push hook never refuses a push. For a
-    push to `dev` while a run of the workflow Tests on `dev` is not completed, it names each such run (its id, its
-    commit and its start) and the command that watches it. A push to `dev` cancels no run, because Tests has a group
-    for each commit, so each commit keeps its result. When `gh` fails, the hook warns that the check did not run, and
-    the push goes ahead.
+    each new file at mode 100644, so the hook refuses the first commit of each new script. It also refuses an added line
+    that is a conflict marker: seven `<`, `|` or `>` at the first column and then a blank, or seven `<` or `>` alone. A
+    text that shows a marker indents or quotes it. A refused commit is not made: correct the message, the lines or the
+    mode, and commit again.
+  - `git rebase` and `git am` run no pre-commit, so the pre-push hook looks for the conflict markers again. It refuses
+    the push, and names the commit, the file and the line. It reads each new commit of a push to `dev` or `main` by
+    itself, so a marker that a later commit takes out is refused too. Take the marker out in the commit that added it,
+    with `git commit --amend` or a rebase. Any other branch is read as one change from its merge base with origin's
+    `dev`, so there a later commit can take the marker out. A commit that origin's `dev` or `main` holds is not read
+    again. The hook also refuses a push when this check did not run.
+  - The pre-push hook has a second part, which never refuses a push. For a push to `dev` while a run of the workflow
+    Tests on `dev` is not completed, it names each such run (its id, its commit and its start) and the command that
+    watches it. A push to `dev` cancels no run, because Tests has a group for each commit, so each commit keeps its
+    result. When `gh` fails, the hook warns that the check did not run, and the push goes ahead.
   - `git config merge.decision-log.driver "git merge-file --union --diff3 %A %O %B"` turns on the union merge of
     the decision logs (`.gitattributes`, docs/decisions/README.md). A rebase over another branch's new entry then
     keeps both entries, with no conflict. So add each entry at the end of its file. Two edits of the same lines give

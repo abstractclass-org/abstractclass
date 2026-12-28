@@ -13,9 +13,9 @@
 # ONLY" names each case that needs the real one. A shell with no python skips the tests of private words. Some tests
 # commit through Git, with a folder of hooks that holds this pre-commit alone, and run the fix that the hook prints.
 # Some run the hook in the UTF-8 locale of a Mac's terminal, with a binary file and a Markdown file with a byte that is
-# no UTF-8 (abscls-mlo5). One compares the exec bit's block with planning's pre-commit, when the planning folder is
-# around. The last test reads this repository's own index: each script of it has its exec bit, or the hook refuses its
-# next edit.
+# no UTF-8 (abscls-mlo5). Some call it as pre-push does (--pushed). One compares the block of the markers and the exec
+# bit with planning's pre-commit, when the planning folder is around. The last test reads this repository's own index:
+# each script of it has its exec bit, or the hook refuses its next edit.
 # The job "test (long)" of .github/workflows/tests.yml runs this file, so a branch's run has it before the merge.
 
 hook=$(pwd)/.githooks/pre-commit
@@ -414,6 +414,38 @@ status=$?
 check "a commit whose check of the conflict markers could not run is refused" exits 1
 check "  it says so" has "pre-commit: the check of the conflict markers $unrun"
 
+# pre-commit --pushed, the call of pre-push (abscls-k8h0s): 3 for no marker, 4 for a refusal, and no look at the staged
+# files. scripts/pre-push.test.sh has the pushes.
+# pushed <argument> ...: runs the hook with --pushed and those arguments, as commit does.
+pushed() {
+	(cd "$repo" && sh "$hook" --pushed "$@") > "$dir/out" 2>&1
+	status=$?
+}
+fresh
+stage 100644 notes.txt "one$nl"
+g commit -q --no-verify -m clean
+stage 100644 notes.txt "one$nl$ours HEAD$nl"
+stage 100644 staged.sh "$script"
+pushed "" log -c --root --format='commit %h' HEAD
+check "--pushed ends with 3 for commits with no marker, whatever is staged" exits 3
+check "  it prints nothing" quiet
+g rm -q --cached staged.sh
+g commit -q --no-verify -m "with a marker"
+marked=$(g rev-parse --short HEAD)
+pushed "" log -c --root --format='commit %h' HEAD
+check "--pushed ends with 4 for a commit with a marker" exits 4
+check "  it names the commit, the file and the line" has \
+	"pre-push: $marked notes.txt:2 is a conflict marker: $ours HEAD"
+pushed HEAD diff HEAD~ HEAD
+check "--pushed ends with 4 for a marker in the change between two commits" exits 4
+check "  it names the commit, the file and the line" has \
+	"pre-push: $marked notes.txt:2 is a conflict marker: $ours HEAD"
+check "  it names the commit that touches the line" has "pre-push: $marked adds or takes out such a line: with a marker"
+(PATH=$dir/no-diff:$PATH; pushed HEAD diff HEAD~ HEAD; exit "$status")
+status=$?
+check "--pushed ends with 4 where its git fails" exits 4
+check "  it says so" has "pre-push: the check of the conflict markers $unrun"
+
 # The check of private words. The source of private-check: the planning folder around this repository's main
 # checkout, as the hook finds it.
 main=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && main=$(dirname "$main")
@@ -596,18 +628,18 @@ else
 	check "  it prints nothing" quiet
 fi
 
-# The text from "export LC_ALL=C" to the exec bit's message is the same as in planning's pre-commit (the hook's header
-# says why): planning's is the one beside the private-check found above.
+# The text from "export LC_ALL=C" to the exec bit's message, the walk of the markers in it, is the same as in planning's
+# pre-commit (the hook's header says why): planning's is the one beside the private-check found above.
 planning=${source%/scripts/private-check}/.githooks/pre-commit
 if [ -z "$source" ] || [ ! -f "$planning" ]; then
-	echo "SKIP  the exec bit's block: no planning folder around this checkout"
+	echo "SKIP  the block of the markers and the exec bit: no planning folder around this checkout"
 else
 	block() { sed -n '/^export LC_ALL=C/,/echo "pre-commit: give each script/p' "$1"; }
 	block "$hook" > "$dir/ours"
 	block "$planning" > "$dir/theirs"
 	{ [ -s "$dir/ours" ] || echo "no block in $hook"; diff "$dir/ours" "$dir/theirs"; } > "$dir/out" 2>&1
 	status=0
-	check "the exec bit's block is the text of planning's pre-commit" quiet
+	check "the block of the markers and the exec bit is the text of planning's pre-commit" quiet
 fi
 
 # This repository's index: each file that starts with #! has mode 100755. git grep reads the staged content of every

@@ -1,21 +1,67 @@
 #!/bin/sh
-# This hook never refuses a push. On a push to dev while the workflow Tests runs on dev, it prints a note
-# (docs/working-notes.md). Tests has a concurrency group for each commit (tests-<sha> in .github/workflows/tests.yml),
-# so a push cancels no run, and each commit keeps its result. For a push to dev, this hook asks GitHub for the runs of
-# Tests on dev, in the repository of the push's URL. For each run that is not completed (queued, in progress, waiting,
+# Two parts. The first refuses a push that adds a conflict marker. The second never refuses one: on a push to dev, it
+# names the runs of the workflow Tests that go on there (docs/working-notes.md).
+#
+# The conflict markers (abscls-k8h0s): git rebase and git am run no pre-commit, so a marker that comes in by them is
+# found here. The form of a marker and the walk are those of pre-commit in this folder (its --pushed). For each ref that
+# the push sends:
+# - To dev and to main, each commit is read by itself, so a marker that a later commit takes out is refused too:
+#   these commits stay as they are. A commit that the remote's ref, origin's dev or origin's main holds already is not
+#   read again, so a release (a push of dev to main) reads nothing.
+# - Any other ref is read as one change from its merge base with origin's dev, as a branch is rewritten before its
+#   merge. The message names the pushed commit, then each commit that touches such a line. Where there is no such base
+#   (a clone with no origin/dev, a branch with a root of its own), each commit that no remote ref holds is read.
+# - A deleted ref sends no commit.
+# A refusal names the commit, the file and the line. A git or an awk that fails refuses the push, and so does a folder
+# whose pre-commit is not there or does not know --pushed: copy the two together. hearth's pre-push has the same check,
+# with origin's main in the place of origin's dev.
+#
+# The runs of Tests: Tests has a concurrency group for each commit (tests-<sha> in .github/workflows/tests.yml), so a
+# push cancels no run, and each commit keeps its result. For a push to dev, this hook asks GitHub for the runs of Tests
+# on dev, in the repository of the push's URL. For each run that is not completed (queued, in progress, waiting,
 # requested or pending), it prints the run's id, its commit and its start, with the command that watches it. The push
-# always goes ahead (exit 0). A push of any other ref passes at once, and prints nothing.
+# goes ahead. For a push of any other ref, this part prints nothing.
 # When gh fails, the hook prints a warning, and the push goes ahead: GitHub's API does not gate a push. gh fails when
 # it is missing or not signed in, when api.github.com does not answer, and when the URL is not a GitHub repository's.
+#
 # Git runs this hook when core.hooksPath names this folder. It gives the remote's name and URL as $1 and $2, and one
 # line per ref on stdin: <local ref> <local sha> <remote ref> <remote sha>. POSIX sh, with LF line ends: Git for
 # Windows runs it in its own sh.
 # Test: sh scripts/pre-push.test.sh
 
+bad=0
+walk() {  # pre-commit's look for conflict markers in the diff of a git command: its arguments after --pushed
+	sh "${0%/*}/pre-commit" --pushed "$@" < /dev/null >&2  # the loop's stdin is git's list of the refs
+	case $? in
+		3) ;;
+		4) bad=1 ;;
+		*)
+			echo "pre-push: the check of the conflict markers did not run: ${0%/*}/pre-commit is not there, is from" \
+				"before --pushed, or stopped" >&2
+			bad=1 ;;
+	esac
+}
 to_dev=
-while read -r _ _ remote_ref _; do
+while read -r _ local_sha remote_ref remote_sha; do
 	[ "$remote_ref" = refs/heads/dev ] && to_dev=1
+	case $local_sha in *[!0]*) ;; *) continue ;; esac  # all zeros: a deleted ref
+	# --ignore-missing leaves out what this clone lacks: the zeros of a new ref, a commit of the remote's that was not
+	# fetched, and an origin's dev or main that is not there. No git looks for them first, as each program that starts
+	# here makes every push slower on Windows.
+	case $remote_ref in
+		refs/heads/dev | refs/heads/main)
+			range="--ignore-missing $local_sha --not $remote_sha refs/remotes/origin/dev refs/remotes/origin/main"
+			new=$(git rev-list -n 1 $range) && [ -z "$new" ] && continue  # a release: no commit is new
+			walk "" log -c --root --format='commit %h' $range ;;
+		*)
+			if base=$(git merge-base refs/remotes/origin/dev "$local_sha" 2> /dev/null); then
+				walk "$local_sha" diff "$base" "$local_sha"
+			else
+				walk "" log -c --root --format='commit %h' --ignore-missing "$local_sha" --not "$remote_sha" --remotes
+			fi ;;
+	esac
 done
+[ "$bad" = 0 ] || { echo "pre-push: nothing was pushed" >&2; exit 1; }
 [ -n "$to_dev" ] || exit 0
 
 # One line per run that is not completed: its id, its commit's short hash, when it started. A run for each recent

@@ -1364,3 +1364,25 @@ after the merge. It also left out the cases of private words, because GitHub's r
 - **Checked** on Windows, not on GitHub's Linux. With the planning folder, 51, 120 and 33 checks passed. In a clone with
   none, 49, 117 and 33 passed. With the call of private-check taken out of the hooks in such a clone, 11 checks of
   commit-msg and 23 of pre-commit failed.
+
+### The pre-push hook refuses a commit with a conflict marker (2026-12-29)
+
+abscls-k8h0s. `git rebase` and `git am` run no pre-commit, so a conflict marker that came in by them passed the check of
+`.githooks/pre-commit`. The hooks of hearth, the planning repository and the engine repository have the check at the
+push since abscls-3yt3.96.
+
+- **One walk.** `.githooks/pre-commit --pushed` looks for the markers in the diff of a git command, as hearth's does.
+  The text from `export LC_ALL=C` to the message of the exec bit is hearth's, byte for byte, and
+  `scripts/pre-commit.test.sh` compares it with planning's. The width check and the private words stay the sites' own.
+- **`dev` and `main` commit by commit.** Their commits stay as they are, so a marker that a later commit takes out is
+  refused too. A commit that origin's `dev` or `main` holds is not read again. A commit that only another branch of
+  origin's holds is read, because that branch was read as one change.
+- **Any other branch as one change** from its merge base with origin's `dev` (hearth takes origin's `main`).
+- **A check that did not run refuses the push.** A failure of `gh` still refuses none.
+- **The time** on the Windows machine, while other jobs held its threads. Each number is the median of ten pushes
+  through Git to a bare repository on the disk, with a fake `gh`, the old hooks and the new ones in turn. A push of one
+  commit to `dev` took 484 ms before and 664 ms after. A release of 21 commits took 310 ms and 304 ms. The first form
+  started more programs and added 517 ms and 844 ms. So the hook leaves the refs that a clone lacks to
+  `--ignore-missing`, and one `git rev-list` ends the look at a release.
+- **Checked** on Windows, not on GitHub's Linux: 51, 129 and 102 checks of the three test files passed. With the walk
+  taken out of pre-push, 51 of the 102 failed.
