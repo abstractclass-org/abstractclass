@@ -17447,3 +17447,16 @@ The issues abscls-t3bi and abscls-43up. Both are about how a review opens.
   School's four rows take 88 pixels of a list of 196. Bars of the right height need all of it measured. So the rows
   come with the tab, as on the Analysis board in one column (design 06, item 10). The work of the rows is then in the
   tap's own task, only for a tap in that frame. On wider windows the list's height did not change, before or after.
+
+### A stored game's annotated record takes its start, and one more page shares the failure lines (2026-12-29)
+
+The issues abscls-8tl1.134 and abscls-mhis. A player sees no difference from either.
+
+- **The annotated record from the store:** Hedge School and Cyanotype gave the shared `annotatedFromStore` no start. The
+  record of a stored game from a set-up start then read the results of the same moves from the standard start. Both
+  sites now give the start that `loadGame` reads. No player reached the fault: the games' list turns the Export of such
+  a game off (`packages/review/src/exportReady.ts`). Mistak gave its start already. A unit test in each site has the
+  results of both starts in the store.
+- **The failure lines of an arrival:** Hedge School's `Arrival.svelte` now shows them with `ArrivalFailure.svelte` of
+  `packages/review`. The old and the new markup, rendered with Svelte's server build, are the same. The import pages of
+  Cyanotype and Mistak keep their own lines, as their help line is another text.

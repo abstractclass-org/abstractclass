@@ -24,7 +24,6 @@
   import { BOOKMARK_VERSION } from "@abstractclass/import/bookmarklet.ts";
   import { NO_RECORD, analysisAddress, readImportHash, staleTool, type ImportHash,
            type Tool } from "@abstractclass/import/importHash.ts";
-  import AlertText from "@abstractclass/site/AlertText.svelte";
   import { hashParams } from "@abstractclass/site/addressHash.ts";
   import { reportCheck } from "@abstractclass/site/checkReport.ts";
   import { inLinkWords } from "@abstractclass/site/engineLines.ts";
@@ -33,6 +32,7 @@
   import { openHeld, openReview } from "@abstractclass/import/openReview.ts";
   import { keepWithPartner } from "@abstractclass/import/partners.ts";
   import ToolChoice from "@abstractclass/import/ToolChoice.svelte";
+  import ArrivalFailure from "@abstractclass/review/ArrivalFailure.svelte";
   import SharedIntro from "@abstractclass/review/SharedIntro.svelte";
   import { WORDS } from "./gameFacts.ts";
   import { toolSource } from "#lib/game/tools.ts";
@@ -222,12 +222,7 @@
         <a href="/tools">tools page</a>. Tampermonkey then offers the update.{/if}
     {/snippet}
   {:else}
-    <p class="error-quote" role="alert"><AlertText
-      line={`${phase.load ? "Hedge School could not load the review" : "Hedge School could not import the game"}: ${phase.problem}`} /></p>
-    <!-- The line that helps for the failure: the paste keeps the game in the same store, so a store that failed gets
-         its own line (keepHelp). Text that a player follows, in strict Simplified Technical English. -->
-    {#if phase.help}<p>{phase.help}</p>
-    {:else}<p>You can paste a game record in the <a href="/review" data-sveltekit-reload>Review tab</a>, or bring games from other sites
-      with the <a href="/tools">tools</a>.</p>{/if}
+    <ArrivalFailure site={{ paste: "a game record", source: "other sites" }} help={phase.help}
+      message={`${phase.load ? "Hedge School could not load the review" : "Hedge School could not import the game"}: ${phase.problem}`} />
   {/if}
 </main>

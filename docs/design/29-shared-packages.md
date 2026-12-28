@@ -605,7 +605,8 @@ edit in the same commit), so their changes still apply.
 - `packages/analysis/src/game.ts`: the game interface. `result.ts`: the result by the scores, with its one rule for a
   draw, and the game's own result (item 9). `packages/analysis/src/testing/game.ts`: the test game, with the rules and
   a search's reply for a test's pool. `packages/analysis/src/testing/page.svelte.ts`: a page for the engine session's
-  tests.
+  tests. `packages/analysis/src/testing/rulesWorker.ts`: a stand-in for the engine's rules, for the tests of a stored
+  game's annotated record.
 - `apps/hedgeschool/src/lib/review/enclosure.ts`: Enclosure's game and its part of the review, and Enclosure's types
   for the view.
 - `packages/review/` (`@abstractclass/review`): the view (`ReviewView.svelte`) and its parts, on the same rules. Its
@@ -642,7 +643,8 @@ edit in the same commit), so their changes still apply.
   "Save to …" for a partner's game (`reviewExports`, design 18). `reviewDelivery` delivers each entry of the review's
   menu, with the site's store, link, file and partners as parameters. `src/SharedArrival.svelte`,
   `src/PartnerArrival.svelte`, `src/ArrivalFailure.svelte` and `src/arrivals.ts`: Cyanotype's and Mistak's arrival
-  step. The Export menu's light form (`light`), for a list with a menu in
+  step. Hedge School's own arrival step shows a failure with `ArrivalFailure.svelte` too.
+  The Export menu's light form (`light`), for a list with a menu in
   each row, is a plain button with the closed trigger's look, name and attributes, and its own click puts the menu in
   its place, open. `src/NewMenu.svelte`: the
   Analysis board's New menu, with the ways that a site has (design 21), and a standard start for each size of a site
