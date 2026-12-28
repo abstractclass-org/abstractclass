@@ -361,6 +361,53 @@ if command -v node > /dev/null 2>&1; then
 	check "  the width check" has "z.md:3: 150 characters"
 fi
 
+# The conflict markers (abscls-r21do). Each is put together here, so that this file's own commit adds none.
+seven() { printf "$1$1$1$1$1$1$1"; }
+ours=$(seven '<') base_mark=$(seven '|') theirs=$(seven '>') middle=$(seven '=')
+for mark in "$ours HEAD" "$ours" "$base_mark parent" "$theirs abc123" "$theirs"; do
+	fresh
+	stage 100644 notes.txt "one$nl$mark${nl}two$nl"
+	commit
+	check "a line with a conflict marker is refused: $mark" exits 1
+	check "  it names the line" has "pre-commit: notes.txt:2 is a conflict marker: $mark"
+	check "  it says what to do" has "pre-commit: resolve each conflict and take its markers out"
+done
+
+fresh
+stage 100644 code.ts "a$nl$ours HEAD${nl}b$nl$middle${nl}c$nl$theirs other$nl"
+commit
+check "a whole conflict in a code file is refused" exits 1
+check "  it names the middle line too" has "pre-commit: code.ts:4 is a conflict marker: $middle"
+
+fresh
+stage 100644 notes.md "A heading$nl$middle$nl${nl}| a |$nl"
+stage 100644 table.txt "$base_mark$nl"
+commit
+check "a heading's underline and a row of empty cells pass" exits 0
+check "  they print nothing" quiet
+
+fresh
+stage 100644 notes.md "A marker, shown:$nl$nl    $ours HEAD$nl$nl\`$theirs abc\`$nl"
+stage 100644 longer.txt "$ours<<<$nl${theirs}x$nl"
+commit
+check "an indented or quoted marker and a longer line pass" exits 0
+
+fresh
+printf 'one\n%s HEAD\n' "$ours" > "$repo/kept.txt"
+g add kept.txt
+g -c user.email=t@t -c user.name=t commit -q --no-verify -m kept
+printf 'one\n%s HEAD\nmore\n' "$ours" > "$repo/kept.txt"
+g add kept.txt
+commit
+check "a marker that the file held before stops no one" exits 0
+
+fresh
+stage 100755 new.sh "$script"
+(PATH=$dir/no-diff:$PATH; commit; exit "$status")
+status=$?
+check "a commit whose check of the conflict markers could not run is refused" exits 1
+check "  it says so" has "pre-commit: the check of the conflict markers $unrun"
+
 # The check of private words. The source of private-check: the planning folder around this repository's main
 # checkout, as the hook finds it.
 main=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && main=$(dirname "$main")
