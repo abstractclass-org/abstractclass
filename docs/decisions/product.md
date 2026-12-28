@@ -17346,3 +17346,22 @@ Beads abscls-ch8v. The rerun of a case with this fault stands in docs/hosting.md
   12-07 (runs 47636791510 and 47752510241), a fresh machine with none of this load. So a shortage of ports on this
   machine explains some of its failures at most.
 - **Players** have not been seen to meet it: every case was a test's page on 127.0.0.1.
+
+### Learn's "Try again" keeps the focus, and a refused edge's turn has its browser cases (2026-12-28)
+
+**abscls-6a5fe.** In a lesson of Learn, "Try again" goes away on its press, and nothing took the focus. Now a press by
+key gives the focus to the step's goal, as the book's "Try again" gives it to the table's switch. A mouse's click, a
+lesson that opens and a step that follows leave the focus. Learn is not in the early access.
+
+- **The goal, not the board.** The player answers each step that has a task on the board's points. But a probe of such a
+  point in Chromium 153 showed that Enter and Space do nothing on it, that it shows no focus ring, and that the next Tab
+  goes back to "← All lessons". Its label is the point's name alone, such as "C7". The goal says what to do, and the
+  browser draws its focus ring. It needs a `tabindex` of -1 and no new element.
+- **What the fault was.** In the probe, a pressed button that goes away left the focus on the page's body, by key and by
+  mouse. The next Tab in Chromium went to the control after the button's place, not to the page's top.
+- **The cases** are in `learn-page.spec.ts`: Enter, Space and the mouse.
+
+**abscls-3cjgp.** Hedge School names a refused edge with its turn. Only a review file and Practice had browser cases
+for these words. `check-failure.spec.ts` now has them for the Review tab's box, the import page and the Analysis board's
+Import, there also from a set-up start. Each place gets a cut mark on an edge that cuts nothing, and an illegal edge.
+The site's code did not change.
