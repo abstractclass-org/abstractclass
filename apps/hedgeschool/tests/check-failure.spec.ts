@@ -9,6 +9,9 @@
 // failure. Each of these ways in, the dialog too, sends the engine's error as a `load` report (abscls-6w2qz).
 // An engine whose manifest answers 404 did not start: each of these ways in says so, and keeps no game (abscls-0rncw).
 // The Review tab's loads of saved work with such a manifest are in load-failure.spec.ts.
+// The other side of the check is here too: a record that the engine's rules refuse, in the Review tab's box, on the
+// import page and in the Analysis board's Import. The page names the edge and its turn (abscls-3cjgp). A review file's
+// is in review-file.spec.ts, and Practice's in practice-start.spec.ts.
 // Practice checks a start brought on its own rules worker: a failure there stops the page with the line for an engine
 // that did not start, as any failure of the page's engine does (@abstractclass/practice's PracticePage.mount). A visitor
 // who leaves Practice for another page of the site ends its engine: that is no failure, and nothing starts after. Run:
@@ -248,6 +251,55 @@ test("the Review tab's paste that the engine fails to check: the failure's line,
     .toEqual([{ import_to: "review", import_source: "pasted_record", import_failure: "engine" }]);
   await expect.poll(() => reports(page), { timeout: 30_000 }).toEqual(["load"]);
 });
+
+// Records that the rules refuse, each with what the page says of its last edge. Its turn is not its number: turn 1 has
+// one edge, and the turns after it two.
+const CUTS_NOTHING = { record: "1. A10-D9 2. N11-Q10 K9-N11 3. D10-G10x *", // the last edge crosses no enemy edge
+  why: "Edge 4 (D10-G10x), in turn 3, has the cut mark, but it cuts nothing." };
+const ILLEGAL = { record: "1. A10-D9 2. N11-Q10 K9-N11 3. A10-D9 *", // the last edge is the first's again
+  why: "Edge 4 (A10-D9), in turn 3, is not legal in its position. Check the record from there." };
+// From POSITION, after one edge: the record starts at turn 2. A count from turn 1 would give the last edge turn 2.
+const START_CUTS_NOTHING = { record: "2. N11-Q10 L10-N11 3. D10-G10x *",
+  why: "Edge 3 (D10-G10x), in turn 3, has the cut mark, but it cuts nothing." };
+const START_ILLEGAL = { record: "2. N11-Q10 L10-N11 3. A10-D10 *", // an edge of the start
+  why: "Edge 3 (A10-D10), in turn 3, is not legal in its position. Check the record from there." };
+
+test("the Review tab's paste of a record that the rules refuse: the page names the edge and its turn, keeps nothing", async ({ page }) => {
+  await page.goto("/review");
+  await expect(fileInput(page).and(page.locator("[data-ready]"))).toBeAttached({ timeout: 60_000 });
+  for (const { record, why } of [CUTS_NOTHING, ILLEGAL]) {
+    await page.getByLabel("A game record").fill(record);
+    await page.getByRole("button", { name: "Review", exact: true }).click();
+    await expect(page.getByRole("alert")).toHaveText(why, { timeout: 60_000 });
+  }
+  await expectNothingKept(page);
+});
+
+for (const [what, { record, why }] of [["a cut mark on an edge that cuts nothing", CUTS_NOTHING],
+                                       ["an illegal edge", ILLEGAL]] as const) {
+  test(`the import page's record with ${what}: the page names the edge and its turn, keeps nothing`, async ({ page }) => {
+    await page.goto(`/import#${new URLSearchParams({ record })}`);
+    await expect(page.getByRole("alert")).toHaveText(`Hedge School could not import the game: ${why}`, { timeout: 60_000 });
+    await expectNothingKept(page);
+  });
+}
+
+for (const [start, position, refused] of [["the usual start", "", [CUTS_NOTHING, ILLEGAL]],
+                                          ["a set-up start", POSITION, [START_CUTS_NOTHING, START_ILLEGAL]]] as const) {
+  test(`the Import of moves that the rules refuse, from ${start}: the dialog names the edge and its turn`, async ({ page }) => {
+    await page.goto("/analysis");
+    await page.getByRole("button", { name: "New", exact: true }).click({ timeout: 60_000 });
+    await page.getByRole("menuitem", { name: /^Import/ }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Position").fill(position);
+    for (const { record, why } of refused) {
+      await dialog.getByLabel("Moves").fill(record);
+      await dialog.getByRole("button", { name: "Import" }).click();
+      await expect(dialog.getByRole("alert")).toHaveText(why, { timeout: 60_000 });
+    }
+    await expect(boardMoves(page)).toHaveCount(0);
+  });
+}
 
 test("a link's record on a board whose engine module does not load: one failure sends one report", async ({ page }) => {
   // The module fails in the check's own rules worker and in the board's start, which sends the report
