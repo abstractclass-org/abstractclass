@@ -17460,3 +17460,30 @@ The issues abscls-8tl1.134 and abscls-mhis. A player sees no difference from eit
 - **The failure lines of an arrival:** Hedge School's `Arrival.svelte` now shows them with `ArrivalFailure.svelte` of
   `packages/review`. The old and the new markup, rendered with Svelte's server build, are the same. The import pages of
   Cyanotype and Mistak keep their own lines, as their help line is another text.
+
+### The refusal of a set-up start says one thing in each sentence, and the review page gives it too (2026-12-29)
+
+The issues abscls-zz7o and abscls-a0uz9. Hedge School and Cyanotype review only games from the standard start.
+
+- **The refusal's words,** from one source (`setUpRefusal` in `packages/record`): "This game starts from another
+  position. Cyanotype reviews only games from the standard start. Open this game on the Analysis board." Each site
+  gives its own name.
+- **The question before a new practice game** (`ReplaceGame.svelte`): its button "Go on with mine" is now "Continue my
+  game". Beside it is "Play from the record" or "Play from the position".
+- **Practice's line on where the game starts** uses the glossary's term, "set-up start": "The game uses the set-up start
+  from the Analysis board. It starts after the record's 3 moves."
+- **Two refusals that keep words of their own:** the Cyanotype tool on strategyjam.org still says "this game does not
+  start from the standard start, and Cyanotype reads games from the standard start only". It keeps these words until
+  the next change of the tools. Its file `strategyjam.ts` goes into the hash of the userscript's code, so new words
+  alone would tell each visitor with the tool that it is out of date. Hedge School's import of a game in
+  Constellation's notation says that it imports only games from the standard start, and gives that start in the
+  notation.
+- **The review page of a kept game from a set-up start** read the game's moves from the standard start. Only an
+  address written by hand (`/review#game=…`) led there, as the games' list opens such a game on the Analysis board.
+  The page now shows the refusal in the place of its other failures. "the Analysis board" in it is a link that opens
+  this game there, by the function that gives the list its address (`onBoardHref`).
+- **The rules worker waits for the game's read** on these two pages, so that a refused game starts no engine. A game
+  that the browser lacks starts none either. Before, the worker started with the manifest and the tab's lock, and
+  ended when the game was missing. The time that the wait adds was not measured.
+- **Mistak did not change:** its review reads a game from a set-up start (`apps/mistak/src/lib/review/recordCheck.ts`),
+  and its code does not call the refusal.

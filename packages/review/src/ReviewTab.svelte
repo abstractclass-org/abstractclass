@@ -92,6 +92,7 @@
   import ChooseNetwork, { NetworkChoice } from "./ChooseNetwork.svelte";
   import GameList, { type GameRow } from "./GameList.svelte";
   import { exportReady } from "./exportReady.ts";
+  import { onBoardHref } from "./onBoard.ts";
 
   let { chosen, site, words, heading, intro, box, hint, from, store, describe, imports, files, exports, events, footer }: {
     // The page has chosen the Review tab (each site's src/routes/review/+page.svelte). Before, its address may name a
@@ -251,7 +252,7 @@
     const { game, record } = stored, shown = describe(stored), { setUp, settings } = shown;
     return {
       id: game.id, title: title(shown),
-      href: setUp ? `/analysis#${new URLSearchParams({ record: game.record, via: "your_games" })}` : `/review#game=${game.id}`,
+      href: setUp ? onBoardHref(game.record) : `/review#game=${game.id}`,
       detail: `${shown.before ?? ""}${lengthText(record)}${record.result && record.result !== "*" ? ` · ${record.result}` : ""} · `
         + `added ${new Date(game.added).toLocaleDateString()}`,
       exports: { run: async kind => exports.run(kind, game.id, game.record, await manifestLoad), items: exports.items(),

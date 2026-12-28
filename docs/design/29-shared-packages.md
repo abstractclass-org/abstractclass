@@ -553,7 +553,8 @@ edit in the same commit), so their changes still apply.
 - `packages/record/`: the game record's frame (design 33). It also holds what both sites do with a set-up start: a
   record's start given apart (`withStartTag`), the place of a problem in a pasted record (`pastedError`), the check
   that the record's own start is the one given (`givenStartProblem`) and the review's refusal of a record from a
-  set-up start (`setUpRefusal`). The name of a move in a record's problem is there too (`moveName` in `check.ts`), with
+  set-up start (`setUpRefusal`, and its three parts for a page that makes "the Analysis board" a link,
+  `setUpRefusalParts`). The name of a move in a record's problem is there too (`moveName` in `check.ts`), with
   each site's noun for a move and the move's turn, which each site gives (Hedge School's `moveTurn` in
   `src/lib/game/record.ts`, Cyanotype's in `src/lib/game/position.ts`). So are the words for a move
   that the rules refuse (`illegalMoveProblem`). It reads a record in PTN's form too, for a game that gives PTN's
@@ -632,7 +633,9 @@ edit in the same commit), so their changes still apply.
   with a red border and starts its description. The border and the problem's line go when the player types.
   `src/GameList.svelte`: the tab's list of the player's games, with each game's Export and Delete and the line on what
   the browser keeps, and the question before a Delete (`@abstractclass/site`'s `ConfirmDialog.svelte`). Each row's
-  Export is the menu's light form: a plain button until its first click. `src/pageMarks.ts`: the script in the
+  Export is the menu's light form: a plain button until its first click. `src/onBoard.ts`: the address that opens a kept
+  game on the Analysis board, for the list and for `src/SetUpRefusal.svelte`, the review page's refusal of a kept game
+  from a set-up start (design 21, item 5). `src/pageMarks.ts`: the script in the
   review page's head that marks the page before the first paint (design 22, "Its first paint"), with each site's key of
   the last review and Hedge School's older addresses (each site's `src/lib/review/pageMarks.ts`), and the variants
   `review-game` and `review-last` that read its marks (`src/review.css`). `src/ImportDialog.svelte`: the Analysis
@@ -688,7 +691,8 @@ edit in the same commit), so their changes still apply.
   player. Practice, the review, the board editors, the import pages, the opening book's table, the engine measure,
   Learn and these boards use it. The line shows at once, and the alert gets it 100 milliseconds later, as the error
   page's does (design 22, item 5). A status that comes under such an alert waits as long, so that the alert comes first.
-  An alert that only an action brings has its text itself. `download.ts`: a file that a page gives
+  An alert that only an action brings has its text itself. A line with a link comes as the component's children.
+  `download.ts`: a file that a page gives
   the player to save. `addressHash.ts`:
   whether the part of an address after its `#` holds a game (`holdsGame`), for the analytics' start and the error
   reports' scrubber (`scrub.ts`), with the parameters after the `#` (`hashParams`). Each site's `+layout.svelte` asks it

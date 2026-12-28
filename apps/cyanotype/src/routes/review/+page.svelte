@@ -39,6 +39,7 @@
   import { readSession, writeSession } from "@abstractclass/storage/local.ts";
   import AlertText from "@abstractclass/site/AlertText.svelte";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
+  import SetUpRefusal from "@abstractclass/review/SetUpRefusal.svelte";
   import LinesOver from "@abstractclass/review/LinesOver.svelte";
   import { gameNotFound, gameTabOnly, heldOfGame } from "@abstractclass/analysis/games.ts";
   import { reviewLoads } from "@abstractclass/import/importHash.ts";
@@ -55,7 +56,8 @@
   import { trackExport } from "#lib/game/sources.ts";
   import { CORE_RANGES, EDGE_RANGES, MINUTE_RANGES, range } from "@abstractclass/site/measure.ts";
   import { captureMarksStep, startChecked } from "#lib/review/storedReview.ts";
-  import { gamePage, playerNames, type GameRecord } from "#lib/game/record.ts";
+  import { setUpRefusalParts } from "@abstractclass/record/record.ts";
+  import { gamePage, playerNames, setUpProblem, type GameRecord } from "#lib/game/record.ts";
   import { loadGame, markReviewed, rememberReview, reviewAgainWhy, reviewCovers, reviewMark,
            setGameSettings, type ReviewMark } from "#lib/game/store.ts";
   import { ENGINE_NAME, SITE_NAME } from "#lib/site.ts";
@@ -242,19 +244,21 @@
     const id = gameIn(hash);
     shown = id;
     if (!id) return;
-    // The game, its lock and the engine's manifest are read at the same time. The rules worker needs only the
-    // manifest: it starts once the manifest is read and the lock held, so a game open in another tab starts no engine.
+    // The game, its lock and the engine's manifest are read at the same time. The rules worker starts once the manifest
+    // is read, the lock held and the game taken: a game open in another tab, or one that the review refuses (readGame),
+    // starts no engine.
     lock = holdReview(id, false, () => {
       elsewhere = "taken";
       session.end();
     });
-    const engineReady = Promise.all([session.load(), lock]).then(([manifest, free]) => {
+    const read = readGame(id);
+    const engineReady = Promise.all([session.load(), lock, read]).then(([manifest, free]) => {
       if (free) session.startRules(manifest);
       return manifest;
     });
     engineReady.catch(() => {}); // a missing game is said first
     try {
-      const record = await readGame(id);
+      const record = await read;
       if (!(await lock)) { elsewhere = "open"; return; }
       const manifest = await engineReady;
       if (session.ended) return; // another tab took the game meanwhile, or the page closed
@@ -270,8 +274,10 @@
   });
 
   let canPaste = $state(true); // whether the page of a game that it did not find offers the paste (readGame)
+  let refused = $state<string | null>(null); // the record of a game from a set-up start, which the review refuses
   /** Reads the game to review, `id`, the one named in the address, and answers its record. Throws when this browser
-   *  lacks it. */
+   *  lacks it, and for a game from a set-up start (setUpProblem). The games' list opens such a game on the Analysis
+   *  board, so only an address written by hand brings one here. */
   async function readGame(id: string): Promise<GameRecord> {
     const stored = await loadGame(id);
     if (!stored) {
@@ -280,6 +286,11 @@
       canPaste = missing;
       if (missing) track("game_missing");
       throw new Error(why);
+    }
+    const setUp = setUpProblem(stored.record, SITE_NAME);
+    if (setUp) {
+      refused = stored.game.record;
+      throw new Error(setUp);
     }
     // A game that this tab alone holds is no last review: a later visit would not find it
     if (!gameTabOnly(id)) rememberReview(id);
@@ -401,6 +412,8 @@
       do the same work twice.</p>
     <button class="btn-primary" type="button" onclick={reviewHere}>Review here</button>
   </div>
+{:else if refused !== null}
+  <p class="{MESSAGE} error-quote" role="alert"><SetUpRefusal words={setUpRefusalParts(SITE_NAME)} record={refused} /></p>
 {:else if failure}
   <div class={MESSAGE}>
     <p class="error-quote" role="alert"><AlertText line={failure} /></p>

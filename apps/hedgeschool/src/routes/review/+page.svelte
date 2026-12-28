@@ -37,6 +37,8 @@
   import { modelOf, moduleOf } from "@abstractclass/engine/client.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
   import { engineLine, sessionLines, unreadLine } from "@abstractclass/site/engineLines.ts";
+  import { setUpRefusal, setUpRefusalParts } from "@abstractclass/record/record.ts";
+  import { setUpStart } from "#lib/engine/notation.ts";
   import { gamePage, playerNames } from "#lib/game/record.ts";
   import type { GamePartner } from "#lib/game/partners.ts";
   import { loadGame, markReviewed, rememberReview, reviewAgainWhy, reviewCovers, reviewMark,
@@ -58,6 +60,7 @@
   import { readSession, writeSession } from "@abstractclass/storage/local.ts";
   import AlertText from "@abstractclass/site/AlertText.svelte";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
+  import SetUpRefusal from "@abstractclass/review/SetUpRefusal.svelte";
   import LinesOver from "@abstractclass/review/LinesOver.svelte";
   import { gameNotFound, gameTabOnly, heldOfGame } from "@abstractclass/analysis/games.ts";
   import { reloadPage } from "@abstractclass/site/tabPage.svelte.ts";
@@ -226,8 +229,10 @@
     if (old) replaceState(`/review#game=${old}`, {});
     return old;
   }
+  let refused = $state<string | null>(null); // the record of a game from a set-up start, which the review refuses
   /** Reads the game to review, `id`, the one named in the address, and answers its moves. Throws when this browser
-   *  lacks it. */
+   *  lacks it, and for a game from a set-up start: a review is of a game from the standard start (design 21). The games'
+   *  list opens such a game on the Analysis board, so only an address written by hand brings one here. */
   async function readGame(id: string): Promise<string[]> {
     const stored = await loadGame(id);
     if (!stored) {
@@ -236,6 +241,10 @@
       if (!missing) throw new Error(why);
       track("game_missing");
       throw new Error(`${why} Import it in the Review tab.`);
+    }
+    if (setUpStart(stored.record.tags.Position)) {
+      refused = stored.game.record;
+      throw new Error(setUpRefusal("Hedge School"));
     }
     // A game that this tab alone holds is no last review: a later visit would not find it
     if (!gameTabOnly(id)) rememberReview(id);
@@ -264,20 +273,21 @@
     const id = gameInAddress();
     shown = id;
     if (!id) return; // the Review tab
-    // The game, its lock and the engine's manifest are read at the same time. The rules worker needs only the
-    // manifest: it starts once the manifest is read and the lock held, so a game open in another tab starts no
-    // engine. The pool that takes it, the review's or a review snapshot's, waits for the game.
+    // The game, its lock and the engine's manifest are read at the same time. The rules worker starts once the manifest
+    // is read, the lock held and the game taken: a game open in another tab, or one that the review refuses (readGame),
+    // starts no engine. The pool that takes the worker, the review's or a review snapshot's, waits for it.
     lock = holdReview(id, false, () => {
       elsewhere = "taken";
       session.end();
     });
-    const engine = Promise.all([session.load(), lock]).then(([manifest, free]) => {
+    const read = readGame(id);
+    const engine = Promise.all([session.load(), lock, read]).then(([manifest, free]) => {
       if (free) session.startRules(manifest);
       return manifest;
     });
     engine.catch(() => {}); // a missing game is said first
     try {
-      const moves = await readGame(id);
+      const moves = await read;
       if (!(await lock)) { elsewhere = "open"; return; }
       const manifest = await engine;
       if (session.ended) return; // another tab took the game meanwhile, or the page closed
@@ -412,6 +422,8 @@
       do the same work twice.</p>
     <button class="btn-primary" type="button" onclick={reviewHere}>Review here</button>
   </div>
+{:else if refused !== null}
+  <p class="{MESSAGE} error-quote" role="alert"><SetUpRefusal words={setUpRefusalParts("Hedge School")} record={refused} /></p>
 {:else if failure}
   <p class="{MESSAGE} error-quote" role="alert"><AlertText line={failure} /></p>
 {:else if game?.error && !game.rulesReady}

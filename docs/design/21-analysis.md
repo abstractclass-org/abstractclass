@@ -102,6 +102,11 @@ engine does by itself.
        that Hedge School reviews games of the online rules only. The board's reason says that the Analysis board shows
        only those games. Each reason is the one that its page gives after the click (`variantProblem`), so the card
        and the page cannot say different things.
+     - **A kept game from a set-up start at the review's own address** gets the same refusal, on Hedge School and on
+       Cyanotype. The games' list opens such a game on the Analysis board, so only an address written by hand names it
+       there. The page starts no engine and does not keep the game as the last review. In the refusal, "the Analysis
+       board" is a link that opens this game there, at the address that the list gives it
+       (`packages/review/src/SetUpRefusal.svelte`, `onBoardHref`). Mistak's review reads a game from a set-up start.
      - **A partner's link** (design 18) goes straight to the review. Its button says "Review".
    - **The board's New menu,** beside its Export: every way to start the board again. Each replaces the analysis kept
      here, after the board asks (item 6).

@@ -11,9 +11,13 @@
 	// (packages/review/src/TabOnlyLine.svelte). With its text at once, the status would come first, and a screen reader
 	// may drop a waiting status when an alert comes (WAI-ARIA 1.2, https://www.w3.org/TR/wai-aria-1.2/#aria-live). The
 	// two waits are equal, so they end in the page's order: the alert's, then the status's.
+	//
+	// A line that holds a link comes as `children` in place of `line` (packages/review/src/SetUpRefusal.svelte). The
+	// first copy is `inert`, so that the keyboard does not go to a link that a screen reader does not have yet.
+	import type { Snippet } from "svelte";
 	import { ALERT_DELAY } from "./alertDelay.ts";
 
-	let { line }: { line: string } = $props();
+	let { line, children }: { line: string; children?: never } | { line?: never; children: Snippet } = $props();
 
 	let held = $state(true);
 	$effect(() => {
@@ -22,4 +26,5 @@
 	});
 </script>
 
-{#if held}<span aria-hidden="true">{line}</span>{:else}{line}{/if}
+{#if children}{#if held}<span aria-hidden="true" inert>{@render children()}</span>{:else}{@render children()}{/if}
+{:else if held}<span aria-hidden="true">{line}</span>{:else}{line}{/if}
