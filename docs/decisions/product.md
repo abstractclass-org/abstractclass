@@ -17315,15 +17315,16 @@ writes a theme's width into it.
 ### A shared review's turns count from its start (2026-12-28)
 
 abscls-wslv. A shared review's link carries the record's tags, so it can hold a `Position` tag (a set-up start). No
-page of Hedge School leads to such a link: the review refuses a set-up start, and the Review tab and Practice open
-such a game on the Analysis board. But the link's reader numbered its turns from 1, and the record's reader then
-refused the number.
+page of Hedge School or of Cyanotype leads to such a link: the review refuses a set-up start, and the Review tab and
+Practice open such a game on the Analysis board. But on both sites the link's reader numbered its turns from 1, and
+the record's reader then refused the number.
 
-- **The words:** for a link with a start at edge count 3, the player read "the record gives turn 1. where the
-  notation gives turn 3." Now the player reads the review's refusal: "This game starts from another position. Hedge
-  School reviews games from the standard start only: open it on the Analysis board."
+- **The words:** for a link with a start at count 3 (Hedge School's edges, Cyanotype's moves), the player read "the
+  record gives turn 1. where the notation gives turn 3." Now the player reads the review's refusal, with the site's
+  own name: "This game starts from another position. Hedge School reviews games from the standard start only: open it
+  on the Analysis board."
 - **One turn counter:** `turnOfMove` in `packages/analysis/src/turns.ts` serves `moveTurn` of Hedge School and of
-  Cyanotype, with what a pass counts as a parameter. `sharedRecord` in Hedge School's `src/lib/game/share.ts` takes
-  its turns from `moveTurn`, so the two hold one rule.
-- **One edge count:** `edgesPlayed` in `src/lib/engine/notation.ts` reads the `Position` tag's edge count for the
-  record, the book's sentences and Practice.
+  Cyanotype, with what a pass counts as a parameter. `sharedRecord` in each site's `src/lib/game/share.ts` takes its
+  turns from its `moveTurn`, so the two hold one rule.
+- **One edge count:** `edgesPlayed` in Hedge School's `src/lib/engine/notation.ts` reads the `Position` tag's edge
+  count for the record, the book's sentences and Practice.

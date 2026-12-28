@@ -10,8 +10,11 @@ import { nodeEngine } from "@abstractclass/engine/node-engine.mjs";
 import { engineTests } from "@abstractclass/engine/testing/engineTests.ts";
 import type { KeptNode } from "@abstractclass/analysis/kept.ts";
 import type { DescribeReply } from "../board/described.ts";
+import { moverOf } from "@abstractclass/analysis/turns.ts";
 import { decodeShare, encodeShare, reviewLink, sharedRecord, type SharedReview } from "./share.ts";
+import { importRecord } from "./import.ts";
 import { parseMove } from "./notation.ts";
+import { moveTurn, readPosition, setUpStart, STANDARD_START } from "./position.ts";
 import { parseRecord } from "./record.ts";
 
 // A game of the archive: 120 moves of placements, edits and their capture marks.
@@ -58,6 +61,47 @@ test("the shared record numbers the turns as the record does, and reads back as 
   assert.deepEqual(back.moves, s.moves);
   assert.equal(back.tags.Red, "Ben O'Hara");
   assert.deepEqual(parseRecord(sharedRecord(base(GAME.moves))).moves, GAME.moves);
+});
+
+/** A set-up start after `count` moves: the standard start's cells and hands, with a score of 12 for Blue. */
+function startAt(count: number): string {
+  const { player, left } = moverOf(count);
+  const start = [...STANDARD_START.split(" ").slice(0, 4), `${"br"[player]}${left}`, "12/0", count].join(" ");
+  readPosition(start); // throws when the notation refuses it
+  assert.equal(setUpStart(start), start);
+  return start;
+}
+/** A link's review with a set-up start: our pages share none, but the link's tags can hold one. */
+const setUp = (Position: string, moves: string[]) =>
+  decodeShare(encodeShare({ ...base(moves), tags: { Blue: "a", Red: "b", Position } }));
+
+test("the record's turns are those of moveTurn, from the standard start and from a set-up start", () => {
+  const PASSES = ["2@-6,-2", "pass", "1@0,0", "pass", "pass", "3@1,1", "1:0,0>3:1,-1"];
+  const starts: [string, string][] = [[STANDARD_START, "1."], [startAt(0), "1."], [startAt(1), "2."],
+                                      [startAt(2), "2..."], [startAt(3), "3."], [startAt(22), "12..."]];
+  for (const [position, opens] of starts) for (const moves of [PASSES, PASSES.slice(1), GAME.moves.slice(0, 9)]) {
+    const text = sharedRecord(setUp(position, moves)), record = parseRecord(text);
+    assert.deepEqual(record.moves, moves);
+    // Each move's turn as the text writes it: the last number before the move.
+    const written: number[] = [];
+    let number = 0;
+    for (const word of text.split("\n\n")[1].trim().split(/\s+/).slice(0, -1)) {
+      if (/^\d+\.+$/.test(word)) number = parseInt(word);
+      else written.push(number);
+    }
+    assert.deepEqual(written, moves.map((_, i) => moveTurn(record, i)), `${position}: ${text}`);
+    assert.ok(text.includes(`\n\n${opens} ${moves[0]} `), `${position}: ${text}`);
+  }
+});
+
+test("a link's review from a set-up start is refused in the review's words, not for its turns' numbers", async () => {
+  for (const count of [2, 3]) {
+    const text = sharedRecord(setUp(startAt(count), ["2@-6,-2", "1@0,0"]));
+    await assert.rejects(async () => importRecord(text, parseRecord(text)), {
+      message: "This game starts from another position. Cyanotype reviews games from the standard start only: " +
+        "open it on the Analysis board.",
+    });
+  }
 });
 
 /** What the shared reviews below ran with. */

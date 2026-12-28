@@ -11,8 +11,8 @@
 import * as shared from "@abstractclass/analysis/share.ts";
 import type { BitReader, BitWriter, MoveCode, ReviewRun, SharedReview } from "@abstractclass/analysis/share.ts";
 import type { KeptNode } from "@abstractclass/analysis/kept.ts";
-import { turnFromCount } from "@abstractclass/analysis/turns.ts";
 import { moveName, parseMove, type BlueprintNumber, type HandCell } from "./notation.ts";
+import { moveTurn, startTurn } from "./position.ts";
 import { readResult, writeRecord, type GameRecord } from "./record.ts";
 export type { ReviewRun, SharedReview } from "@abstractclass/analysis/share.ts";
 
@@ -62,16 +62,16 @@ export const decodeShare = (text: string): SharedReview => shared.decodeShare(te
 export const reviewLink = (origin: string, record: GameRecord, branches: KeptNode[], run: ReviewRun): string =>
   shared.reviewLink(origin, run, record, branches, BLUEPRINTS_CODE);
 
-/** The game's record from a shared review: its tags, then its turns (Blue's first of one move, then two a turn: a
- *  pass is one move). The review checks the moves with the engine's rules, as for any record. The result after the
- *  moves is the `Result` tag's, when the reader knows it as one. Any other value (PGN's `?`) stays in the tag alone, and
- *  the game has no result. */
+/** The game's record from a shared review: its tags, then its turns, each move in the turn that moveTurn gives it, from
+ *  the start of the `Position` tag when the link has one. The review checks the moves with the engine's rules, as for
+ *  any record. The result after the moves is the `Result` tag's, when the reader knows it as one. Any other value
+ *  (PGN's `?`) stays in the tag alone, and the game has no result. */
 export function sharedRecord(s: SharedReview): string {
-  const turns: { number: number; moves: number }[] = [];
+  const turns: { number: number; moves: number; second?: boolean }[] = [];
   s.moves.forEach((_, i) => {
-    const t = turnFromCount(i);
-    if (t.first || !turns.length) turns.push({ number: t.turn, moves: 1 });
-    else turns[turns.length - 1].moves++;
+    const number = moveTurn(s, i), t = turns.at(-1);
+    if (t?.number === number) t.moves++;
+    else turns.push({ number, moves: 1, second: i === 0 && !startTurn(s.tags.Position).first });
   });
   const tag = s.tags.Result ?? "*", result = readResult(tag.trim()) ?? "*";
   return writeRecord(s.tags, s.moves, turns, result, tag);
