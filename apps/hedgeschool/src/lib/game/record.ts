@@ -5,8 +5,8 @@
 // `D10-G10x`. A reader takes a move with or without it, and a mark on a move that cuts nothing is an error (the engine
 // checks that: check.ts). A turn's quality mark follows the cut mark: `G9-G12x??`. A record from a set-up start numbers
 // its turns from its `Position` tag's edge count.
-import { edgeName, parseEdge, setUpStart } from "#lib/engine/notation.ts";
-import { moverOf, turnFromCount } from "@abstractclass/analysis/turns.ts";
+import { edgeName, edgesPlayed, parseEdge, setUpStart } from "#lib/engine/notation.ts";
+import { moverOf, turnFromCount, turnOfMove } from "@abstractclass/analysis/turns.ts";
 import * as shared from "@abstractclass/record/record.ts";
 export {
   gamePage, komiOf, playerNames, readResult, startTags, RecordError, withTags, writeRecord, writeTags, type Eval,
@@ -27,17 +27,18 @@ export function canonicalEdge(text: string): string {
 
 /** The edges played at a record's start: its set-up start's (its `Position` tag's edge count), or 0. */
 function startCount(position: string | undefined): number {
-  const count = Number(setUpStart(position)?.split(" ")[4]);
+  const start = setUpStart(position), count = start ? edgesPlayed(start) : 0;
   return Number.isInteger(count) && count >= 0 ? count : 0;
 }
 
-/** The turn of a record's move as the record numbers its turns, by the rules that its writer follows (share.ts): from
+/** The turn of a record's first move after its start (`Position`), and whether that move opens its turn. */
+export const startTurn = (position: string | undefined) => turnFromCount(startCount(position));
+
+/** The turn of a record's move as the record numbers its turns, as a shared review's record does (share.ts): from
  *  its start's edge count (startCount), one edge in turn 1 and turn 61 and two in each other, and a pass ends its turn,
  *  as it counts the edges that it forfeits. `index` counts the record's moves from 0. */
 export function moveTurn(record: Pick<GameRecord, "tags" | "moves">, index: number): number {
-  let count = startCount(record.tags.Position);
-  for (const move of record.moves.slice(0, index)) count += move === "pass" ? moverOf(count).left : 1;
-  return turnFromCount(count).turn;
+  return turnOfMove(startCount(record.tags.Position), record.moves, index, count => moverOf(count).left).turn;
 }
 
 /** The largest komi, either way, that Enclosure's engine takes: its score target cap, (361 + 60) * 12 points (the
@@ -58,7 +59,7 @@ const edges: shared.Notation<boolean> = {
   },
   mark: cut => (cut ? "x" : ""),
   none: false,
-  start: tags => turnFromCount(startCount(tags.Position)),
+  start: tags => startTurn(tags.Position),
   maxKomi: MAX_RECORD_KOMI,
   komiWords: { unit: KOMI_UNIT, example: "300" },
 };

@@ -18,6 +18,9 @@ export function setUpStart(position: string | null | undefined): string | undefi
   return p && p !== "?" && p !== "-" && p !== STANDARD_START ? p : undefined;
 }
 
+/** The edges played at a position in the notation, its fifth field: NaN when that field is missing or no number. */
+export const edgesPlayed = (position: string) => Number(position.split(" ")[4]);
+
 export const pointName = (x: number, y: number) => `${COLUMNS[x]}${y + 1}`;
 
 export function parsePoint(s: string): [number, number] {

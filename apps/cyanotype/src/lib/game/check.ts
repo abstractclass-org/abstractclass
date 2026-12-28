@@ -28,7 +28,7 @@ export function checkCaptures(record: GameRecord, effects: Effect[]): Checked {
   const wrong = record.marked.findIndex((m, i) => m && captureText(m) !== captureText(captures[i]));
   if (wrong < 0) return { problem: null, captures };
   const mark = record.marked[wrong]!, actual = captures[wrong];
-  const move = moveName("Move", wrong, moveText(record.moves[wrong], mark), moveTurn(record.tags.Position, wrong));
+  const move = moveName("Move", wrong, moveText(record.moves[wrong], mark), moveTurn(record, wrong));
   const named = `${move} has the mark ${captureText(mark)}`;
   const points = (n: number) => (n ? `${n} point${n === 1 ? "" : "s"}` : "no points");
   const problem = !actual ? `${named}, but the move captures no opponent cells.`

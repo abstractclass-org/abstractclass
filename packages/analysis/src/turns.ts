@@ -24,6 +24,16 @@ export function moverOf(count: number): { player: Player; left: number } {
   return { player: ((turn - 1) % 2) as Player, left: first && !single ? 2 : 1 };
 }
 
+/** The turn of a record's move, and whether the move opens its turn (turnFromCount): `index` counts the record's moves
+ *  from 0, and `start` is the count at the record's start. `passCounts` gives what a pass at a count adds to it: in
+ *  Enclosure the edges that it forfeits, in Blueprints one move. */
+export function turnOfMove(start: number, moves: readonly string[], index: number,
+                           passCounts: (count: number) => number): { turn: number; first: boolean } {
+  let count = start;
+  for (const move of moves.slice(0, index)) count += move === "pass" ? passCounts(count) : 1;
+  return turnFromCount(count);
+}
+
 /** The first count from `count` on with `player` to move, or the last before it near the game's end: a board editor's
  *  choice "Blue to play" or "Red to play". */
 export function countWithMover(count: number, player: Player): number {

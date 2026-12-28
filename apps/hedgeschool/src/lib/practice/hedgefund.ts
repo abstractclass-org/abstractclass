@@ -3,6 +3,7 @@
 // the GTP helpers, the takeback's reach, the results) with Hedge School's keys and networks, and Enclosure's own: the
 // bot's half-life, the turns after a set-up start and the game's record.
 import { NETWORKS, networkName, offersNetwork } from "#lib/analysis/engineSettings.ts";
+import { edgesPlayed } from "#lib/engine/notation.ts";
 import { startTags, writeRecord } from "#lib/game/record.ts";
 import { PRACTICE_CHOICES_KEY, PRACTICE_GAME_KEY } from "#lib/keys.ts";
 import { turnFromCount, type Player } from "#lib/review/enclosure.ts";
@@ -45,7 +46,7 @@ export const botName = (bot: BotSettings) => botLabel(networkName(bot.network), 
 
 /** The turn of a game's first move: 1 from the standard start, else the set-up start's, from its edge count, and
  *  whether that move opens its turn (the engine repository's design 04, "The turns after a set-up start"). */
-export const practiceTurn = (k: Pick<KeptPractice, "start">) => turnFromCount(k.start ? Number(k.start.split(" ")[4]) : 0);
+export const practiceTurn = (k: Pick<KeptPractice, "start">) => turnFromCount(k.start ? edgesPlayed(k.start) : 0);
 
 /** The record's event for a practice game: the review knows a practice game by it (design 17, `practice_game`). */
 export const PRACTICE_EVENT = "Hedge School practice";

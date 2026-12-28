@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { reviewLink } from "@abstractclass/analysis/share.ts";
 import { decodeShare, ENCLOSURE_CODE, encodeShare, sharedRecord, type SharedReview } from "./share.ts";
-import { parseRecord } from "./record.ts";
+import { importRecord } from "./import.ts";
+import { moveTurn, parseRecord } from "./record.ts";
 import type { BranchNode } from "./store.ts";
 
 // The sample game (review/model's mock): 120 edges.
@@ -50,6 +51,39 @@ test("the record has the game's turns, a pass ending its turn, and reads back", 
   assert.match(text, /\n\n1\. D10-G12 2\. N9-Q10 O9-Q10 3\. pass 4\. D11-G13 N10-Q11 \*\n$/);
   assert.deepEqual(parseRecord(text).moves, moves);
   assert.deepEqual(parseRecord(sharedRecord(base())).moves, MOVES);
+});
+
+/** A link's review with a set-up start: our pages share none, but the link's tags can hold one. */
+const setUp = (Position: string, moves: string[]) =>
+  decodeShare(encodeShare({ ...base(), moves, tags: { Blue: "a", Red: "b", Position } }));
+
+test("the record's turns are those of moveTurn, from the standard start and from a set-up start", () => {
+  const PASSES = ["D10-G12", "pass", "D11-G13", "pass", "N9-Q10", "O9-Q10", "D10-G11"];
+  const starts: [string, string][] = [["A10-D10 Q10-T10 b1 0/0 0", "1."], ["A10-D10 Q10-T10 r2 0/0 1", "2."],
+                                      ["A10-D10 Q10-T10 r1 0/0 2", "2..."], ["A10-D10 Q10-T10 b2 0/0 3", "3."]];
+  for (const [position, opens] of starts) for (const moves of [PASSES, PASSES.slice(1), MOVES.slice(0, 9)]) {
+    const text = sharedRecord(setUp(position, moves)), record = parseRecord(text);
+    assert.deepEqual(record.moves, moves);
+    // Each move's turn as the text writes it: the last number before the move.
+    const written: number[] = [];
+    let number = 0;
+    for (const word of text.split("\n\n")[1].trim().split(" ").slice(0, -1)) {
+      if (/^\d+\.+$/.test(word)) number = parseInt(word);
+      else written.push(number);
+    }
+    assert.deepEqual(written, moves.map((_, i) => moveTurn(record, i)), `${position}: ${text}`);
+    assert.ok(text.includes(`\n\n${opens} ${moves[0]} `), `${position}: ${text}`);
+  }
+});
+
+test("a link's review from a set-up start is refused in the review's words, not for its turns' numbers", async () => {
+  for (const position of ["A10-D10 Q10-T10 r1 0/0 2", "A10-D10 Q10-T10 b2 0/0 3"]) {
+    const text = sharedRecord(setUp(position, ["N9-Q10", "D10-G10"]));
+    await assert.rejects(async () => importRecord(text, parseRecord(text)), {
+      message: "This game starts from another position. Hedge School reviews games from the standard start only: " +
+        "open it on the Analysis board.",
+    });
+  }
 });
 
 /** What the shared reviews below ran with. */

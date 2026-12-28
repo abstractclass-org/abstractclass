@@ -78,7 +78,7 @@ export async function recordChecked(rules: Rules, record: GameRecord, what: Unre
       const i = refusesMove(e) ? await firstRefused(rules, record.moves, start) : null;
       if (i === null) throw e;
       const move = moveText(record.moves[i], record.marked[i] ?? null);
-      return { problem: illegalMoveProblem("Move", i, move, moveTurn(record.tags.Position, i)), captures: [] };
+      return { problem: illegalMoveProblem("Move", i, move, moveTurn(record, i)), captures: [] };
     }
     return checkCaptures(record, record.moves.map((m, i) => effectOf(blueprints.played(m, ps[i], ps[i + 1]).did)));
   }, e => ({ problem: engineProblem(e), captures: [] })).catch(failed);

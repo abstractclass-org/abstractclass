@@ -15,7 +15,7 @@
 // So one position has one spelling. This module checks the notation's form, not the rules: the engine checks the hands
 // and the rest (enginePosition gives it the position in its own form). The site has no rules.
 import type { Player } from "@abstractclass/analysis/game.ts";
-import { LAST_COUNT, moverOf, turnFromCount } from "@abstractclass/analysis/turns.ts";
+import { LAST_COUNT, moverOf, turnFromCount, turnOfMove } from "@abstractclass/analysis/turns.ts";
 import { refusedWord } from "@abstractclass/record/record.ts";
 import { anchorOf, hexKey, parseHex, type Hex } from "../board/hex.ts";
 import type { Blueprint, Hand, Kind, SitePosition } from "../board/position.ts";
@@ -123,9 +123,10 @@ export function startTurn(position: string | undefined): { turn: number; first: 
   return turnFromCount(startCount(position));
 }
 
-/** The turn of a record's move from its start (`Position`): `index` counts the record's moves from 0. */
-export function moveTurn(position: string | undefined, index: number): number {
-  return turnFromCount(startCount(position) + index).turn;
+/** The turn of a record's move from its start (`Position`): a pass counts one move, and `index` counts the record's
+ *  moves from 0. */
+export function moveTurn(record: { tags: { Position?: string }; moves: readonly string[] }, index: number): number {
+  return turnOfMove(startCount(record.tags.Position), record.moves, index, () => 1).turn;
 }
 
 /** The moves played at a record's start: the set-up start's, or 0 for the standard start. */

@@ -8,7 +8,7 @@
 // x · 19 + y, or 511 for a pass. So a variation costs 20 bits for each edge where it goes on in one line, and a game's
 // move 18 bits.
 import { edgeName, parseEdge } from "#lib/engine/notation.ts";
-import { readResult, writeRecord } from "./record.ts";
+import { moveTurn, readResult, startTurn, writeRecord } from "./record.ts";
 import * as shared from "@abstractclass/analysis/share.ts";
 import type { BitReader, BitWriter, MoveCode, SharedReview } from "@abstractclass/analysis/share.ts";
 export type { SharedReview } from "@abstractclass/analysis/share.ts";
@@ -37,17 +37,17 @@ export const encodeShare = (s: SharedReview): string => shared.encodeShare(s, EN
 /** A shared review from the text after `#packed=`. Throws an Error that says what is wrong with the link. */
 export const decodeShare = (text: string): SharedReview => shared.decodeShare(text, ENCLOSURE_CODE);
 
-/** The game's record from a shared review: its tags, then its turns (the first of one move, each other of two, and a
- *  pass ends a turn, as the rules play them). The import gives it its cut marks. The result after the moves is the
- *  `Result` tag's, when the reader knows it as one. Any other value (PGN's `?`) stays in the tag alone, and the game has
- *  no result. */
+/** The game's record from a shared review: its tags, then its turns, each move in the turn that moveTurn gives it, from
+ *  the start of the `Position` tag when the link has one. The import gives it its cut marks. The result after the moves
+ *  is the `Result` tag's, when the reader knows it as one. Any other value (PGN's `?`) stays in the tag alone, and the
+ *  game has no result. */
 export function sharedRecord(s: SharedReview): string {
-  const turns: string[][] = [];
-  for (const m of s.moves) {
-    const t = turns.at(-1);
-    if (t && t.length < (turns.length === 1 ? 1 : 2) && t.at(-1) !== "pass") t.push(m);
-    else turns.push([m]);
-  }
+  const turns: { number: number; moves: number; second?: boolean }[] = [];
+  s.moves.forEach((_, i) => {
+    const number = moveTurn(s, i), t = turns.at(-1);
+    if (t?.number === number) t.moves++;
+    else turns.push({ number, moves: 1, second: i === 0 && !startTurn(s.tags.Position).first });
+  });
   const tag = s.tags.Result ?? "*", result = readResult(tag.trim()) ?? "*";
-  return writeRecord(s.tags, s.moves, turns.map((t, i) => ({ number: i + 1, moves: t.length })), result, tag);
+  return writeRecord(s.tags, s.moves, turns, result, tag);
 }

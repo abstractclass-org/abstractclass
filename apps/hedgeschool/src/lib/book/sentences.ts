@@ -11,6 +11,7 @@
 // from the first templates, and why.
 import { GOOD_WIN, classify, type Label } from "@abstractclass/analysis/labels.ts";
 import { chancePct, LABEL_TEXT, moverWin } from "@abstractclass/analysis/model.ts";
+import { edgesPlayed } from "#lib/engine/notation.ts";
 import { playerOf } from "#lib/engine/position.ts";
 import { PLAYER_NAME, otherPlayer, turnFromCount } from "#lib/review/enclosure.ts";
 import type { Book } from "./book.ts";
@@ -26,7 +27,7 @@ export const lineText = (count: number, edges: string[]) => edges.map((e, i) => 
 }).join(" ");
 
 /** A position's edge count: the fifth field of its notation. */
-export const edgeCount = (p: BookPosition) => Number(p.position.split(" ")[4]);
+export const edgeCount = (p: BookPosition) => edgesPlayed(p.position);
 /** The side to move, by name. */
 const side = (p: BookPosition) => PLAYER_NAME[playerOf(p.mover)];
 /** The mover's win chance, from Blue's. */

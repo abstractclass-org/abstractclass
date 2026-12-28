@@ -134,6 +134,9 @@ test("an edge's turn, as the record numbers its turns: one edge in turn 1, then 
   // From a set-up start: its own turn, at a turn's first edge or its second
   assert.deepEqual(turns('[Position "A10-D10 Q10-T10 b2 0/0 3"]\n\n3. D10-G10 G10-K9 4. N9-Q10 *'), [3, 3, 4]);
   assert.deepEqual(turns('[Position "A10-D10 Q10-T10 r1 0/0 2"]\n\n2... pass 3. D10-G10 *'), [2, 3]);
+  // An edge count that is missing or no whole number counts as none: the turns are the standard start's
+  for (const count of ["", " x", " 2.5", " -3"])
+    assert.deepEqual(turns(`[Position "A10-D10 Q10-T10 b2 0/0${count}"]\n\n1. D10-G10 2. N9-Q10 *`), [1, 2], count);
 });
 
 test("a start given apart is read as the record's own Position tag, so its turns count from the start's", () => {
