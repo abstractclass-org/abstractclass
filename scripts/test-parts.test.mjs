@@ -2,9 +2,10 @@
 // test) and on Windows (test-windows). A part's pattern goes to Playwright's --grep or --grep-invert, which test it
 // against the case's project, file and titles, joined by spaces.
 // Also that each check of check:all runs in each run that no other run covers: "test (long)" runs them all, and each
-// other job the engine and build steps. And that the parts of a job, which install the same browser, share one cache of
-// it. And that each job of the tests starts after the job after-deploy, unless that job named a run that covers this
-// one, and that the script of that job knows each test job by its name.
+// other job the engine and build steps. And that "test (long)" runs the tests of the Git hooks. And that the parts of
+// a job, which install the same browser, share one cache of it. And that each job of the tests starts after the job
+// after-deploy, unless that job named a run that covers this one, and that the script of that job knows each test job
+// by its name.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -141,6 +142,20 @@ test("test (long) runs the whole check:all, and each other test job its engine a
   assert.ok(partsOf("test").matrix.includes("long"));
   // check:all's step engine-paths reads the whole history.
   assert.equal(valueOf(stepsOf("test").find(step => step.includes("actions/checkout@")), "fetch-depth"), "0");
+});
+
+test("test (long) runs each test file of the Git hooks, before check:all", () => {
+  const files = readdirSync(join(root, "scripts")).filter(name => name.endsWith(".test.sh")).sort();
+  assert.ok(files.length > 0, "scripts/ has the tests of the hooks");
+  const steps = stepsOf("test");
+  const hooks = steps.findIndex(step => step.includes(".test.sh"));
+  assert.ok(hooks >= 0, "the job test has a step that runs them");
+  assert.deepEqual(steps[hooks].match(/^ *sh scripts\/\S+$/gm)?.map(line => line.trim()).sort(),
+    files.map(name => `sh scripts/${name}`));
+  assert.equal(valueOf(steps[hooks], "if"), "matrix.part == 'long'");
+  assert.equal(valueOf(steps[hooks], "working-directory"), ".");
+  assert.equal(valueOf(steps[hooks], "continue-on-error"), undefined); // a red one fails the job
+  assert.ok(hooks < steps.findIndex(step => step.includes("check:all")));
 });
 
 test("BUILD_STEPS holds each engine and build step of check:all that the browser tests need", () => {

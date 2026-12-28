@@ -1,5 +1,5 @@
 # The site's tests on a push to dev that no green run of its commit covers, and in each run by hand
-# (docs/hosting.md, "Deploy, check and roll back"): the type check, the unit tests,
+# (docs/hosting.md, "Deploy, check and roll back"): the tests of the Git hooks, the type check, the unit tests,
 # and the browser tests in Chromium (the spec files in tests/, such as the layout sweep and the practice games' consent
 # across tabs), on Linux and on Windows, in three parts each. Beside them, the load notice's cases in WebKit on Linux.
 # On a production build with the practice games' storage on, so that the consent banner shows on every page, and the
@@ -192,6 +192,17 @@ jobs:
         with:
           path: apps/mistak/node_modules/.cache/engine
           key: ${{ steps.keys.outputs.mistak-engine }}
+
+      # The tests of the three Git hooks (.githooks/), which a branch needs before its merge (abscls-jxc5.142). In one
+      # part alone, and before check:all, so that a red one stops the job early. The runner has no planning folder, so
+      # scripts/private-check.stand-in.py takes the place of its private-check.
+      - name: The tests of the three Git hooks
+        if: matrix.part == 'long'
+        working-directory: .
+        run: |
+          sh scripts/commit-msg.test.sh
+          sh scripts/pre-commit.test.sh
+          sh scripts/pre-push.test.sh
 
       # The checks before the browser tests, in the one command that people run too. Its list of steps, each with its
       # flags and environment, is in scripts/check-all.mjs. The part "long" runs them all: "layout" takes the longest,

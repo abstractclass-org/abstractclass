@@ -4,6 +4,7 @@
 # Each test runs the hook as Git runs it for a push to origin, with a fake gh first on PATH. The fake gh writes its
 # arguments to a file, and then prints $FAKE_GH_OUT (the lines that the hook's --jq filter would print) or fails with
 # $FAKE_GH_FAIL.
+# The job "test (long)" of .github/workflows/tests.yml runs this file, so a branch's run has it before the merge.
 
 hook=.githooks/pre-push
 shell=$(command -v sh)

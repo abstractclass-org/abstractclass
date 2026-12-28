@@ -56,6 +56,8 @@ sh scripts/pre-commit.test.sh             # the pre-commit hook's tests (.githoo
 sh scripts/pre-push.test.sh               # the pre-push hook's tests (.githooks/pre-push)
 ```
 
+`npm run check:all` does not run the three hooks' tests. The workflow Tests does, in its job `test (long)`.
+
 To add a dependency to the site, run `npm install <package> -w apps/hedgeschool` at the root.
 
 The shared packages in `packages/` ([docs/design/29-shared-packages.md](docs/design/29-shared-packages.md)) have their

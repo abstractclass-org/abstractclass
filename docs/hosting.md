@@ -17,7 +17,7 @@ entries before it).
 | The host | Cloudflare Pages, the project `hedgeschool`, with no Git connection | Serves the files that the deploy uploads, and runs the two Functions. Also at `hedgeschool.pages.dev`. |
 | The engine | GitHub Releases of the public repository `abstractclass-org/enclosure-engine` | The module and the networks, pinned by SHA-256 in `engine.lock.json`. The build downloads them. |
 | Visit counts | PostHog (one project for all the sites, section 4) and Cloudflare Web Analytics, both with no cookies | Counted in the browser (`src/lib/analytics.svelte.ts`). Cyanotype uses the same two (section 9). |
-| Tests | GitHub Actions (`.github/workflows/tests.yml`) | On a push to `dev` that no green run of its commit covers, and in each run by hand: the check, the unit tests, the browser tests in Chromium on Linux and on Windows, and the load notice's cases in WebKit ("Deploy, check and roll back"). |
+| Tests | GitHub Actions (`.github/workflows/tests.yml`) | On a push to `dev` that no green run of its commit covers, and in each run by hand: the Git hooks' tests, the check, the unit tests, the browser tests in Chromium on Linux and on Windows, and the load notice's cases in WebKit ("Deploy, check and roll back"). |
 | Documents | GitHub Actions (`.github/workflows/docs.yml`) | On each push to `dev`: refuses an added line over 120 characters in a Markdown file of the pushed range. |
 | Flips | GitHub Actions (`.github/workflows/flips.yml`) | By hand alone, with `scripts/flips-github.mjs`: the proof that a browser case fails when its cure is taken back ([working-notes.md](working-notes.md), "The proof that a browser case can fail"). |
 | Practice games | Cloudflare D1: `hedgeschool-games` for production, `hedgeschool-games-preview` for the previews. Cyanotype has `cyanotype-games` and `cyanotype-games-preview` | A Pages Function (`functions/api/practice-games.ts`) keeps each game against HedgeFund when it ends (design 25). Cyanotype's own Function keeps its games against StampDuty (section 9). |
@@ -861,14 +861,14 @@ a push to `main` that the owner did not say to make. The owner's word to release
     Each case runs in one part, and a new spec file goes into `other` (`scripts/test-parts.test.mjs` checks both).
     `LONG_SPECS` holds the files that take the most time, such as Cyanotype's practice games against the bot
     (`cyanotype-practice.spec.ts`) and the live reviews with the engine (`cyanotype-live-review.spec.ts` and
-    `mistak-live-review.spec.ts`). The other tests of a review load a stored one. Before its browser tests,
-    `test (long)` runs `npm run check:all` at the root. That command holds the one list of the checks before the browser
-    tests (`scripts/check-all.mjs`). Run it before a push to get the same result. The two other parts run only its
-    engine and build steps (the variable `BUILD_STEPS`). So a failed check, such as a type check or a unit test, turns
-    `test (long)` red before its browser tests, and the other parts still give their results. A failed engine or build
-    step turns each job red. `test (long)` also makes the partners' test builds of Cyanotype and Mistak, in a copy of
-    the checkout, and runs the two sites' cases of a partner's page on them (`tests/partner-build.ts`). No other job
-    takes these cases.
+    `mistak-live-review.spec.ts`). The other tests of a review load a stored one. `test (long)` first runs the tests of
+    the three Git hooks (`scripts/*.test.sh`). Before its browser tests, it also runs `npm run check:all` at the root.
+    That command holds the one list of the other checks before the browser tests (`scripts/check-all.mjs`). Run it
+    before a push to get the same result. The two other parts run only its engine and build steps (the variable
+    `BUILD_STEPS`). So a failed check, such as a hook's test, a type check or a unit test, turns `test (long)` red
+    before its browser tests, and the other parts still give their results. A failed engine or build step turns each job
+    red. `test (long)` also makes the partners' test builds of Cyanotype and Mistak, in a copy of the checkout, and runs
+    the two sites' cases of a partner's page on them (`tests/partner-build.ts`). No other job takes these cases.
   - **`test-windows (layout)`, `test-windows (long)` and `test-windows (other)`, on Windows:** the same three parts, by
     the same list, without the cases that need a partners' test build.
     They run in Playwright's own Chromium, with Windows' scroll bars, Windows' fonts (`system-ui` is

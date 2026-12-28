@@ -1342,3 +1342,25 @@ then ran the same seven jobs on the same commit again.
   `scripts/test-parts.test.mjs` compares the list with `tests.yml`.
 - **What is lost:** the second sample, which finds the cases that fail by chance. So the commit of a release gets one
   run by hand on `dev` before the question to the owner, and that run counts for the release.
+
+### The Git hooks' tests run before a merge, with a stand-in for private-check (2026-12-29)
+
+abscls-jxc5.142 and abscls-xsxxv. Only the workflow Documents ran the tests of the three Git hooks
+(`scripts/commit-msg.test.sh`, `pre-commit.test.sh` and `pre-push.test.sh`). It starts at a push to `dev`, which is
+after the merge. It also left out the cases of private words, because GitHub's runner has no planning folder.
+
+- **The place:** a step of `test (long)` in `tests.yml`, before `npm run check:all`. A red case stops that job before
+  the builds, and the run is red, so the branch does not merge. It is no new job, because `scripts/after-deploy.mjs` and
+  the texts know seven test jobs. `scripts/test-parts.test.mjs` fails when the step or one of the files goes missing.
+- **Documents no longer runs them.** A push to `dev` gets them from its own Tests, or from the green run of the same
+  commit that covers it.
+- **The stand-in:** with no planning folder, the tests put `scripts/private-check.stand-in.py` in the place of
+  `private-check`. It answers as the real one does for the arguments that the two hooks give. So the cases see the lines
+  and the paths that a hook hands over, and that a refusal or a failure of the check stops the commit. With a planning
+  folder, the cases use the real one, which shows a change of its arguments or its output.
+- **What needs the real one:** how it matches a whole word, and where it finds its list. A line `REAL ONLY` names each
+  of these two cases in each file. The merge check of hearth (`merge_site.py`) does not count such a line as a skipped
+  test: it counts lines such as `2 skipped`.
+- **Checked** on Windows, not on GitHub's Linux. With the planning folder, 51, 120 and 33 checks passed. In a clone with
+  none, 49, 117 and 33 passed. With the call of private-check taken out of the hooks in such a clone, 11 checks of
+  commit-msg and 23 of pre-commit failed.

@@ -1,5 +1,6 @@
 // The checks that the Tests workflow runs before its browser tests (.github/workflows/tests.yml), as one command that
-// the workflow and people both run: `npm run check:all` at the root, after `npm ci`. One list of steps, here.
+// the workflow and people both run: `npm run check:all` at the root, after `npm ci`. One list of steps, here. Only the
+// tests of the Git hooks (scripts/*.test.sh) are not in it: they are a step of their own in the workflow.
 // Each step runs with the environment that the workflow gave it. Each site's engine step takes --deploy: it refuses a
 // local engine file, as the deploy does. Each site's build is the production build of the browser tests, in the early
 // edition (VITE_EDITION=early), with a made-up PostHog key and the practice games' storage on.

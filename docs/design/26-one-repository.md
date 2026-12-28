@@ -96,7 +96,9 @@ The move must keep these:
   `actions/setup-node` and npm read them.
 - `scripts/` at the root: the repository's own checks. `check-all.mjs` runs the checks of the Tests workflow before
   its browser tests, `doc-widths.mjs` the widths of the documents, and `commit-msg.test.sh`,
-  `pre-commit.test.sh` and `pre-push.test.sh` the tests of the three hooks in `.githooks/`.
+  `pre-commit.test.sh` and `pre-push.test.sh` the tests of the three hooks in `.githooks/`. The job `test (long)` of
+  `tests.yml` runs these three. On GitHub, `private-check.stand-in.py` takes the place of the planning folder's
+  `private-check` in them.
 - `apps/hedgeschool/`: the site. Its `package.json` (the package `hedgeschool`) has its scripts, its dependencies and
   the alias `#lib/*`.
 - `packages/`: the shared packages, `@abstractclass/engine`, `@abstractclass/storage` and `@abstractclass/analysis`
@@ -105,9 +107,9 @@ The move must keep these:
   own. `scripts/enclosure-board.mjs` writes Enclosure's board into its page. Its product record, design and page brief
   are `PRODUCT.md`, `DESIGN.md` and `.impeccable/surfaces/`. The job `hub` of `.github/workflows/deploy.yml` deploys
   it.
-- `.github/workflows/deploy.yml` and `tests.yml`: the default working directory is `apps/hedgeschool`. `npm ci` runs
-  at the root, and so does `npm run check:all` in the jobs of `tests.yml`. The caches, the failures' screenshots
-  and the hash of `engine.lock.json` name their paths from the root. `docs.yml` runs at the root.
+- `.github/workflows/deploy.yml` and `tests.yml`: the default working directory is `apps/hedgeschool`. `npm ci` runs at
+  the root, and so do `npm run check:all` and the hooks' tests in the jobs of `tests.yml`. The caches, the failures'
+  screenshots and the hash of `engine.lock.json` name their paths from the root. `docs.yml` runs at the root.
 - `packages/engine/src/fetch-engine.mjs`: finds `onnxruntime-web` by Node's resolution.
 - `.gitignore`: the site's generated folders, under `apps/hedgeschool/`.
 
