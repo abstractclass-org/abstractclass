@@ -82,7 +82,7 @@ test("the results block names the build, the device and every measure with its u
   const text = resultsText(RESULTS);
   hasLines(text, [
     "Engine measure, Hedge School, 2026-11-08 12:34 UTC",
-    "- Site commit a2f5be8. Engine module engine-d6786eba (build d6786eba, protocol 0.6.1, search 85f1792).",
+    "- Site commit a2f5be8. CPU module engine-d6786eba (build d6786eba, protocol 0.6.1, search 85f1792).",
     "- GPU module: engine-d6786eba-gpu. Network: HedgeFund 0.2 Lite (b10c128-s89066368-d17827487).",
     "- Logical cores: 2. Memory: at least 8 GB. Power: on mains power.",
     "- Browser: Google Chrome 154.0.7680.12, on Android 15 (Pixel 8).",
@@ -141,7 +141,7 @@ test("the block says which measures did not run, stopped or failed", () => {
   assert.match(gpuAs(GPU_STEP, { state: "unfinished", startMs: 61_000 }),
                /\n- The GPU worker started in 61\.0 s, beside the default pool, 1 CPU worker\. The test did not end within 150 s\.\n/);
   assert.match(resultsText({ ...RESULTS, build: { ...RESULTS.build, engine: null } }),
-               /\n- Site commit a2f5be8\. Engine module engine-d6786eba \(no engine worker started\)\.\n/);
+               /\n- Site commit a2f5be8\. CPU module engine-d6786eba \(no engine worker started\)\.\n/);
 });
 
 test("the download names the GPU's files only where the build has a GPU module", () => {

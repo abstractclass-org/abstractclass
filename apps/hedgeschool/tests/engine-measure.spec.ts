@@ -45,7 +45,7 @@ async function checkResults(page: Page, site: string, gpuModule: boolean) {
   const number = String.raw`\d+(\.\d+)?`;
   for (const line of [
     new RegExp(`^Engine measure, ${site}, \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d UTC$`),
-    /^- Site commit \w+\. Engine module engine-\w+ \(build [^,]+, protocol [\d.]+, search [^)]+\)\.$/,
+    /^- Site commit \w+\. CPU module engine-\w+ \(build [^,]+, protocol [\d.]+, search [^)]+\)\.$/,
     gpuModule ? /^- GPU module: engine-\w+-gpu\. Network: .+ \([\w-]+\)\.$/
               : /^- GPU module: none in this build\. Network: .+ \([\w-]+\)\.$/,
     /^- Logical cores: 2\. Memory: (at least \d+ GB|not given)\. Power: .+\.$/,

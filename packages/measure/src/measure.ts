@@ -213,7 +213,7 @@ export function resultsText(r: MeasureResults): string {
     `Engine measure, ${b.site}, ${r.at.slice(0, 16).replace("T", " ")} UTC`,
     "",
     "Build",
-    `- Site commit ${b.commit}. Engine module ${b.module} ` +
+    `- Site commit ${b.commit}. CPU module ${b.module} ` +
       `(${e ? `build ${e.build}, protocol ${e.protocol}, search ${e.search}` : "no engine worker started"}).`,
     `- GPU module: ${b.gpuModule ?? "none in this build"}. Network: ${b.networkName} (${b.network}).`,
     "",
