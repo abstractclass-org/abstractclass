@@ -5,6 +5,7 @@
 // board's address (board.ts), as a shared analysis opens, with the file's network, which the board keeps as its own.
 // Each Tak board has its start (board.ts), so a file with no start, or of a size that the network does not learn, is
 // refused, and its komi is in flats within its size's limit (komi.ts).
+import { withNetwork } from "@abstractclass/analysis/boardLink.ts";
 import * as shared from "@abstractclass/analysis/files.ts";
 import type { KeptBoard } from "@abstractclass/analysis/kept.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
@@ -49,5 +50,5 @@ export async function openAnalysisFile(text: string, manifest: Manifest | null,
   const board = await shared.boardNetwork(file, manifest, NETWORK_NAMES, choose);
   if (!board) return null;
   await shared.keepAnalyses(file, manifest);
-  return shared.withNetwork(boardLink("", file.board, 0, "analysis_file"), board.network);
+  return withNetwork(boardLink("", file.board, 0, "analysis_file"), board.network);
 }

@@ -376,9 +376,9 @@ engine does by itself.
   `judgedMain`, `keptBoard`), and the kept lines that the engine did not read (`addNodes`, `nodesToKeep`, with tests in
   `keptLoad.test.ts` and `tests/kept-lines-failure.spec.ts`). `src/lib/game/board.ts`: the link and a record's line.
   `src/lib/game/analysisFile.ts`: the analysis file. Their frames are shared with Cyanotype:
-  `packages/analysis/src/boardLink.ts` (the link) and
-  `packages/analysis/src/files.ts` (the file, its network: `fileNetwork`, `boardNetwork`, `networkQuestion`, and the
-  address's `withNetwork` and `addressNetwork`). The board's own network: `withBoardNetwork` in
+  `packages/analysis/src/boardLink.ts` (the link, and the network in the board's address: `withNetwork`,
+  `addressNetwork`) and `packages/analysis/src/files.ts` (the file, its network: `fileNetwork`, `boardNetwork`,
+  `networkQuestion`). The board's own network: `withBoardNetwork` in
   `packages/analysis/src/settings.ts`, `keptShipped` in `packages/analysis/src/kept.ts`, `setBoardNetwork` in
   `packages/analysis/src/analysis.svelte.ts`, and the question in `packages/review/src/ChooseNetwork.svelte`.
   `packages/review/src/NewMenu.svelte` and `ExportMenu.svelte`: the menus. `packages/review/src/ImportDialog.svelte`:

@@ -36,7 +36,7 @@
   import { onlyJudged, review } from "@abstractclass/analysis/model.ts";
   import { EngineSession } from "@abstractclass/analysis/session.svelte.ts";
   import { lastMove, mainIndex, parentKey, pathKey } from "@abstractclass/analysis/tree.ts";
-  import { linkAt } from "@abstractclass/analysis/boardLink.ts";
+  import { addressNetwork, linkAt } from "@abstractclass/analysis/boardLink.ts";
   import { modelOf } from "@abstractclass/engine/client.ts";
   import Icon from "@abstractclass/site/Icon.svelte";
   import { practiceHref as practiceAddress } from "@abstractclass/practice/practice.ts";
@@ -45,7 +45,7 @@
   import ImportDialog from "@abstractclass/review/ImportDialog.svelte";
   import { BOARD_EXPORTS, boardRecordNote, deliverBoardExport, wholeBranches, type ExportKind,
            type ExportResult } from "@abstractclass/review/exports.ts";
-  import { addressNetwork, boardRefusal, fileEngine, loadBoardFile, shippedModels } from "@abstractclass/analysis/files.ts";
+  import { boardRefusal, fileEngine, loadBoardFile, shippedModels } from "@abstractclass/analysis/files.ts";
   import { holdsGame } from "@abstractclass/site/addressHash.ts";
   import { errorSentence, errorText } from "@abstractclass/engine/errors.ts";
   import { EngineFailed } from "@abstractclass/engine/startCheck.ts";

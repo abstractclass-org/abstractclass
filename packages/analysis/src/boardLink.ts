@@ -25,6 +25,17 @@ export function boardLink(origin: string, board: KeptBoard, at: number, code: Mo
   return `${origin}/analysis#packed=${packed}${at ? `&at=${at}` : ""}${via ? `&via=${via}` : ""}`;
 }
 
+/** The board's address with its own network (`network`, from an analysis file: files.ts, boardNetwork), which the board
+ *  reads after the `#` (addressNetwork). */
+export const withNetwork = (address: string, network: string | null) =>
+  (network ? `${address}&network=${encodeURIComponent(network)}` : address);
+/** The network that the board's address names (withNetwork): an analysis file's, while the site ships it (`ships`),
+ *  else null. A board brought another way names none. */
+export function addressNetwork(p: URLSearchParams, ships: (network: string) => boolean): string | null {
+  const network = p.get("via") === "analysis_file" ? p.get("network") : null;
+  return network && ships(network) ? network : null;
+}
+
 /** The place on the main line that a link's `at` gives (a link's record or a shared board's): after that many moves.
  *  A link with no `at`, or with one below 1 or not a number, opens at the start (Hedge School's design 21, item 5).
  *  The board opens a place past the main line's end at its end. */

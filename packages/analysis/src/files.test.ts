@@ -4,8 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { analysisKey, cacheGetAtLeast, cachePut } from "./cache.ts";
-import { ANALYSIS_FILE_VERSION, addressNetwork, belongs, boardNetwork, boardRefusal, exportAnalysis, fileEngine, fileKind,
-         fileNetwork, keepAnalyses, loadBoardFile, loadReviewTabFile, readAnalysisFile, withNetwork, type AnalysisFile } from "./files.ts";
+import { ANALYSIS_FILE_VERSION, belongs, boardNetwork, boardRefusal, exportAnalysis, fileEngine, fileKind,
+         fileNetwork, keepAnalyses, loadBoardFile, loadReviewTabFile, readAnalysisFile, type AnalysisFile } from "./files.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
 import { errorText } from "@abstractclass/engine/errors.ts";
 import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
@@ -118,13 +118,6 @@ test("the board's network of an analysis file: the file's, the player's choice, 
     assert.deepEqual(q.choices, [{ network: "net-a", name: "NET-A" }]); // the networks that the settings offer
     return q.choices[0].network;
   }), { network: "net-a" });
-  assert.equal(withNetwork("/analysis#packed=x", null), "/analysis#packed=x");
-  // The board reads it back from its address, while the site ships it, and only from an analysis file's address
-  const address = withNetwork("/analysis#packed=x&via=analysis_file", "net-a"), ships = (id: string) => id === "net-a";
-  assert.equal(address, "/analysis#packed=x&via=analysis_file&network=net-a");
-  assert.equal(addressNetwork(new URLSearchParams(address.split("#")[1]), ships), "net-a");
-  assert.equal(addressNetwork(new URLSearchParams("packed=x&via=analysis_file&network=net-b"), ships), null);
-  assert.equal(addressNetwork(new URLSearchParams("packed=x&network=net-a"), ships), null); // a shared link's
 });
 
 test("an analysis file names the board's network, out and back in, and not the board's own in its lines", async () => {

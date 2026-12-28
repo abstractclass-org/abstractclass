@@ -2,6 +2,7 @@
 // position of them, so that the analysis opens at once in another browser. The file is the shared one
 // (@abstractclass/analysis/files.ts), in Hedge School's format: the review file's kind for the board (reviewFile.ts),
 // with the same results, chosen the same way, and read the same way.
+import { withNetwork } from "@abstractclass/analysis/boardLink.ts";
 import * as shared from "@abstractclass/analysis/files.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
 import { REVIEW_FORMAT } from "./reviewFile.ts";
@@ -44,5 +45,5 @@ export async function openAnalysisFile(text: string, manifest: Manifest | null,
   const board = await shared.boardNetwork(file, manifest, NETWORK_NAMES, choose);
   if (!board) return null;
   await shared.keepAnalyses(file, manifest);
-  return shared.withNetwork(boardLink("", file.board, 0, "analysis_file"), board.network);
+  return withNetwork(boardLink("", file.board, 0, "analysis_file"), board.network);
 }

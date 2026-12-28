@@ -305,17 +305,6 @@ export async function boardNetwork(file: AnalysisFile, manifest: Manifest | null
   return network ? { network } : null;
 }
 
-/** The board's address with its own network (`network`, from boardNetwork), which the board reads after the `#`
- *  (addressNetwork). */
-export const withNetwork = (address: string, network: string | null) =>
-  (network ? `${address}&network=${encodeURIComponent(network)}` : address);
-/** The network that the board's address names (withNetwork): an analysis file's, while the site ships it (`ships`),
- *  else null. A board brought another way names none. */
-export function addressNetwork(p: URLSearchParams, ships: (network: string) => boolean): string | null {
-  const network = p.get("via") === "analysis_file" ? p.get("network") : null;
-  return network && ships(network) ? network : null;
-}
-
 /** Keeps an analysis file's results in this browser, of the manifest's search and the networks it ships: the board
  *  reads no other (Hedge School's design 20, item 8). */
 export async function keepAnalyses(file: AnalysisFile, manifest: Manifest | null): Promise<void> {

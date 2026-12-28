@@ -961,9 +961,9 @@ a push to `main` that the owner did not say to make. The owner's word to release
     `cyanotype-ztp.pages.dev`) and the previews with `noindex` (design 23), and an unknown address answers 404.
   - `/_app/immutable/…` and `/engine/<id>/<file>` carry `Cache-Control: public, max-age=31536000, immutable`, and
     `/engine/manifest.json` does not.
-  - the manifest names every file of `engine.lock.json`, with its SHA-256. The module is served as `application/wasm`.
-    The largest network (Hedge School's 20.6 MB, Cyanotype's 2.2 MB) and the terms download whole, as the page reads
-    them (the manifest's parts, joined and decompressed), with the lock's SHA-256.
+  - the manifest names every file of `engine.lock.json`, with its SHA-256. The CPU module is served as
+    `application/wasm`. The largest network (Hedge School's 20.6 MB, Cyanotype's 2.2 MB) and the terms download whole,
+    as the page reads them (the manifest's parts, joined and decompressed), with the lock's SHA-256.
   - the header shows Practice, Review, Analysis, Tools, Notation and About, and "Early Access" while the site is in
     the early access. The check reads a link's whole text, without what is hidden from assistive technology.
   - the pages that are not in the early access lead home. Hedge School: `/puzzles`, `/learn` and `/lab/engine`.
