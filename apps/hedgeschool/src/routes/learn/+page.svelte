@@ -63,6 +63,14 @@
 
   function openLesson(l: Lesson) { lesson = l; k = 0; resetStep(); }
   function resetStep() { shown = null; wrong = failed = null; input.reset(); }
+  /** "Try again" goes away on its press. For a player at the keys, the focus goes to the step's goal, which stays and
+   *  says what to do again. The board's points take no key. A click by key has no count of clicks (`detail`), and a
+   *  mouse's click leaves the focus to the browser, as in BookTable.svelte. */
+  let goal = $state<HTMLElement | null>(null);
+  function tryAgain(e: MouseEvent) {
+    if (e.detail === 0) goal?.focus();
+    resetStep();
+  }
   // The engine plays the edge on the step's board. A legal edge that does the task shows the board after it. Any other
   // edge leaves the board as it is, with the step's hint.
   let asked = 0; // only the latest edge counts
@@ -158,14 +166,14 @@
             <p class="text-best">Well done. {step.done}</p>
             <button class="btn-primary" onclick={nextStep}>{k + 1 < lesson.steps.length ? "Next" : "Finish the lesson"}</button>
           {:else}
-            <p class="font-bold">{step.goal}</p>
+            <p class="font-bold" tabindex="-1" bind:this={goal}>{step.goal}</p>
             {#if step.task}
               <!-- The engine starts as the lesson opens, so its line can come with the lesson's text -->
               {#if noEngine}<p class="text-sm text-error" role="alert"><AlertText line="The engine did not start. This page cannot check your edge." /></p>
               {:else}<EdgeInputHint {input} player={board.player} />{/if}
               {#if wrong}<p class="text-mistake">Not quite. {wrong}</p>
               {:else if failed}<p class="text-error" role="alert">{failed}</p>{/if}
-              {#if wrong || failed}<button onclick={resetStep}>Try again</button>{/if}
+              {#if wrong || failed}<button onclick={tryAgain}>Try again</button>{/if}
             {:else}
               <button class="btn-primary" onclick={nextStep}>Continue</button>
             {/if}

@@ -43,6 +43,7 @@ import { answerRequests, failOnce } from "./engine-fault.ts";
 import { holdScripts } from "./script-hold.ts";
 import { stopClock } from "./stop-clock.ts";
 import { holdNetworks } from "./network-hold.ts";
+import { openLearnPage } from "./learn-page.ts";
 import { leavePage } from "./review-events.ts";
 import { boardLink, boardOfRecord } from "../src/lib/game/board.ts";
 import { encodeShare } from "../src/lib/game/share.ts";
@@ -180,30 +181,6 @@ async function expectLine(page: Page, line: string, timeout = 60_000) {
  *  shows. */
 const expectNoHash = (page: Page) => expect.poll(() => new URL(page.url()).hash).toBe("");
 
-/** Opens Learn by a link in the page, as the full edition's header has one. The early edition's builds hold the page,
- *  and only its `load` (learn/+page.ts) leads its address home. So the page's module comes without its `load`, from a
- *  build or from the development server. The page's clock is stopped. */
-async function openLearnPage(page: Page, at: (path: string) => string) {
-  await page.route("**/_app/immutable/nodes/*.js", async route => {
-    const response = await route.fetch(), code = await response.text();
-    await route.fulfill({ response, body: code.includes("Learn the game")
-      ? code.replace(/,[\w$]+ as universal\b|\b[\w$]+ as universal,/, "") : code });
-  });
-  await page.route("**/routes/learn/+page.ts*", route =>
-    route.fulfill({ contentType: "text/javascript", body: "export {};" }));
-  await page.goto(at("/about"), { waitUntil: "networkidle" });
-  await page.evaluate(() => {
-    const link = document.createElement("a");
-    link.href = "/learn";
-    link.textContent = "Learn, for this test";
-    document.querySelector("main")!.prepend(link);
-  });
-  await page.getByRole("link", { name: "Learn, for this test" }).click();
-  await expect(async () => {
-    await page.clock.runFor(ALERT_DELAY / 5); // SvelteKit follows a link after a frame of the clock
-    expect(await page.getByRole("heading", { name: "Learn the game" }).isVisible()).toBe(true);
-  }).toPass({ timeout: 60_000, intervals: [50] });
-}
 /** Notes each alert and status whose content changes from now on. Answers the call that gives their roles, in the order
  *  of the changes. */
 async function regionOrder(page: Page) {

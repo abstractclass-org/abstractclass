@@ -32,7 +32,10 @@ in the early access (design 11).
    - "Invincible edges": the edge cuts an enemy edge that was not invincible. The engine refuses an edge that would cut
      the invincible one.
 5. **A legal edge that fails the task is not placed.** The step shows its hint ("Not quite. …"), and the board stays
-   as it was. The visitor can enter another edge at once, or press "Try again".
+   as it was. The visitor can enter another edge at once, or press "Try again". That button goes away on its press, so
+   a press by key gives the focus to the step's goal, which stays: a screen reader then says the task again. The focus
+   does not go to the board, whose points take no key. A mouse's click, a lesson that opens and a step that follows
+   leave the focus.
 6. **Before the engine answers,** the page draws the step's line as the board editor reads it: the edges and their
    marks, with no regions. The input keeps the rules' box (any point within 3). An edge entered then waits for the
    engine, and an edge that the engine refuses gets "The rules do not allow this edge."
