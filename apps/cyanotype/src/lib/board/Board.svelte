@@ -50,7 +50,7 @@
     from "@abstractclass/review/notes.ts";
   import { viewHexes } from "../review/blueprintsMap.ts";
   import { Presses } from "./presses.ts";
-  import { dotRadius, inMark, labelAndRankMarks, MARK_MIN, markPlaces, numberMarks, outlineAt, RANK_R, type MarkPlace }
+  import { dotRadius, inMark, labelAndRankMarks, MARK_MIN, markPlaces, numberMarks, outlineAt, RANK_R, type Mark, type MarkPlace }
     from "./stack.ts";
   import { clamp, fit, fitAround, pan, pinch, toArea, toPlane, viewBox, zoomAt, type Rect, type Size, type View } from "./view.ts";
   import { FIELD_GAP, FIRST_PLACE, FIRST_SIZE, fitWithPanel, handleSide, handsOf, HANDS_GAP, PANEL_GRIP, PANEL_PAD, panelRect,
@@ -244,10 +244,11 @@
   const vb = $derived(viewBox(view, field));
   // The places of the field's marks (stack.ts): the line's numbers here, and the labels and the ranks below. They are taken
   // from the view and from what lies over the field: again at each step of a zoom, and after a pan or a drag of the panel,
-  // at its end. While the player pans, the marks move with the cells (`panFrom`, the view where the pan began).
+  // at its end. While the player pans, the marks move with the cells (`panFrom`, the view where the pan began). That view is
+  // one object through the pan, so that no frame of it works the places out again.
   let panFrom = $state.raw<View | null>(null);
-  const sight = $derived({ view: panFrom?.scale === view.scale ? panFrom : view, field,
-                           over: still ? [] : hasPanel ? [panelAt, zoomRect] : [zoomRect] });
+  const marksView = $derived(panFrom?.scale === view.scale ? panFrom : view);
+  const sight = $derived({ view: marksView, field, over: still ? [] : hasPanel ? [panelAt, zoomRect] : [zoomRect] });
   const numbers = $derived(markPlaces(numberMarks(drawnAnchors), sight, image?.number ?? MARK_MIN));
   /** Shows all the cells: the fit, with the panel again. */
   function fitAll() { manual = null; placedByPlayer = false; }
@@ -326,9 +327,9 @@
   const handCandidate = (player: Player, at: HandHex) => takes ? null
     : edits.find(c => findable(c) && c.move.player === player && (sameHandHex(c.move.from, at) || sameHandHex(c.move.to, at)))
       ?? null;
-  function pointAt(next: Hex | null) {
-    if (!(next && hoverHex && sameHex(next, hoverHex))) hoverHex = next;
-    hoverName = next ? placementAt(next)?.name ?? null : null;
+  function pointAt(next: { hex: Hex; candidate: Placement | null } | null) {
+    if (!(next && hoverHex && sameHex(next.hex, hoverHex))) hoverHex = next?.hex ?? null;
+    hoverName = next?.candidate?.name ?? null;
   }
   function handAt(player: Player, at: HandHex | null) {
     handHover = at ? { player, at } : null;
@@ -382,7 +383,7 @@
     return [{ hex, label: l.label, note: l.note }];
   }));
   // The labels and the candidates' ranks with their places, by the rule of the line's numbers. They have them while a line
-  // shows too, which hides them: the pointer on a rank draws its line, and must still find that rank (`hexFor`). A still
+  // shows too, which hides them: the pointer on a rank draws its line, and must still find that rank (`targetAt`). A still
   // board's keep their usual places: the home page's scenes zoom, and a mark must not jump there.
   const fieldMarks = $derived.by(() => {
     const { labels, ranks } = labelAndRankMarks(boardLabels.map(b => b.hex),
@@ -391,15 +392,18 @@
     return { labels: labels.map((mark, i) => ({ ...boardLabels[i], mark, at: places[i] })),
              ranks: ranks.map((mark, i) => ({ ...mark.of, mark, at: places[labels.length + i] })) };
   });
-  /** The hex that a point of the field stands for, to the pointer and a press: under a label or a rank beside its hex, the
-   *  hex that its short line leads to. While a line hides them, the rank under the pointer alone keeps its place. While a
+  /** What a point of the field stands for, to the pointer and a press: its hex, and the candidate there. A label or a rank
+   *  beside its hex stands for the hex that its short line leads to, and a rank for its own candidate, as two candidates
+   *  can have their ranks on one hex. While a line hides them, the rank of the candidate `kept` alone keeps its place:
+   *  the one under the pointer, or for a press the active one, so that a second tap finds it where the first did. While a
    *  move is begun, the hex under the point: a press then takes no candidate, and the move's dots lie over the marks. */
-  function hexFor(p: { x: number; y: number }): { hex: Hex; mark: boolean } {
+  function targetAt(p: { x: number; y: number }, kept: string | null = hoverName): { hex: Hex; candidate: Placement | null } {
     const [x, y] = toPlane(view, field, p.x, p.y);
-    const marks = begun ? [] : !drawn.length ? [...fieldMarks.labels, ...fieldMarks.ranks]
-      : fieldMarks.ranks.filter(r => r.c.name === hoverName);
-    const on = marks.find(({ mark, at }) => at.from && inMark(mark, at, x, y));
-    return { hex: on?.mark.hex ?? hexAt(x, y), mark: !!on };
+    const isOn = ({ mark, at }: { mark: Mark; at: MarkPlace }) => !begun && !!at.from && inMark(mark, at, x, y);
+    const rank = fieldMarks.ranks.find(r => (!drawn.length || r.c.name === kept) && isOn(r));
+    if (rank) return { hex: rank.mark.hex, candidate: rank.c };
+    const hex = (drawn.length ? undefined : fieldMarks.labels.find(isOn))?.mark.hex ?? hexAt(x, y);
+    return { hex, candidate: placementAt(hex) };
   }
   // The area map: each marked hex of the map's view, by its index (blueprintsMap.ts).
   const AREA_ALPHA = 0.45; // Hedge School's board's
@@ -510,7 +514,7 @@
       hold(ev);
       const p = local(ev), brush = brushFor(ev, NOTE_KEYS);
       sketchAt = toPlane(view, field, p.x, p.y);
-      const h = ev.shiftKey ? hexAt(...sketchAt) : hexFor(p).hex; // Shift's drag marks the hexes that it goes across
+      const h = ev.shiftKey ? hexAt(...sketchAt) : targetAt(p).hex; // Shift's drag marks the hexes that it goes across
       const marks = ev.shiftKey ? { clear: ringed(notes, h, brush), hexes: [h] } : null;
       sketch = { id: ev.pointerId, brush, from: h, to: h, marks };
       return;
@@ -523,8 +527,8 @@
   }
   function move(ev: PointerEvent) {
     if (still) return;
-    const p = local(ev), at = toPlane(view, field, p.x, p.y), { hex } = hexFor(p);
-    if (ev.pointerType === "mouse") pointAt(hex);
+    const p = local(ev), at = toPlane(view, field, p.x, p.y), here = targetAt(p), { hex } = here;
+    if (ev.pointerType === "mouse") pointAt(here);
     if (stroke?.id === ev.pointerId) { paintTo(p); return; }
     if (sketch?.id === ev.pointerId) {
       // Off the board on screen, the drag takes no hex, and an arrow released there is no note, as chessground drops a
@@ -580,13 +584,13 @@
     if (!pointers.delete(ev.pointerId)) return;
     panFrom = null;
     if (gesture?.kind === "press" && !gesture.moved && click) {
-      const p = local(ev), { hex: h, mark } = hexFor(p), c = placementAt(h), touch = ev.pointerType !== "mouse";
+      const p = local(ev), { hex: h, candidate: c } = targetAt(p, active?.name), touch = ev.pointerType !== "mouse";
       if (notes.length) onnotes?.([]);
       if (onedit) editAt(p, false);
       else if (c) oncandidateclick?.(c.name);
       else if (takes) {
         const shown = begun?.shown?.type === "place" && foot ? { at: foot.at, hexes: foot.cells.map(s => s.hex) } : null;
-        takes.clickBoard(touch && !mark ? tapHex(h, toPlane(view, field, p.x, p.y), shown, takes.anchors ?? []) : h, touch);
+        takes.clickBoard(touch ? tapHex(h, toPlane(view, field, p.x, p.y), shown, takes.anchors ?? []) : h, touch);
       }
     }
     // One finger left of a pinch goes on panning, and is not a click.
@@ -624,7 +628,7 @@
   /** The place of a candidate's note, in the area's pixels: beside its anchor hex, or beside its rank where that shows
    *  beside its hex, so that the note does not cover it. On the right, or on the left near the area's right edge. */
   const noteAt = (name: string, anchor: Hex) => {
-    const rank = fieldMarks.ranks.find(r => r.c.name === name)?.at, beside = showCandidates && rank?.from ? rank : null;
+    const rank = showCandidates ? fieldMarks.ranks.find(r => r.c.name === name)?.at : null, beside = rank?.from ? rank : null;
     const [x, y] = toArea(view, field, ...(beside ? [beside.x, beside.y] as const : center(anchor)));
     return { x, y, left: x > field.width * 0.6, gap: beside ? beside.r * view.scale + 3 : 0.9 * view.scale };
   };
@@ -886,6 +890,19 @@
           </g>
         {/if}
 
+        <!-- The quality labels of the turn just played, as Hedge School's board draws its badges. Not while a line shows:
+             its moves are the line's. In small hexes a label covers cells round its own: the dots and the footprint of the
+             player's own move go over it, and the hint's ring too. -->
+        {#if !drawn.length}
+          {@render leaders(fieldMarks.labels.map(({ label, at }) => ({ at, colour: `var(--${label}-fill)` })))}
+          {#each fieldMarks.labels as { label, note, at: { x, y, r } }, i (i)}
+            <g role="img" aria-label={note}><title>{note}</title>
+              <circle cx={x} cy={y} {r} style:fill="var(--{label}-fill)" filter="url(#{shadowId})" />
+              <LabelMark {label} transform="translate({x - r} {y - r}) scale({2 * r / 24})" />
+            </g>
+          {/each}
+        {/if}
+
         <!-- The player's own move: a dot on each marked anchor hex (strategyjam.org's "Dots"), and the chosen
              blueprint's footprint with a ring on its anchor hex. On a marked hex, the footprint's cells show faded in
              the mover's colour, as a candidate's do. On another hex, only its outline shows, dashed. -->
@@ -910,18 +927,6 @@
         {/if}
 
         {#if !drawn.length}{@render hintRing()}{/if}
-
-        <!-- The quality labels of the turn just played, as Hedge School's board draws its badges. Not while a line shows:
-             its moves are the line's. -->
-        {#if !drawn.length}
-          {@render leaders(fieldMarks.labels.map(({ label, at }) => ({ at, colour: `var(--${label}-fill)` })))}
-          {#each fieldMarks.labels as { label, note, at: { x, y, r } }, i (i)}
-            <g role="img" aria-label={note}><title>{note}</title>
-              <circle cx={x} cy={y} {r} style:fill="var(--{label}-fill)" filter="url(#{shadowId})" />
-              <LabelMark {label} transform="translate({x - r} {y - r}) scale({2 * r / 24})" />
-            </g>
-          {/each}
-        {/if}
 
         <!-- The player's notes, and the one being drawn, over the board: a marked hex's ring inside the hex, round a
              cell's mark, with a halo in the board's colour, so that it reads on a cell of either player. And an arrow
@@ -1057,7 +1062,7 @@
   .rank { fill: var(--candidate); stroke: var(--board-bg); stroke-width: calc(0.08 * var(--k)); }
   .first .rank { fill: var(--engine); }
   .active .rank { stroke: var(--text); stroke-width: calc(0.1 * var(--k)); }
-  .badge-number { font-size: 0.8px; fill: var(--on-badge); text-anchor: middle; font-weight: 700; font-family: system-ui, sans-serif; }
+  .badge-number { fill: var(--on-badge); text-anchor: middle; font-weight: 700; font-family: system-ui, sans-serif; }
   .line, .line-leader, .line-dot { pointer-events: none; }
   .line-badge, .line-dot { stroke: var(--board-bg); }
   .line-badge.p0 { fill: var(--blue); }

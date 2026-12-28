@@ -21,7 +21,7 @@ import { join } from "node:path";
 import { center, hexAt, hexKey, sameHex, type Hex } from "../../cyanotype/src/lib/board/hex.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { analysisAt } from "./cyanotype-notes.ts";
-import { noReview, pasteRecord, readStored, reviewTestGame, storeReview, testRecord } from "./cyanotype-review.ts";
+import { noReview, OTHER_STORED, pasteRecord, readStored, reviewTestGame, storeReview, testRecord } from "./cyanotype-review.ts";
 import { downloaded, expectThemedImages, generateImage, imageBoards, keepImageBoards, lineImageBoard, numbersDrawn, type ImageChecks }
   from "./line-image.ts";
 import { candidateRows, tableBox, toMove } from "./move-header.ts";
@@ -284,10 +284,12 @@ const named = (numbers: Awaited<ReturnType<typeof numbersDrawn>>) => numbers
 async function lateLine(page: Page, lineSteps = false) {
   await openSeed12(page, 86, lineSteps);
 }
-async function openSeed12(page: Page, move: number, lineSteps = false) {
-  const results = readStored("tests/fixtures/cyanotype-seed12-whole-review.json").analyses;
-  await storeReview(page, { lineSteps }, { results });
-  await pasteRecord(page, testRecord(Infinity, "stampduty-seed12.txt"));
+const openSeed12 = (page: Page, move: number, lineSteps = false) =>
+  openStored(page, "tests/fixtures/cyanotype-seed12-whole-review.json", "stampduty-seed12.txt", move, lineSteps);
+/** A test game's stored review, after a move. */
+async function openStored(page: Page, file: string, game: string, move: number, lineSteps = false) {
+  await storeReview(page, { lineSteps }, { results: readStored(file).analyses });
+  await pasteRecord(page, testRecord(Infinity, game));
   await expect(page.getByText(/^Review done/)).toBeAttached({ timeout: 120_000 });
   await toMove(page, move);
 }
@@ -376,6 +378,8 @@ const marksOnField = (page: Page) => page.locator(".field > svg").first().evalua
       n(e, "x") + n(e, "width") / 2, n(e, "y") + n(e, "height") / 2, n(e, "width")))];
 });
 type FieldMark = Awaited<ReturnType<typeof marksOnField>>[number];
+/** The table's row of the chosen candidate, whose line stays on the board. */
+const chosen = (page: Page) => tableBox(page).locator("tbody tr[class*='inset_3px']");
 
 for (const [width, height] of [[1376, 952], [390, 844]]) test.describe(`the marks of a late position, ${width} wide`, () => {
   test.use({ hasTouch: width < 800 });
@@ -419,10 +423,14 @@ for (const [width, height] of [[1376, 952], [390, 844]]) test.describe(`the mark
     for (const rank of ["1", "2", "3"]) {
       const { x, y, at } = marks.get(rank)!;
       expect(sameHex(hexAt(...at), MARKS_59[rank]), `rank ${rank} is on its own hex`).toBe(false);
-      if (width < 800) await page.touchscreen.tap(x, y);
-      else await page.mouse.click(x, y);
+      const press = () => (width < 800 ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+      await press();
       await page.mouse.move(2, 2); // off the board: the table marks the chosen candidate, not the one under the pointer
-      await expect(tableBox(page).locator("tbody tr[class*='inset_3px'] td").first(), `the candidate of rank ${rank}`).toHaveText(rank);
+      await expect(chosen(page).locator("td").first(), `the candidate of rank ${rank}`).toHaveText(rank);
+      // Its line can hide the ranks. A second press at the same place still finds it, and chooses it no more
+      await press();
+      await page.mouse.move(2, 2);
+      await expect(chosen(page), `a second press on rank ${rank}`).toHaveCount(0);
       marks = await backToMarks(page);
     }
     // The third candidate's line hides the ranks. The pointer that goes on over its rank keeps the line
@@ -432,6 +440,35 @@ for (const [width, height] of [[1376, 952], [390, 844]]) test.describe(`the mark
       await expect.poll(async () => (await numbersDrawn(page)).length, `the line's numbers, ${by} pixels on`).toBeGreaterThan(0);
     }
   });
+});
+
+test("a press on a rank picks its own candidate where a better one has its rank on the same hex", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1376, height: 952 });
+  const { file, game } = OTHER_STORED.find(o => o.game === "stampduty-seed16.txt")!;
+  await openStored(page, file, game, 109);
+  // The ranks 4 and 14 have one hex. The candidate chosen in the table has its rank beside it
+  await tableBox(page).locator("tr[data-rank='14']").click();
+  await page.mouse.move(2, 2);
+  await expect(chosen(page).locator("td").first()).toHaveText("14");
+  await expect.poll(async () => (await marksOnField(page)).find(m => m.name === "14")?.w, "the width of rank 14, in pixels").toBeGreaterThan(13.99);
+  const mark = (await marksOnField(page)).find(m => m.name === "14")!;
+  await page.mouse.click(mark.x, mark.y);
+  await page.mouse.move(2, 2);
+  await expect(chosen(page), "a press on rank 14 chooses it no more, and chooses no other").toHaveCount(0);
+});
+
+test("the dots of a begun move are over the quality labels", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 1376, height: 952 });
+  await openSeed12(page, 59);
+  const cell = page.locator("svg.hand.takes > svg:nth-of-type(1) g.cell").first();
+  await cell.click({ force: true }); // the cell's shape takes no pointer: the hand does
+  await expect(page.locator(".field g.input circle.dot").first()).toBeAttached();
+  expect(await page.locator(".field > svg").first().evaluate(svg => {
+    const input = svg.querySelector("g.input")!;
+    return [...svg.querySelectorAll('g[role="img"]')].map(label => !!(label.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING));
+  }), "each label comes before the move's dots").toEqual([true, true]);
 });
 
 test("the engine's line shows both numbers of two placements on one anchor cell", async ({ page }) => {

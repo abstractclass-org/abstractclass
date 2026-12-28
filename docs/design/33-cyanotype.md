@@ -864,26 +864,32 @@ build). The decision log gives the measurements that led to each choice.
      corner of its placement's footprint, and a rank's is the middle of its hex (`labelAndRankMarks`). Both are too
      wide for a small hex, so a label or a rank under 14 pixels wide goes beside its hex at once. Each rank after the
      third stays small on its hex. The rank of the candidate that is pointed at, tapped or picked in the list has the
-     14 pixels too. Three is a limit on what the marks cover (`LARGE_RANKS`): with every rank large, 139 of the 717
-     cells of the fullest stored position are covered on a phone. With three, no stored position has more than 26.
+     14 pixels too, until its line shows and hides the ranks. Three is a limit on what the marks cover (`LARGE_RANKS`):
+     with every rank large, 139 of the 717 cells of the fullest stored position are covered on a phone. With three, no
+     stored position has more than 26.
    - **Their order keeps them still.** The labels take their places first, then the first three ranks, then the active
      one. So a rank that the pointer makes large moves no other mark, and a search that renews the ranks moves no
      label. The marks that come at once keep clear of each other's hexes. A label does not know the ranks' hexes, so in
      a few positions the hex of a rank, with its dot, lies under a label. The short line then comes out from under the
      label.
    - **A mark beside its hex stands for that hex:** the pointer, a press, a tap and a note of the right button on it
-     take the hex that its short line leads to, not the hex under the mark. The whole mark takes the press. While a
-     line hides the ranks, the rank under the pointer keeps its place for the pointer, so that its line stays. While the
-     player has begun a move, a press takes the hex under the pointer, because the dots of that move lie over the marks.
-     The note of a candidate's win chance stands beside its rank there. The numbers of a line take no press.
+     take the hex that its short line leads to, not the hex under the mark. The whole mark takes the press. A press on a
+     rank finds that rank's own candidate, also where a better candidate has its rank on the same hex. While a line
+     hides the ranks, the rank under the pointer keeps its place for the pointer, so that its line stays. The rank of
+     the chosen candidate keeps its place for a press, so that a second tap at the same place takes its line off. While
+     the ranks show, the note of a candidate's win chance stands beside its rank there. The right button's drag with
+     Shift marks the hexes that it goes across, also under a mark. The numbers of a line take no press.
+   - **The player's own move goes over the marks:** its dots and its footprint are over the labels and the ranks, and so
+     is the hint's ring. A mark of 14 pixels covers cells round its own, and the player must see where the move can go.
+     So the pointer and a press take the hex under the pointer while the player has begun a move.
    - **When the places change:** at a new line or new candidates, at each step of a zoom or a pinch, and when the field
      changes its size. A pan or a drag of the panel changes them at its end. During a pan with one pointer the marks
      move with the cells.
-   - **The rule is for Cyanotype's board alone**, whose field grows: Hedge School's and Mistak's boards have a fixed
-     size and keep their own places, as do the home page's still boards, and a second board whose field grows would take
-     `markPlaces` from here into a package, with its own hexes' middles and its own usual places. On a phone the numbers
-     of the two other boards are also under 14 pixels wide, by a calculation from their code. A saved image has no
-     labels and no ranks.
+   - **The rule is for Cyanotype's board alone**, whose field grows. Hedge School's and Mistak's boards have a fixed
+     size and keep their own places. The home page's still boards keep the usual places too. A second board whose field
+     grows would take `markPlaces` from here into a package, with its own hexes' middles and its own usual places. On a
+     phone the numbers of the two other boards are also under 14 pixels wide, by a calculation from their code. A saved
+     image has no labels and no ranks.
 7. **The marks of a turn:** at each position, the board marks every move of the turn so far: each placement's outline,
    and each edit's arrow in the hand. By turn and by move alike: the review's unit changes the labels' grouping only.
    Hedge School's board marks the edges of a turn so too. The turn's second edit can move a blueprint's frame, so the

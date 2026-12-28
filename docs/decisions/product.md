@@ -17413,8 +17413,13 @@ The issue abscls-fk68x. The rule is in design 33, "The board's numbers".
   | 1,376 | 1 and 66 | 1 and 10 |
   | 390 | 3 and 139 | 3 and 26 |
 
-- **Why three:** the most of 139 is in a position of 717 cells with 44 ranks. The first three are the ones that a
-  player compares first, and each other rank turns large under the pointer, at a tap or when it is picked in the list.
-- **Not mended:** the short line of 3 of the 1,446 marks at 1,376 pixels, and of 6 at 390, starts under a label. If the
-  labels kept clear of the first three ranks' hexes, 3 labels would move at 1,376 pixels and 16 at 390, and a label
-  would then jump when a search changes the ranks.
+- **Why three:** the position with 139 covered cells has 717 cells and 44 ranks. A player compares the first three
+  ranks first. Each other rank turns large under the pointer, at a tap or when it is picked in the list.
+- **Not mended:** the short line of 3 of the 1,446 marks at 1,376 pixels, and of 6 at 390, starts under a label. The
+  labels could keep clear of the first three ranks' hexes. Then 3 labels would move at 1,376 pixels and 16 at 390. A
+  label would also jump when a search changes the ranks.
+- **Two ranks on one hex:** after move 109 of the seed 16 game, the ranks 4 and 14 have one hex. Beside the hex each
+  has its own mark, so a press on a mark finds that mark's own candidate, and not the best one of the hex.
+- **The labels go under the player's own move and the hint's ring.** In 42 moves begun in the seed 12 game, a label of
+  14 pixels lay over a legal anchor hex 7 times at 390 pixels and 2 times at 1,376. The small labels before it lay
+  over none.

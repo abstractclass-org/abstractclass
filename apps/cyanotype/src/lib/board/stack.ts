@@ -45,8 +45,8 @@ export const LARGE_RANKS = 3;
 const ON_HEX = 0.65;
 /** The pixels kept free between a mark beside its hex and the other marks. */
 const ROOM = 1.5;
-/** How far a mark beside its hex keeps its edge from the middle of a marked hex, in the plane's units: a hex's edges are
- *  0.87 from its middle. */
+/** How far a mark beside its hex keeps its edge from the middle of a hex that has a mark, in the plane's units: a hex's
+ *  edges are 0.87 from its middle. */
 export const HEX_ROOM = 0.9;
 /** The radius of the dot on a hex whose mark stands beside it, in the plane's units, at a view's scale: at least 2
  *  pixels. */
@@ -77,8 +77,8 @@ function fromLine([x, y]: Point, [ax, ay]: Point, [bx, by]: Point): number {
 const fromMark = (dx: number, dy: number, square = false) => (square ? Math.max(Math.abs(dx), Math.abs(dy)) : Math.hypot(dx, dy));
 /** Whether a point of the plane is in a mark at its place. */
 export const inMark = (mark: Mark, at: MarkPlace, x: number, y: number) => fromMark(at.x - x, at.y - y, mark.square) <= at.r;
-/** How far the outermost point of a mark is from its middle, as a part of its half width: a rank's rounded corner, or a
- *  disc's edge. */
+/** How far the outermost point of a mark is from its middle, as a part of its half width: a rank's rounded corner
+ *  (Board.svelte, rankAt: 0.28 round on a half width of 0.6), or a disc's edge. */
 const reachOf = (square = false) => (square ? 1.22 : 1);
 
 /** The places of a position's marks on the field (design 33, "The board's numbers"): each mark that is not `small` is at
