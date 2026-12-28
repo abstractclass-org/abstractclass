@@ -13,7 +13,7 @@ import { pointName } from "#lib/engine/notation.ts";
 import { KOMI_UNIT } from "#lib/game/record.ts";
 import { playMove, preload } from "@abstractclass/site/sound.ts";
 import SoundSettings from "@abstractclass/site/SoundSettings.svelte";
-import { EARLY_ACCESS, OPENINGS, SITE_NAME } from "#lib/edition.ts";
+import { HAS_BOOK, OPENINGS, SITE_NAME } from "#lib/edition.ts";
 import { BookPlace, siteBook } from "#lib/book/place.svelte.ts";
 import { openingRow, reviewOpening, trapRows } from "#lib/book/game.ts";
 import ReviewBookTable from "#lib/book/ReviewBookTable.svelte";
@@ -150,8 +150,8 @@ export const enclosureView: ViewGame<Enclosure> = {
     site: SITE_NAME,
   }),
 
-  // The opening book (design 32): the test book, in the early edition only (book/place.svelte.ts, siteBook)
-  book: EARLY_ACCESS ? {
+  // The opening book (design 32), in the builds that have one (book/place.svelte.ts, siteBook)
+  book: HAS_BOOK ? {
     place: (page, notations, unit, more) => {
       const book = siteBook();
       return book && new BookPlace(book, page, notations, unit, { ...more, openings: OPENINGS });

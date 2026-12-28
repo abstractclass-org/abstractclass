@@ -5,6 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import "@abstractclass/analysis/testing/svelteModules.ts";
+import "@abstractclass/site/testing/buildValues.ts";
 import { readPasted } from "../game/paste.ts";
 import { CASES, TEST_BOOK, files } from "./testing/testBook.ts";
 

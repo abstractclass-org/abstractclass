@@ -12,8 +12,8 @@ import { bookValues } from "./results.ts";
  *  search where the book holds them. Where the index does not load, or the book's values fail, it gives none, and the
  *  review searches every position: it never fails. A review that takes no book (GameAnalysis.takesBook: at a komi
  *  other than 0, as the book's values are the engine's at komi 0, design 24) opens no part of it. Call once the
- *  analysis has started (GameAnalysis.start): its positions give the notation. `book`: the site's book in the early
- *  edition (place.svelte.ts, siteBook), the test book in a test, or none. */
+ *  analysis has started (GameAnalysis.start): its positions give the notation. `book`: the site's book
+ *  (place.svelte.ts, siteBook), the test book in a test, or none. */
 export async function giveBook(g: GameAnalysis<Enclosure>, book: OpeningBook | null): Promise<void> {
   if (!g.takesBook) return;
   try {

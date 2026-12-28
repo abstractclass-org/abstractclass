@@ -474,6 +474,15 @@ depth, and each trap's refutation. It cuts the bounds to 0 to 1. It checks that 
 the symbols computed from the values are the prototype's for 395 positions. The 9 others are on a cut-off, because
 the prototype's file rounds its values to 3 decimals.
 
+### Where a build has a book
+
+A build has a book in the early edition, where its server serves the test book: `HAS_BOOK` in
+`apps/hedgeschool/src/lib/edition.ts`, from the build's variable `VITE_TEST_BOOK`. `apps/hedgeschool/vite.config.ts`
+sets the variable to 1, except in the deploy's builds, which name their branch in `CF_PAGES_BRANCH`. So the builds of
+the dev server, of the preview server and of the browser tests have the book, and the deployed sites do not. In a
+build with no book `siteBook` gives none. The review, the Analysis board and the export then ask for no file of a
+book, and show what they show where a book does not load.
+
 ## The table
 
 The book's table (item 3) is one component, `apps/hedgeschool/src/lib/book/BookTable.svelte`, which Openings, the
@@ -537,9 +546,9 @@ its own choice of "Book" or "Candidates", handles the key o, and plays the moves
 The review and the Analysis board draw one view (`ReviewView.svelte`), and it puts the table in its analysis column
 for both (items 3 and 8). The page's part of the work is in `apps/hedgeschool/src/lib/book/place.svelte.ts`:
 
-- **Where it shows:** in the early edition, where the book's index loads. The site loads one book for a visit. A build
-  that serves no book keeps the analysis column as it was, with no switch. A deployed site serves no test book, so the
-  live site does not change until the engine's book comes.
+- **Where it shows:** in a build that has a book ("Where a build has a book"), once the book's index loads. The site
+  loads one book for a visit. A build with no book keeps the analysis column as it was, with no switch, so the live
+  site does not change until the engine's book comes.
 - **The kept choice:** the switch starts on "Candidates". The browser keeps "Book" or "Candidates" for the review and
   for the Analysis board apart.
 - **Outside the book,** the table shows the engine's candidates alone, as the column does with no book. The key o
@@ -554,8 +563,8 @@ for both (items 3 and 8). The page's part of the work is in `apps/hedgeschool/sr
 
 The review's own parts (item 4) read the game's path through the book from
 `apps/hedgeschool/src/lib/book/game.ts` (`gameOpening`), and their sentences from `sentences.ts`. ReviewView.svelte
-shows them in the early edition, where the book loads. They read the site's one book (`siteBook` in
-`place.svelte.ts`), as the table does, so a review loads each part of the book once.
+shows them in a build that has a book ("Where a build has a book"), once the book loads. They read the site's one
+book (`siteBook` in `place.svelte.ts`), as the table does, so a review loads each part of the book once.
 
 - **In the book** is a fact of a position: the book holds it, by any move order. The game leaves the book at the first
   position after the start that the book does not hold. A game that comes back to a book position by another move
@@ -710,10 +719,8 @@ Openings (item 5) is `apps/hedgeschool/src/routes/openings/+page.svelte`. It sho
 Analysis board does, with a board of its own (`OPENINGS_ID` in `apps/hedgeschool/src/lib/game/store.ts`), kept in the
 browser.
 
-- **Where it is built:** in the early edition, and only in a build that the dev or preview server serves with the test
-  book (`OPENINGS` in `apps/hedgeschool/src/lib/edition.ts`, `VITE_TEST_BOOK` in `vite.config.ts`). The deploy's
-  builds serve no test book, so they leave Openings, its header tab and "Study in Openings" out. A build without the
-  early edition has none of them.
+- **Where it is built:** in each build that has a book ("Where a build has a book"; `OPENINGS` in
+  `apps/hedgeschool/src/lib/edition.ts`). The other builds leave Openings, its header tab and "Study in Openings" out.
 - **The table** is `OpeningsBookTable.svelte` on `OpeningsPlace` (`openings.svelte.ts`): the review's table
   (`ReviewBookTable.svelte`), which starts on "Book" at each visit, with "Also reached by" under its title row. It
   lists the move orders across turns, each a link to its line.

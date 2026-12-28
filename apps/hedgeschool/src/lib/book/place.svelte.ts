@@ -6,8 +6,9 @@
 // turn's start, each row is a whole turn (rows.ts, `tableRows`), from the book's positions after each book move there.
 //
 // The site serves the test book until the engine repository's book comes (beads abscls-tpaj.13). The dev and preview
-// servers serve it, and no build holds it (vite.config.ts, `testBook`): where its index does not load, the analysis
-// column stays as it was, with no switch (`ready`).
+// servers serve it, and no build holds it (vite.config.ts, `testBook`). A build for the deploy has no book (edition.ts,
+// HAS_BOOK) and asks for none. Where the book's index does not load, the analysis column stays as it was, with no
+// switch (`ready`).
 //
 // Openings (design 32, item 5) has a place of its own (openings.svelte.ts): the book is always on there, so its switch
 // starts on "Book" at each visit, and the browser keeps no choice for it. The review and the Analysis board give "Study
@@ -15,6 +16,7 @@
 // PlaceOptions `openings`).
 import type { Unit } from "@abstractclass/analysis/model.ts";
 import { readLocalJson, writeLocal } from "@abstractclass/storage/local.ts";
+import { HAS_BOOK } from "#lib/edition.ts";
 import { parseEdge } from "#lib/engine/notation.ts";
 import { startTags, withTags } from "#lib/game/record.ts";
 import { OpeningBook, OUT, type BookAt } from "./lookup.svelte.ts";
@@ -23,9 +25,10 @@ import { rowCandidates, rowLine, shownRows, tableRows, turnStart, type BookRow }
 /** The book's index: the test book's, until the engine's book comes. */
 const BOOK_URL = "/test-book/prototype/index.json";
 let shared: OpeningBook | null = null;
-/** The site's book, one for every page of a visit, so that a part loads once. None in the build's prerender. */
+/** The site's book, one for every page of a visit, so that a part loads once. The first call starts to load its index.
+ *  None, and no request, in a build with no book (edition.ts, HAS_BOOK) and in the build's prerender. */
 export function siteBook(): OpeningBook | null {
-  if (typeof window === "undefined") return null;
+  if (!HAS_BOOK || typeof window === "undefined") return null;
   return (shared ??= new OpeningBook(BOOK_URL));
 }
 

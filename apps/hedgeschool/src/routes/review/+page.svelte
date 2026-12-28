@@ -55,7 +55,6 @@
   import { annotatedText } from "#lib/review/exportText.ts";
   import type { Unit } from "#lib/review/enclosure.ts";
   import type { GameRecord } from "#lib/game/record.ts";
-  import { EARLY_ACCESS } from "#lib/edition.ts";
   import { readSession, writeSession } from "@abstractclass/storage/local.ts";
   import AlertText from "@abstractclass/site/AlertText.svelte";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
@@ -296,10 +295,6 @@
   /** The game's komi, from its record's Komi tag (design 24): 0 without one. */
   const gameKomi = () => kept?.record.komi ?? 0;
 
-  /** The book that the review takes values from (book/reviewBook.ts, giveBook, which takes none at a komi): the
-   *  site's, in the early edition. */
-  const siteReviewBook = () => (EARLY_ACCESS ? siteBook() : null);
-
   /** Reviews the game with the site's engine: the rules first, then the sweep. `chosen`: the player chose Review again
    *  on a review snapshot, whose pool ends once the new one has the rules, so that the board keeps working meanwhile. */
   async function startReview(moves: string[], chosen: boolean) {
@@ -318,7 +313,7 @@
       performance.mark("review:rules"); // the start's steps, for measuring it (the browser's performance timeline)
       // The book's values of the game's book positions, which the stages then do not search: they come while the review
       // works, as the book's parts load (design 32, "The review")
-      void giveBook(g, siteReviewBook());
+      void giveBook(g, siteBook());
       await warm;
       if (g.rulesReady && pool.search && model) await g.fromStore(pool.search, model).catch(() => {});
       if (game) await g.takeFrom(game); // Review again: the changes made on the old board meanwhile. Nothing waits after it
@@ -349,7 +344,7 @@
       // The rules, then the book's values (storedReview.ts), then the stored results of the mark's search
       // (@abstractclass/analysis/storedReview.ts, openSnapshot). The book is asked for once the rules take the game.
       const g = await sharedSnapshot({ game: enclosure, id: kept!.id, moves, komi: gameKomi() }, rules, manifest, network,
-                                     mark, why, g => bookStep(siteReviewBook())(g));
+                                     mark, why, g => bookStep(siteBook())(g));
       if (!g) { rules.terminate(); return false; } // without the rules, the review shows why
       if (session.ended) { rules.terminate(); return true; }
       const date = new Date(mark.at).toLocaleDateString("en", { year: "numeric", month: "long", day: "numeric" });

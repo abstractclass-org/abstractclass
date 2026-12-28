@@ -3,10 +3,12 @@
 // is the commit the site was built from (vite.config.ts).
 import { EARLY_ACCESS, STORES_PRACTICE_GAMES } from "@abstractclass/site/edition.ts";
 export { EARLY_ACCESS };
-/** Openings, the opening book's own page (design 32), with its header tab and its entry points: in the early edition,
- *  and only in a build that a server with the test book serves (vite.config.ts, VITE_TEST_BOOK). The deploy's builds
- *  leave it out, so the live site has no Openings until the engine's book comes (beads abscls-tpaj.13). */
-export const OPENINGS = EARLY_ACCESS && import.meta.env.VITE_TEST_BOOK === "1";
+/** Whether the site has an opening book (design 32): in the early edition, and only in a build that a server with the
+ *  test book serves (vite.config.ts, VITE_TEST_BOOK). The deploy's builds have none until the engine's book comes
+ *  (beads abscls-tpaj.13), so the live site asks for no file of a book (book/place.svelte.ts, siteBook). */
+export const HAS_BOOK = EARLY_ACCESS && import.meta.env.VITE_TEST_BOOK === "1";
+/** Openings, the book's own page, with its header tab and its entry points: in each build that has the book. */
+export const OPENINGS = HAS_BOOK;
 export const SITE_NAME = "Hedge School";
 /** The live site's address: the canonical address of every page, wherever the page is served (design 23). */
 export const SITE_ORIGIN = "https://hedgeschool.abstractclass.org";

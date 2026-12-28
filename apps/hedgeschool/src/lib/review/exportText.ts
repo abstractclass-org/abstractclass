@@ -7,7 +7,7 @@ import { LABEL_VISITS } from "@abstractclass/analysis/cache.ts";
 import { loadEngine, networkName, settingsFor } from "#lib/analysis/engineSettings.ts";
 import type { Manifest } from "@abstractclass/engine/client.ts";
 import { inSiteWords } from "@abstractclass/site/engineLines.ts";
-import { EARLY_ACCESS, SITE_NAME } from "#lib/edition.ts";
+import { SITE_NAME } from "#lib/edition.ts";
 import { playerNames } from "#lib/game/record.ts";
 import { loadGame } from "#lib/game/store.ts";
 import { siteBook } from "#lib/book/place.svelte.ts";
@@ -34,7 +34,7 @@ export async function annotatedFromStore(id: string, manifest: Manifest | null):
     // Where the review takes no book (at a komi, design 24), the export makes none: siteBook() starts to load its
     // index.
     open: async (g, v, search, model) =>
-      ((await openStored(g, v, search, model, EARLY_ACCESS && g.takesBook ? siteBook() : null)) ? null : g.error),
+      ((await openStored(g, v, search, model, g.takesBook ? siteBook() : null)) ? null : g.error),
   }, manifest, network, visits, playerNames(record.tags), (data, branches) =>
     annotatedText(review(data, "lead", LABEL_VISITS), loadDisplay().judge, record, branches, network))
     .catch(e => { throw inSiteWords(e); });
