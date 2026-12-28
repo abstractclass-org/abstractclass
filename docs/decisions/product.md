@@ -17328,3 +17328,21 @@ the record's reader then refused the number.
   turns from its `moveTurn`, so the two hold one rule.
 - **One edge count:** `edgesPlayed` in Hedge School's `src/lib/engine/notation.ts` reads the `Position` tag's edge
   count for the record, the book's sentences and Practice.
+
+### The suites' ERR_NO_BUFFER_SPACE: what was found on this machine, and what it does not explain (2026-12-28)
+
+Beads abscls-ch8v. The rerun of a case with this fault stands in docs/hosting.md; its cause is not known.
+
+- **On the Windows machine, 2026-11-12 to 11-14:** 8 of 147 site suite runs had a case whose page log names
+  `net::ERR_NO_BUFFER_SPACE`. At the same second as three of the eight, Windows' System log has the Tcpip event 4231: no
+  free ephemeral TCP port. Windows writes this event about once a day, so the other five have none. The machine has
+  15,123 such ports.
+- **The largest user of ports seen there:** `esrv_svc.exe` of Intel's System Usage Report. Each of three runs, about 30
+  minutes apart, took about 2,100 ports (14%) and gave them back when it ended after 2 to 4 minutes. No run was seen
+  that took them all.
+- **The suites' own share:** at most 177 sockets to the two previews, 36 on average, in 103 counts over 9 minutes: about
+  1% of the ports.
+- **What speaks against this as the one cause:** the same fault came on GitHub's hosted Windows runner on 2026-12-06 and
+  12-07 (runs 47636791510 and 47752510241), a fresh machine with none of this load. So a shortage of ports on this
+  machine explains some of its failures at most.
+- **Players** have not been seen to meet it: every case was a test's page on 127.0.0.1.
