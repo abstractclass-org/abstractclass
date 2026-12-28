@@ -59,17 +59,24 @@ LC_ALL=C awk '
 # Private words (abscls-jgc0): the message holds no word of the machine's list, as pre-commit checks the added lines
 # (the planning folder's scripts/private-check, found from the main checkout). With no planning folder, no check. The
 # check reads the lines that the awk above reads: with no CR, none from the scissors line on, no comment line. So a
-# CRLF message of `git commit -v` sends no line of its diff (a commit that takes a word out was refused for it).
-main=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && main=${main%/*}
+# CRLF message of `git commit -v` sends no line of its diff (a commit that takes a word out was refused for it). The
+# awk is in no pipe: the check would pass the empty text of an awk that failed (abscls-3yt3.97).
+unrun() {
+	echo "commit-msg: no commit. The check of private words did not run (a git or awk failed): it found nothing and" \
+		"cleared nothing." >&2
+	exit 1
+}
+main=$(git rev-parse --path-format=absolute --git-common-dir) || unrun
+main=${main%/*}
 if command -v python > /dev/null 2>&1; then py=python; else py=python3; fi  # the Mac: python3 when mise's is not on
-for c in "$main/scripts/private-check" "$main/../scripts/private-check"; do
+for c in "$main/scripts/private-check" "$main/../scripts/private-check" "${0%/*}/../scripts/private-check"; do
 	[ -f "$c" ] || continue
 	if ! command -v "$py" > /dev/null 2>&1; then
 		echo "commit-msg: no python, so the check of private words is off" >&2
 		break
 	fi
-	LC_ALL=C awk '{ sub(/\r$/, "") } /^# -+ >8 -+$/ { exit } /^#/ { next } { print }' "$1" |
-		PYTHONUTF8=1 "$py" "$c" --label "the commit message" >&2 || {
+	text=$(LC_ALL=C awk '{ sub(/\r$/, "") } /^# -+ >8 -+$/ { exit } /^#/ { next } { print }' "$1") || unrun
+	printf '%s\n' "$text" | PYTHONUTF8=1 "$py" "$c" --label "the commit message" >&2 || {
 		echo "commit-msg: no commit. Take the private word out of the message, then commit again." >&2
 		exit 1
 	}

@@ -150,6 +150,22 @@ commit
 check "  after the fix, it passes" exits 0
 check "  after the fix, it prints nothing" quiet
 
+# A check whose awk or git failed found nothing, and the commit is refused (abscls-3yt3.97). $dir/broken holds an awk
+# that fails, and $dir/no-diff a git whose diff fails.
+mkdir "$dir/broken" "$dir/no-diff"
+printf '#!/bin/sh\nexit 2\n' > "$dir/broken/awk"
+printf '#!/bin/sh\nfor a; do [ "$a" != diff ] || exit 128; done\nexec "%s" "$@"\n' "$(command -v git)" > "$dir/no-diff/git"
+chmod +x "$dir/broken/awk" "$dir/no-diff/git"
+unrun="did not run to its end (a git or awk failed"
+for fault in broken no-diff; do
+	fresh
+	stage 100755 new.sh "$script"
+	(PATH=$dir/$fault:$PATH; commit; exit "$status")  # the subshell's exit carries $status out
+	status=$?
+	check "a commit whose check of the exec bits could not run is refused ($fault)" exits 1
+	check "  it says so" has "pre-commit: the check of the exec bits $unrun"
+done
+
 fresh
 stage 100755 new.sh "$script"
 commit
@@ -352,6 +368,12 @@ source=
 for c in "$main/scripts/private-check" "$main/../scripts/private-check"; do
 	[ -f "$c" ] && { source=$c; break; }
 done
+# The planning folder's file leads to hearth's since its scripts moved there, and works only beside the others. So the
+# throwaway folder gets the file that it leads to, with places.py, which that one loads.
+scripts=${source%/private-check}
+if [ -n "$source" ] && hearth=$("$scripts/places" hearth 2>/dev/null) && [ -f "$hearth/core/scripts/private-check" ]; then
+	scripts=$hearth/core/scripts
+fi
 if [ -z "$source" ]; then
 	echo "SKIP  the private words: no planning folder around this checkout"
 elif ! command -v python > /dev/null 2>&1 && ! command -v python3 > /dev/null 2>&1; then
@@ -359,7 +381,7 @@ elif ! command -v python > /dev/null 2>&1 && ! command -v python3 > /dev/null 2>
 else
 	mkdir -p "$dir/org/scripts"
 	git init -q --template= "$dir/org"  # a repository, as the planning folder is
-	cp "$source" "$dir/org/scripts/private-check"
+	cp "$scripts/private-check" "$scripts/places.py" "$dir/org/scripts/"
 	printf 'hostbox\n' > "$dir/words"
 	export PRIVATE_WORDS="$dir/words"
 	repo=$dir/org/repo
@@ -477,6 +499,15 @@ else
 	check "  it names the line" has "private-check: notes.txt:1 holds a private word: ssh to <private>"
 	check "  it finds the list" lacks "the check is off"
 
+	for fault in broken no-diff; do
+		fresh
+		stage 100644 notes.txt "ssh to hostbox$nl"
+		(PATH=$dir/$fault:$PATH; commit; exit "$status")
+		status=$?
+		check "a commit whose check of private words could not run is refused ($fault)" exits 1
+		check "  it says so" has "pre-commit: the check of private words did not run (a git or awk failed"
+	done
+
 	PRIVATE_WORDS=$dir/no-such-list
 	fresh
 	stage 100644 notes.txt "ssh to hostbox$nl"
@@ -505,7 +536,7 @@ planning=${source%/scripts/private-check}/.githooks/pre-commit
 if [ -z "$source" ] || [ ! -f "$planning" ]; then
 	echo "SKIP  the exec bit's block: no planning folder around this checkout"
 else
-	block() { sed -n '/^export LC_ALL=C/,/^[[:space:]]*echo "pre-commit: give each script/p' "$1"; }
+	block() { sed -n '/^export LC_ALL=C/,/echo "pre-commit: give each script/p' "$1"; }
 	block "$hook" > "$dir/ours"
 	block "$planning" > "$dir/theirs"
 	{ [ -s "$dir/ours" ] || echo "no block in $hook"; diff "$dir/ours" "$dir/theirs"; } > "$dir/out" 2>&1

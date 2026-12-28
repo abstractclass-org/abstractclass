@@ -89,6 +89,12 @@ source=
 for c in "$main/scripts/private-check" "$main/../scripts/private-check"; do
 	[ -f "$c" ] && { source=$c; break; }
 done
+# The planning folder's file leads to hearth's since its scripts moved there, and works only beside the others. So the
+# throwaway folder gets the file that it leads to, with places.py, which that one loads.
+scripts=${source%/private-check}
+if [ -n "$source" ] && hearth=$("$scripts/places" hearth 2>/dev/null) && [ -f "$hearth/core/scripts/private-check" ]; then
+	scripts=$hearth/core/scripts
+fi
 if [ -z "$source" ]; then
 	echo "SKIP  the private words: no planning folder around this checkout"
 elif ! command -v python > /dev/null 2>&1 && ! command -v python3 > /dev/null 2>&1; then
@@ -97,7 +103,7 @@ else
 	org=$dir/org
 	mkdir -p "$org/scripts"
 	git init -q --template= "$org"  # a repository, as the planning folder is
-	cp "$source" "$org/scripts/private-check"
+	cp "$scripts/private-check" "$scripts/places.py" "$org/scripts/"
 	printf 'hostbox\n' > "$dir/words"
 	export PRIVATE_WORDS="$dir/words"
 	git init -q --template= "$org/clone"
@@ -137,6 +143,16 @@ else
 	check "a commit in a worktree with a listed word is refused" exits 1
 	check "  it names the line" has "line 3 holds a private word: ssh to <private>"
 	check "  it finds the list" lacks "the check is off"
+
+	# An awk that fails at its second call, the check's: the first one reads the message's form (abscls-3yt3.97)
+	mkdir "$dir/broken"
+	printf '#!/bin/sh\n[ ! -e "%s" ] || exit 2\n: > "%s"\nexec "%s" "$@"\n' "$dir/called" "$dir/called" "$(command -v awk)" \
+		> "$dir/broken/awk"
+	chmod +x "$dir/broken/awk"
+	path=$PATH PATH=$dir/broken:$PATH
+	expect 1 "a message whose check of private words could not run" "The subject$nl"
+	PATH=$path
+	check "  it says so" has "commit-msg: no commit. The check of private words did not run (a git or awk failed)"
 
 	PRIVATE_WORDS=$dir/no-such-list
 	expect 0 "a machine with no list passes" "$leak"

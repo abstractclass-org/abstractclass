@@ -12,7 +12,8 @@
 # 120000 (a link) pass. Every path is checked, a path with a newline too. The message gives the fix, a command for
 # the folder that the commit ran in: git update-index --chmod=+x -- '<file>'. The check needs no node. The text from
 # "export LC_ALL=C" to the message is the same as in the planning repository's and the engine repository's pre-commit
-# hooks: keep the three the same. So its trap also removes their file $added.files, which this hook does not make.
+# hooks: keep the three the same. A check whose git or awk failed refuses the commit and says that it did not run
+# (abscls-3yt3.97).
 #
 # The documents' widths (docs/working-notes.md): an added line over 120 characters in a staged Markdown file stops the
 # commit, as the workflow Documents would refuse its push. What counts is in scripts/doc-widths.mjs. A shell with no
@@ -25,26 +26,37 @@
 # Tests: sh scripts/pre-commit.test.sh, and node --test scripts/doc-widths.test.mjs
 
 export LC_ALL=C  # for every tr and awk below that reads bytes: abscls-us46.112.173 (a .gz fixture warned)
+umask 077  # the files $added.* hold the commit's added lines, private words too: for their owner alone
 added=$(mktemp) || exit 1
-trap 'rm -f "$added" "$added.files" "$added.modes"' EXIT
+trap 'rm -f "$added" "$added".*' EXIT
+trap 'exit 1' HUP INT QUIT PIPE TERM  # dash runs no EXIT trap when a signal ends it
 bad=0
+unrun() {  # the check $1 stopped before its end
+	echo "pre-commit: the check of $1 did not run to its end (a git or awk failed, or ${added%/*} is full):" \
+		"it found nothing and cleared nothing"
+	bad=1
+}
 # Each staged add, modification or type change with index mode 100644, one "blob path" per line: --raw -z gives ":modes
 # shas status", a NUL, the path and a NUL, so after tr the odd lines are headers and the even lines paths, whatever a
-# path starts with. tr keeps a newline in a path as the byte 1, and the message gives it back.
-git diff --cached --raw --no-abbrev --no-renames --no-ext-diff --diff-filter=AMT -z | tr '\0\n' '\n\001' |
-	awk 'NR % 2 { blob = ($2 == "100644") ? $4 : ""; next } blob != "" { print blob " " $0 }' > "$added.modes"
+# path starts with. tr keeps a newline in a path as the byte 1, and the message gives it back. The check of private
+# words reads the paths in $added.lines too.
+git diff --cached --raw --no-abbrev --no-renames --no-ext-diff --diff-filter=AMT -z > "$added.raw" &&
+	tr '\0\n' '\n\001' < "$added.raw" > "$added.lines" &&
+	awk 'NR % 2 { blob = ($2 == "100644") ? $4 : ""; next } blob != "" { print blob " " $0 }' < "$added.lines" \
+		> "$added.modes" || unrun "the exec bits"
 # One git cat-file reads all the blobs, as a git show for each file is slow on Windows (abscls-us46.112.355). For each
 # blob it prints "blob <size>", the content and a newline: awk counts the content's bytes to find the next header, and
 # tr makes each byte that is no printable ASCII a "?" first, so that every awk counts a NUL and a UTF-8 byte as one. The
 # fix is a command for the folder of the commit: GIT_PREFIX is that folder's path in the repository ("" or "a/b/"), and
-# git update-index takes a path from there.
+# git update-index takes a path from there. The awk ends with 1 for a script that it found, and with 2 when it did not
+# read each blob whole: the git failed, or said "<blob> missing".
 up=$(printf '%s' "$GIT_PREFIX" | tr -cd / | sed 's|/|../|g')
 if [ -s "$added.modes" ]; then
 	cut -d ' ' -f1 "$added.modes" | git cat-file --batch='%(objecttype) %(objectsize)' | tr -c '\n -~' '?' |
 		awk -v up="$up" '
 			BEGIN { q = sprintf("%c", 39) }  # the quote that ends this program
-			FILENAME == ARGV[1] { path[FNR] = substr($0, index($0, " ") + 1); next }
-			left == 0 { n++; if ($1 == "blob") { left = $2 + 1; first = 1 } next }  # else "<blob> missing"
+			FILENAME == ARGV[1] { path[FNR] = substr($0, index($0, " ") + 1); paths = FNR; next }
+			left == 0 { n++; if ($1 == "blob") { left = $2 + 1; first = 1 } else lost = 1; next }
 			{
 				if (first && /^#!/) {
 					f = path[n]
@@ -58,10 +70,12 @@ if [ -s "$added.modes" ]; then
 				first = 0
 				left -= length($0) + 1
 			}
-			END { exit bad }' "$added.modes" - || bad=1
-fi
-if [ "$bad" = 1 ]; then
-	echo "pre-commit: give each script its exec bit (the command above), and commit again"
+			END { exit (lost || n < paths || left > 0) ? 2 : bad }' "$added.modes" -
+	case $? in
+		0) ;;
+		1) echo "pre-commit: give each script its exec bit (the command above), and commit again"; bad=1 ;;
+		*) unrun "the exec bits" ;;
+	esac
 fi
 
 if command -v node >/dev/null 2>&1; then
@@ -71,27 +85,40 @@ fi
 # changes holds a word of the machine's list (a login, a host name, an address). The planning folder's
 # scripts/private-check checks them, with its list .machine/private-words (out of Git). It is found from the main
 # checkout: abstractclass/ in the planning folder, so a worktree finds it too. A clone with no planning folder around
-# it skips this check. Each staged path goes as "path<TAB>path", from --name-only: a pure rename and an empty new file
-# have no +++ line in the diff. Each added line goes as "path:line<TAB>text". A type change (T) is read whole, as a new
-# file: a link that becomes a file, and a file that becomes a link, whose one line is its target (abscls-l5pf).
-main=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && main=${main%/*}
+# it skips this check. Each staged path goes as "path<TAB>path", from the even lines of $added.lines, which the check of
+# the exec bits wrote (a rename is an add there): a pure rename and an empty new file have no +++ line in the diff. Each
+# added line goes as "path:line<TAB>text". A type change (T) is read whole, as a new file: a link that becomes a file,
+# and a file that becomes a link, whose one line is its target (abscls-l5pf).
+main=$(git rev-parse --path-format=absolute --git-common-dir)
+ran=$?
+main=${main%/*}
 check=
-for c in "$main/scripts/private-check" "$main/../scripts/private-check"; do
+for c in "$main/scripts/private-check" "$main/../scripts/private-check" "${0%/*}/../scripts/private-check"; do
 	[ -f "$c" ] && { check=$c; break; }
 done
 if command -v python > /dev/null 2>&1; then py=python; else py=python3; fi  # the Mac: python3 when mise's is not on
 if [ -n "$check" ] && ! command -v "$py" > /dev/null 2>&1; then
 	echo "pre-commit: no python, so the check of private words is off"
-elif [ -n "$check" ]; then
-	{
-		git diff --cached --name-only -z -M --no-ext-diff --diff-filter=AMRT | tr '\0' '\n' |
-			awk '{ printf "%s\t%s\n", $0, $0 }'
-		git diff --cached -U0 -M --no-color --no-ext-diff --no-prefix --diff-filter=AMRT | awk '
+elif [ -n "$check" ] || [ "$ran" != 0 ]; then
+	# Not one pipe into the check: it would pass the empty text of a git or an awk that failed (abscls-3yt3.97). The
+	# files hold the added lines: a copy of this block needs the umask and the traps above too. The second git diff is
+	# for a file that its textconv cannot read (Git for Windows has one for .doc, .pdf and others): the first one stops
+	# there, and the lines of the files after it would stay unread.
+	diff="diff --cached -U0 --inter-hunk-context=0 -M --no-color --no-ext-diff --no-prefix --diff-filter=AMRT"
+	if [ "$ran" = 0 ] && { git $diff > "$added.diff" || git $diff --no-textconv >> "$added.diff"; } &&
+		awk '
+			FILENAME == ARGV[1] { if (FNR % 2 == 0) printf "%s\t%s\n", $0, $0; next }
 			/^diff --git / { header = 1; next }
 			header && /^\+\+\+ / { path = substr($0, 5); sub(/\t$/, "", path); header = 0; next }
 			header { next }
 			/^@@ / { h = $0; sub(/^@@ -[^ ]+ \+/, "", h); sub(/[, ].*/, "", h); n = h + 0; next }
-			/^\+/ { printf "%s:%d\t%s\n", path, n, substr($0, 2); n++ }'
-	} | PYTHONUTF8=1 "$py" "$check" --tagged || bad=1
+			/^\+/ { printf "%s:%d\t%s\n", path, n, substr($0, 2); n++ }' \
+			"$added.lines" "$added.diff" > "$added.tagged"; then
+		PYTHONUTF8=1 "$py" "$check" --tagged < "$added.tagged" || bad=1
+	else
+		echo "pre-commit: the check of private words did not run (a git or awk failed, or ${added%/*} is full):" \
+			"it found nothing and cleared nothing"
+		bad=1
+	fi
 fi
 exit "$bad"
