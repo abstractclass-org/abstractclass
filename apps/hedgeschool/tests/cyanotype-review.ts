@@ -129,6 +129,12 @@ export async function reviewStoredFile(page: Page, file: ReviewFileInput = STORE
   await expect(page.getByText(/^Review done/)).toBeVisible({ timeout: 120_000 });
 }
 
+/** The review file of the whole test game, whose scores reach the thousands (STORED ends at turn 20): its record, with
+ *  WHOLE_STORED's results. */
+export const wholeReview = (): ReviewFileInput => ({ name: "whole-review.json", mimeType: "application/json",
+  buffer: Buffer.from(JSON.stringify({ ...JSON.parse(readFileSync(STORED, "utf8")), record: testRecord(Infinity),
+                                       analyses: readStored(WHOLE_STORED).analyses })) });
+
 /** Loads the review file `file` (the stored review by default) in the Review tab of `page`, with the engine off and
  *  the display settings `display` (chooseReviewFile). */
 export async function loadStoredFile(page: Page, file: ReviewFileInput = STORED, display: object = {}) {

@@ -159,6 +159,10 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
      breaks after its comma where the tag is narrower than the text, in each form of the row, and each number stays with
      its word. In a row too narrow for the widest line, "0 capstones", as in a window of 320 pixels, Mistak's text takes
      the smaller size of the side's name for the whole game, in lines as high (Mistak's `app.css`).
+     The numbers never pass their tag. In the narrowest rows with the bar, a number can be wider than the tag's share of
+     the row beside a bar of 6rem. The tag then takes the width of its number, and the bar gets shorter. In a window of
+     320 pixels with a score of four digits, the bar is 77.5 pixels long in Segoe UI and 48.2 in DejaVu Sans. A long
+     name or Tak's reserve does not shorten the bar.
      The page's styles give the row its room, from the window's size alone (`--strip`): three lines where the board,
      with a row of two lines, is as wide as the narrow form's width or less, else two. The board takes the rest of the
      height. So the board has its size in the first frame of the skeleton and of the review. The page does not size the

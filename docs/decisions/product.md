@@ -17365,3 +17365,31 @@ lesson that opens and a step that follows leave the focus. Learn is not in the e
 for these words. `check-failure.spec.ts` now has them for the Review tab's box, the import page and the Analysis board's
 Import, there also from a set-up start. Each place gets a cut mark on an edge that cuts nothing, and an illegal edge.
 The site's code did not change.
+
+### A card's numbers come before the bar's length at 320 px, and the name slot knows the variations (2026-12-28)
+
+**abscls-0vt05.** In a window of 320 pixels with the bar, a wide number ran past its player's card, towards the bar or
+under it. The row gave the bar 6rem, and each card half of the rest: 80.5 pixels beside a scroll bar. Now the card takes
+the width of its numbers there, and the bar gives it up. The row keeps its height, and the text keeps its font and its
+words. Measured in headless Chromium 153 on the three sites' development servers, with each game's widest numbers
+("6,026" for Enclosure and Cyanotype, "25 flats +2½" for Tak), in pixels:
+
+| Site, page | Font | Past the card, before | Past the card, after | The bar, before | The bar, after |
+| --- | --- | --- | --- | --- | --- |
+| Hedge School, review and Practice | Segoe UI | 3.3 | 0 | 96 | 77.5 |
+| Hedge School, review and Practice | DejaVu Sans | 17.9 | 0 | 96 | 48.2 |
+| Cyanotype, review and Practice | Segoe UI | 7.4 | 0 | 96 | 69.2 |
+| Cyanotype, review and Practice | DejaVu Sans | 21.7 | 0 | 96 | 40.6 |
+| Mistak, Practice | Segoe UI | 6.6 | 0 | 96 | 70.8 |
+| Mistak, Practice | DejaVu Sans | 20.3 | 0 | 96 | 43.5 |
+| Mistak, review | Segoe UI | 0 | 0 | 96 | 96 |
+| Mistak, review | DejaVu Sans | 6.7 | 0 | 96 | 70.6 |
+
+- **Where nothing changed.** The same measurement at 390, 440, 520 and 1366 pixels, and with the gauge at each width,
+  gave the same cards, bar and board as before.
+- **Where the bar is shorter with no number past its card.** At 320 to 360 pixels, some numbers stood in the card's
+  padding of 6 pixels. They now keep the padding, and the bar is 4 to 11 pixels shorter there.
+- **A name does not shorten the bar.** A name, and Tak's reserve, ask for no more than the card's share. A probe in
+  Chromium 153 showed that a `max-width` in `cqw` caps what an item asks of its `auto` grid column.
+- **The cases** are in `layout.spec.ts` and `practice-one-layout.spec.ts`, with `card-numbers.ts`. Each fails on the old
+  row in both fonts.

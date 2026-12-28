@@ -39,6 +39,7 @@ import { expect, test, type Locator, type Page } from "./page-log.ts";
 import { readFileSync } from "node:fs";
 import { ONE_COLUMN } from "../../../packages/review/src/oneColumn.ts";
 import { keepAll, keepBefore } from "./keep-before.ts";
+import { expectNumbersInCards } from "./card-numbers.ts";
 import { EARLIER_REVIEWED, earlierReview, loadReviewFile, openReviewFile, type ReviewFileInput } from "./review-file.ts";
 import { BAD_TRY, FIRST_EDGE_RIGHT, GOOD_TRY, TRIES, card, cardIs, learnFile, openLearn, playEdges } from "./learn-review.ts";
 import * as cyanotypeLearn from "./cyanotype-learn-review.ts";
@@ -49,8 +50,8 @@ import { boardOfLine } from "../../../packages/analysis/src/kept.ts";
 import { START_5, keepPractice, practiceGameOn, reservePiece, square } from "./mistak-practice.ts";
 import { expectNoSearch as expectNoMistakSearch, openMistakReview, threatNote, threatTriangles, withStoredThreat }
   from "./mistak-review.ts";
-import { REFUSED, SPREAD_BOARD, STORED, WHOLE_STORED, expectNoSearch, loadStoredFile, noReview, readStored, reviewStoredFile, storeReview,
-         testRecord, toolLink } from "./cyanotype-review.ts";
+import { REFUSED, SPREAD_BOARD, STORED, expectNoSearch, loadStoredFile, noReview, reviewStoredFile, storeReview,
+         testRecord, toolLink, wholeReview } from "./cyanotype-review.ts";
 import { analysisAt, drawEach } from "./cyanotype-notes.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
@@ -567,6 +568,20 @@ test("layout of Mistak's review with the gauge, at the game's start and end", as
   }
   await expectNoMistakSearch(page);
   expect(reports.filter(Boolean).join("\n")).toBe("");
+});
+// The game's last position has the widest numbers: a score of 6,026 and an area of 157.
+test("Hedge School's review at 320 pixels: a score of four digits stays in its card", async ({ page }) => {
+  await openReviewFile(page, FIXTURE, { engine: { on: false }, consent: { games: "denied" }, display: { win: "bar" } });
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("End");
+  await expectNumbersInCards(page, /Score\s*\d,\d{3}.*Area\s*\d{3}/);
+});
+test("Cyanotype's review at 320 pixels: points of four digits stay in their card", async ({ page }) => {
+  const skip = await noReview(page);
+  test.skip(!!skip, skip);
+  await reviewStoredFile(page, wholeReview(), { win: "bar" });
+  await page.keyboard.press("End");
+  await expectNumbersInCards(page, /\d,\d{3}\s*points.*\d\s*stars/);
 });
 // A window of 320 pixels, narrower than the sweep's: there "0 capstones" is wider than its card at the numbers' size,
 // and the text takes a smaller one (Mistak's app.css). In Segoe UI it ran 0.1 pixels past the card and in DejaVu Sans
@@ -1193,16 +1208,12 @@ for (const [name, path] of [["review", ""], ["Analysis board", SPREAD_BOARD]] as
 }
 
 // Cyanotype's review with the gauge, at the end of the whole test game, where its players' cards are widest: points in
-// thousands and the stars. STORED ends at turn 20, with points in hundreds, so the review file here is the whole game's:
-// its record, with WHOLE_STORED's results. Hedge School's case, "layout of a review with the gauge, at the game's end",
-// says why the gauge has a case of its own.
+// thousands and the stars. Hedge School's case, "layout of a review with the gauge, at the game's end", says why the
+// gauge has a case of its own.
 test("layout of Cyanotype's review with the gauge, at the game's end", async ({ page }) => {
   const skip = await noReview(page);
   test.skip(!!skip, skip);
-  const whole = { ...JSON.parse(readFileSync(STORED, "utf8")), record: testRecord(Infinity),
-                  analyses: readStored(WHOLE_STORED).analyses };
-  await reviewStoredFile(page, { name: "whole-review.json", mimeType: "application/json",
-                                 buffer: Buffer.from(JSON.stringify(whole)) }, { win: "gauge" });
+  await reviewStoredFile(page, wholeReview(), { win: "gauge" });
   await expect(page.locator("main.review")).toHaveClass(/\bgauge-mode\b/);
   await page.keyboard.press("End");
   const cards = page.locator("[data-player-card]").filter({ visible: true });
