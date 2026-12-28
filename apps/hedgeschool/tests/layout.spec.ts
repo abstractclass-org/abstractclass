@@ -1610,6 +1610,45 @@ test("the sentence under the book's table keeps the move list in place", async (
   expect(out).toEqual([]);
 });
 
+// The grey bars before the move list's rows (ReviewView.svelte, rowsDrawn) are one line a turn. In one column, by edge,
+// a turn's row takes two, so the list grew where the player opened the Analysis tab before the rows came. The rows now
+// come with the tab. The page opens the tab here as soon as it is there, when the list still shows its bars, and notes
+// the list's size in each frame that shows it (a ResizeObserver reports before each paint).
+for (const width of [360, 390])
+  test(`the review's move list opens with its rows, not with bars of another height, at ${width} pixels`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.addInitScript(() => {
+      const seen = { barsAtTap: false, painted: [] as string[] };
+      Object.assign(window, { seen });
+      const barsIn = (list: Element) => !!list.querySelector(':scope > [aria-hidden="true"][style*="repeating"]');
+      const sizes = new ResizeObserver(([{ target }]) => {
+        const { height } = target.getBoundingClientRect();
+        if (height) seen.painted.push(barsIn(target) ? `bars, ${Math.round(height)} pixels` : "rows");
+      });
+      const opening = new MutationObserver(() => {
+        const tab = [...document.querySelectorAll<HTMLElement>('[role="tab"]')].find(t => t.textContent === "Analysis");
+        const list = document.querySelector("main.review:not([aria-busy]) .movelist");
+        if (!tab || !list) return;
+        opening.disconnect();
+        seen.barsAtTap = barsIn(list);
+        sizes.observe(list);
+        tab.click();
+      });
+      opening.observe(document, { childList: true, subtree: true });
+    });
+    await openReviewFile(page, "tests/fixtures/book-turn-label-review.json",
+                         { engine: { on: false, gpu: "off" }, consent: { games: "denied" }, display: { judge: "edge" } });
+    const seen = () => page.evaluate(() => (window as unknown as { seen: { barsAtTap: boolean; painted: string[] } }).seen);
+    await expect.poll(async () => (await seen()).painted).toContain("rows");
+    const { barsAtTap, painted } = await seen();
+    expect(barsAtTap, "the tab opens before the rows come").toBe(true);
+    expect(painted.filter(state => state !== "rows"), "the list's sizes with the bars").toEqual([]);
+    // The game's rows by edge do take two lines at this width
+    const heights = await page.locator(".movelist .mv").evaluateAll(moves => new Set(moves.map(m =>
+      Math.round(m.parentElement!.getBoundingClientRect().height))).size);
+    expect(heights, "rows of one line and of two").toBeGreaterThan(1);
+  });
+
 /** Opens Practice in a game in progress, kept in this browser (hedgefund.ts, KeptPractice): the fixture's first 20
  *  edges, the player to move next, so that the bot does not search. */
 async function practiceGame(page: Page) {

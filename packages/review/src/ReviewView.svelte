@@ -1837,13 +1837,14 @@
   // review's first frame was one long task, and a click during it waited (decisions/product.md, "The review's first
   // frame"). Until then the list shows grey bars. The rows wait only where the list's box keeps its size without them:
   // in two and three columns, where the box has a set height, and in the Analysis tab while it is hidden. Elsewhere
-  // (the Analysis board in one column, ONE_COLUMN) the list's height follows its rows, and notes and variations make the
-  // rows taller than the bars, so the step bar under the list would move: the rows come at once. A hidden page draws
-  // no frame, so it draws the rows at once too. The rows' task has a mark in the browser's performance timeline
-  // (`review:moves`), for measuring it.
+  // (the Analysis board in one column, ONE_COLUMN) the list's height follows its rows, and notes, variations and rows of
+  // two lines make them taller than the bars, so the list would grow: the rows come at once. So they do where the
+  // player opens the Analysis tab in one column before they came. A hidden page draws no frame, so it draws the rows at
+  // once too. The rows' task has a mark in the browser's performance timeline (`review:moves`), for measuring it.
   let rowsDrawn = $state(false);
   $effect(() => {
-    const wait = untrack(() => !matchMedia(ONE_COLUMN).matches || (tabbed && stage !== "analysis"));
+    if (rowsDrawn) return;
+    const wait = !matchMedia(ONE_COLUMN).matches || (tabbed && stage !== "analysis");
     if (document.hidden || !wait) { rowsDrawn = true; return; }
     let timer: ReturnType<typeof setTimeout> | undefined;
     const frame = requestAnimationFrame(() => (timer = setTimeout(() => { rowsDrawn = true; performance.mark("review:moves"); })));

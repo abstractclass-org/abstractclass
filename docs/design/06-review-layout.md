@@ -337,8 +337,9 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
       pixels, `TURN_REM`). When the rows came with the rest, the review's first frame was one long task, so a click
       during it waited (Interaction to Next Paint, INP). In two and three columns the list's box has its height from
       the first frame, so the rows move nothing when they come. In one column the list's height follows its rows, and
-      notes and variations make the rows taller than the bars. The review's list is in its Analysis tab there, which
-      the first frame does not show. The Analysis board shows its list there, and draws the rows at once. Its step
+      notes, variations and rows of two lines (by edge) make them taller than the bars. The review's list is in its
+      Analysis tab there, which the first frame does not show. When the player opens that tab before the rows came, the
+      rows come with it. The Analysis board shows its list there, and draws the rows at once. Its step
       bar is fixed to the window's bottom in one column (item 4), so rows that come later move only the room at the
       page's end (abscls-pe11 asks whether it draws them later). A hidden page also draws them at once: it draws no
       frame.
