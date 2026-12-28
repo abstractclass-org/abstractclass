@@ -17423,3 +17423,27 @@ The issue abscls-fk68x. The rule is in design 33, "The board's numbers".
 - **The labels go under the player's own move and the hint's ring.** In 42 moves begun in the seed 12 game, a label of
   14 pixels lay over a legal anchor hex 7 times at 390 pixels and 2 times at 1,376. The small labels before it lay
   over none.
+
+### A build with no book asks for none, and the Analysis tab opens with its rows (2026-12-29)
+
+The issues abscls-t3bi and abscls-43up. Both are about how a review opens.
+
+- **The book:** each early-edition build opened the test book at a review. A deployed site serves none, so the request
+  got 404, and the player saw nothing of it. One flag, `HAS_BOOK`, now says whether a build has a book, and `siteBook`
+  gives none without it (design 32, "Where a build has a book"). The builds of the browser tests all have the book, so
+  a unit test checks the gate (`siteBook.test.ts`).
+- **The move list's grey bars in one column:** an ordinary open never shows them, as the list is then in the hidden
+  Analysis tab. They showed when the tab opened in the frame before the rows came. The list's height by edge, in pixels,
+  with the bars and then with the first rows, on a development server in headless Chromium:
+
+  | Site, and its game | 360 wide | 390 wide |
+  | --- | --- | --- |
+  | Hedge School, 4 turns | 95, then 259 | 95, then 196 |
+  | Mistak, 9 rows | 183, then 352 | 183, then 222 |
+  | Cyanotype, 21 turns | 352, then 352 | 352, then 352 |
+
+  352 pixels is the list's greatest height in one column. A longer game's list has it with the bars too.
+- **Why the bars did not get the rows' height:** the notes and the variations are in the list too. By turn, Hedge
+  School's four rows take 88 pixels of a list of 196. Bars of the right height need all of it measured. So the rows
+  come with the tab, as on the Analysis board in one column (design 06, item 10). The work of the rows is then in the
+  tap's own task, only for a tap in that frame. On wider windows the list's height did not change, before or after.
