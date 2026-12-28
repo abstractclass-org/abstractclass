@@ -496,9 +496,13 @@ export function withStartTag(text: string, start: string | undefined): string {
 }
 
 /** What a site says when its review refuses a game from a set-up start (a `Position` tag other than the standard start):
- *  the review is of games from the standard start, and the Analysis board takes the others. One text for every site. */
-export const setUpRefusal = (site: string): string =>
-  `This game starts from another position. ${site} reviews games from the standard start only: open it on the Analysis board.`;
+ *  the review is of games from the standard start, and the Analysis board takes the others. One text for every site, in
+ *  strict Simplified Technical English. Its three parts: the text to the board's name, that name, which can be a link to
+ *  the game there (@abstractclass/review's SetUpRefusal.svelte), and the text after it. */
+export const setUpRefusalParts = (site: string): [before: string, board: string, after: string] =>
+  [`This game starts from another position. ${site} reviews only games from the standard start. Open this game on `,
+   "the Analysis board", "."];
+export const setUpRefusal = (site: string): string => setUpRefusalParts(site).join("");
 
 /** A RecordError of `read`, the text that `pasted` became with a start's tag before it (withStartTag), as an Error that
  *  says where the problem is in the pasted text, by line and column. */

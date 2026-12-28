@@ -198,8 +198,8 @@ test.describe("with the engine's files", () => {
     const review = page.getByRole("button", { name: "Review the game" }), board = page.getByRole("button", { name: "Analyze on the board" });
     await expect(board).toBeVisible({ timeout: 120_000 });
     await expect(review).toBeDisabled();
-    await expect(page.getByText("This game starts from another position. Cyanotype reviews games from the standard start only: "
-                                + "open it on the Analysis board.")).toBeVisible();
+    await expect(page.getByText("This game starts from another position. Cyanotype reviews only games from the standard start. "
+                                + "Open this game on the Analysis board.")).toBeVisible();
     await expect(board).toHaveAttribute("autofocus", ""); // where the review is refused, the board takes the review's autofocus
     await board.click();
     await page.waitForURL(url => url.pathname === "/analysis" && !url.hash, { timeout: 60_000 });

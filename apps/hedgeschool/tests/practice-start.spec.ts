@@ -213,7 +213,7 @@ for (const { what, link, notice } of REFUSED) {
     await page.goto(practiceLink(link));
     await expect(page.getByRole("button", { name: "Play as Blue" })).toBeEnabled({ timeout: 120_000 });
     await expect(page.getByRole("alert")).toHaveText(notice);
-    await expect(page.getByText(/^The game starts/)).toHaveCount(0); // the next game has the standard start
+    await expect(page.getByText(/^The game (starts|uses)/)).toHaveCount(0); // the next game has the standard start
     expect(await page.evaluate(key => localStorage.getItem(key), GAME)).toBeNull();
     expect(errors).toEqual([]);
   });
@@ -241,7 +241,7 @@ test("a link that the rules take: its line shows at once, and nothing on the car
   const loaded = new Promise<void>(r => (load = r));
   await page.route("**/engine/manifest.json", async route => { await loaded; await route.continue(); });
   await page.goto(practiceLink({ position: "A10-D10,D10-E13* Q10-T10 r2 0/0 1", record: "N11-Q10" }));
-  const line = page.getByText("The game starts from the Analysis board's set-up position, after the record's 1 edge.");
+  const line = page.getByText("The game uses the set-up start from the Analysis board. It starts after the record's 1 edge.");
   const blue = page.getByRole("button", { name: "Play as Blue" });
   await expect(line).toBeVisible({ timeout: 60_000 });
   await expect(blue).toBeDisabled();

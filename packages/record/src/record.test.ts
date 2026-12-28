@@ -234,7 +234,7 @@ test("isKomi: a number that a Komi tag can give, whole or half points, to 99,999
 
 test("setUpRefusal: the site's name in the text that sends a set-up start to the Analysis board", () => {
   assert.equal(setUpRefusal("A site"),
-    "This game starts from another position. A site reviews games from the standard start only: open it on the Analysis board.");
+    "This game starts from another position. A site reviews only games from the standard start. Open this game on the Analysis board.");
 });
 
 test("startTags: a set-up start's Position tag, then a komi's Komi tag, each only when there is one", () => {

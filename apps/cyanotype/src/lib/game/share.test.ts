@@ -98,8 +98,8 @@ test("a link's review from a set-up start is refused in the review's words, not 
   for (const count of [2, 3]) {
     const text = sharedRecord(setUp(startAt(count), ["2@-6,-2", "1@0,0"]));
     await assert.rejects(async () => importRecord(text, parseRecord(text)), {
-      message: "This game starts from another position. Cyanotype reviews games from the standard start only: " +
-        "open it on the Analysis board.",
+      message: "This game starts from another position. Cyanotype reviews only games from the standard start. " +
+        "Open this game on the Analysis board.",
     });
   }
 });

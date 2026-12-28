@@ -1,5 +1,5 @@
 // Mistak's Practice (its design 34, "Practice against Takumi"), on its preview (MISTAK_BASE_URL) with the practice bot:
-// a game's ways to start and to end, a start brought while a game is in progress (Go on with mine keeps the game, and
+// a game's ways to start and to end, a start brought while a game is in progress (Continue my game keeps the game, and
 // Play from the position sets it aside, into Your games and to the site), the player's input by the mouse, the keys and
 // touch, the card's komi and size, and a browser that refuses to keep the game: the tab holds it, its review opens, and
 // Takumi's engine ends on the way to the review (not-kept.ts, expectWorkersEnd), at its fewest visits. After a fault of
@@ -117,7 +117,7 @@ test("a start that no game reaches starts no game, on the card and beside a game
   await page.goto(brought);
   await expect(refused).toBeVisible({ timeout: 120_000 });
   await expect(page).toHaveURL(url => url.hash === ""); // the start leaves the address
-  await expect(page.getByText(/^The game starts/)).toHaveCount(0);
+  await expect(page.getByText(/^The game (starts|uses)/)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Play as White" })).toBeEnabled();
   // A game in progress goes on, with the notice beside it
   expect(network).toBeTruthy();
@@ -297,7 +297,7 @@ test("Play the bot from here, on the Analysis board: the size and the moves are 
   await expect(page.getByRole("button", { name: "Take back" })).toBeDisabled(); // nothing of the player's yet
 });
 
-test("a start brought while a game is in progress: the player chooses, and Go on with mine keeps the game", async ({ page }) => {
+test("a start brought while a game is in progress: the player chooses, and Continue my game keeps the game", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(String(e)));
   const sent = await siteStore(page);
@@ -307,7 +307,7 @@ test("a start brought while a game is in progress: the player chooses, and Go on
   const brought = atMistak(`/practice#${new URLSearchParams({ record: THREE_MOVES })}`);
   await page.goto(brought);
   const question = page.getByRole("dialog", { name: "Play from this position?" });
-  await question.getByRole("button", { name: "Go on with mine" }).click({ timeout: 120_000 });
+  await question.getByRole("button", { name: "Continue my game" }).click({ timeout: 120_000 });
   await playersTurn(page);
   await expect(moves(page)).toHaveText(mine);
   expect(await keptMoves()).toEqual(mine);

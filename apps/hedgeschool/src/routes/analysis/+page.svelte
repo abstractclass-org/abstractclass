@@ -389,7 +389,7 @@
 <svelte:window onhashchange={openLinked} />
 
 <PageMeta title="Analysis board · Hedge School"
-          description="A free Enclosure Analysis board: play any line or a set-up position, and the engine in your browser searches the position on screen." />
+          description="A free Enclosure Analysis board: play any line, from the standard start or a set-up start, and the engine in your browser searches the position on screen." />
 
 {#if failure}
   <BoardFailure line={failure} class={MESSAGE} />

@@ -130,7 +130,7 @@ test("Practice's record brought beside a game in progress: the question's answer
   await page.goto(`/practice#${new URLSearchParams({ record: RECORD })}`);
   await check.waits();
   const answers = page.getByRole("dialog").getByRole("button");
-  await expect(answers).toHaveText(["Go on with mine", "Play from the record"]);
+  await expect(answers).toHaveText(["Continue my game", "Play from the record"]);
   for (const answer of await answers.all()) await expect(answer).toBeDisabled();
   await check.answer();
   for (const answer of await answers.all()) await expect(answer).toBeEnabled();
@@ -154,7 +154,7 @@ for (const [what, dismiss] of [
     await expect(question).toBeVisible();
     expect(await question.evaluate(d => d.contains(document.activeElement))).toBe(true); // the keyboard stays in it
     await check.answer();
-    await expect(question.getByRole("button", { name: "Go on with mine" })).toBeEnabled();
+    await expect(question.getByRole("button", { name: "Continue my game" })).toBeEnabled();
     await dismiss(page);
     await expect(question).toHaveCount(0);
     await expect(page.getByRole("status").filter({ hasText: /^Your turn/ })).toBeVisible({ timeout: 120_000 });

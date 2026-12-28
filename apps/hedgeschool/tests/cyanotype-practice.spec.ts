@@ -357,7 +357,7 @@ test("Play the bot from here, on a set-up start: the bot starts from it, and the
   const move = middle.legal[0];
   await page.goto(boardLink(CYANOTYPE!, { version: 2, main: [move], nodes: [[move, -1]], start: MIDDLE }, 1));
   await page.getByRole("button", PLAY_HERE).click({ timeout: 120_000 });
-  await expect(page.getByText("The game starts from the Analysis board's set-up position, after the record's 1 move."))
+  await expect(page.getByText("The game uses the set-up start from the Analysis board. It starts after the record's 1 move."))
     .toBeVisible({ timeout: 120_000 });
   await page.getByRole("button", { name: "Play as Red" }).click({ timeout: 60_000 });
   expect(await turn(page)).toMatch(/^Your turn: 1 move\./);
@@ -386,7 +386,7 @@ test("a start that no game reaches starts no practice game, and the card gives t
   await page.goto(at(`/practice#${new URLSearchParams({ position: UNREACHED })}`));
   await expect(page.getByRole("alert")).toHaveText(new RegExp(`^Practice cannot start from this position: ${WHY.it}$`),
                                                    { timeout: 120_000 });
-  await expect(page.getByText(/^The game starts/)).toHaveCount(0);
+  await expect(page.getByText(/^The game (starts|uses)/)).toHaveCount(0);
   // A record from that start: refused too
   await page.goto("about:blank");
   await page.goto(at(`/practice#${new URLSearchParams({ position: UNREACHED, record: middle.legal[0] })}`));
@@ -426,7 +426,7 @@ test("the standard start in the address brings nothing, and a kept start that th
   // As on Hedge School's Practice: no line on the start brought, and no notice
   await page.goto(at(`/practice#${new URLSearchParams({ position: STANDARD_START })}`));
   await expect(page.getByRole("button", { name: "Play as Red" })).toBeEnabled({ timeout: 120_000 });
-  await expect(page.getByText(/^The game starts/)).toHaveCount(0);
+  await expect(page.getByText(/^The game (starts|uses)/)).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
   // The game stops with the engine's refusal, not the page, and Abort ends it
   await keepBefore(page, PRACTICE_GAME_KEY, {
@@ -442,7 +442,7 @@ test("the standard start in the address brings nothing, and a kept start that th
   expect(errors).toEqual([]);
 });
 
-test("a start brought while a game is in progress: the player chooses, and Go on with mine keeps the game", async ({ page }) => {
+test("a start brought while a game is in progress: the player chooses, and Continue my game keeps the game", async ({ page }) => {
   await fromPosition(page);
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(String(e)));
@@ -454,7 +454,7 @@ test("a start brought while a game is in progress: the player chooses, and Go on
   await page.goto("about:blank");
   await page.goto(bring);
   const question = page.getByRole("dialog", { name: "Play from this position?" });
-  await question.getByRole("button", { name: "Go on with mine" }).click({ timeout: 120_000 });
+  await question.getByRole("button", { name: "Continue my game" }).click({ timeout: 120_000 });
   expect(await turn(page)).toMatch(/^Your turn/);
   expect((await keptGame(page))!.moves).toEqual(inProgress);
   // Again, and Play from the position: the card, with the start brought, and no game in progress

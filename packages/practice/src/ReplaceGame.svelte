@@ -27,7 +27,7 @@
       <Dialog.Title class="mb-2 font-semibold">{title}</Dialog.Title>
       <Dialog.Description class="text-sm">{description}</Dialog.Description>
       <div class="flex justify-end gap-2 mt-4">
-        <button type="button" class="px-4 py-1 text-sm" disabled={!ready} onclick={() => onanswer(false)}>Go on with mine</button>
+        <button type="button" class="px-4 py-1 text-sm" disabled={!ready} onclick={() => onanswer(false)}>Continue my game</button>
         <button type="button" class="btn-primary px-4 py-1 text-sm" disabled={!ready} onclick={() => onanswer(true)}>{play}</button>
       </div>
     </Dialog.Content>

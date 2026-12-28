@@ -231,8 +231,8 @@ test("a file's game of other rules or from a set-up start is refused in the revi
   await assert.rejects(importWith(check, withBoth(`[Rules "Classic"]\n${RECORD}`)),
                        { message: "This game uses other rules (Classic). Hedge School reviews games of the online rules only." });
   await assert.rejects(importWith(check, withBoth('[Position "A10-D10 Q10-T10 b2 0/0 3"]\n\n3. D10-G10 G10-K9 4. N9-Q10 *')),
-                       { message: "This game starts from another position. Hedge School reviews games from the standard start "
-                                  + "only: open it on the Analysis board." });
+                       { message: "This game starts from another position. Hedge School reviews only games from the standard "
+                                  + "start. Open this game on the Analysis board." });
   assert.equal(checked, false);
   assert.deepEqual(sizes(), before); // no game, no variations, no results
 });

@@ -239,8 +239,8 @@ How strong each setting plays against people is not measured yet.
    - **A game with no moves** gives way to a new game with no message: it has nothing to review.
 10. **A game that ends goes into Your games** in the Review tab, kept at once, and its review is one click away.
     Lichess keeps every game against the computer in the player's history. A game from a set-up start opens on the
-    Analysis board ("Analyze the game"), from Practice and from Your games, as the Review tab reviews games from the
-    standard start only. Its id in Your games covers its start with its moves. When the browser refuses to keep the
+    Analysis board ("Analyze the game"), from Practice and from Your games, as the review takes only games from
+    the standard start. Its id in Your games covers its start with its moves. When the browser refuses to keep the
     game (blocked site data, a full store, or another tab that has the store), this tab holds it ([design
     04](04-product-shape.md), item 1). The game's end offers its review as for any game, and its review opens with no
     load of the page. The game's end, and the card until the next game (after Abort and after a game set aside too), say

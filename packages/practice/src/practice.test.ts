@@ -302,9 +302,9 @@ test("a new game's practice_from: the standard start, the Analysis board's posit
 test("the settings card's line on a start brought, in the game's word for a move", () => {
   const edge: [string, string] = ["edge", "edges"];
   assert.equal(broughtLine({ start: null, moves: ["a"] }, edge), "The game starts after the record's 1 edge.");
-  assert.equal(broughtLine({ start: "s", moves: [] }, edge), "The game starts from the Analysis board's set-up position.");
+  assert.equal(broughtLine({ start: "s", moves: [] }, edge), "The game uses the set-up start from the Analysis board.");
   assert.equal(broughtLine({ start: "s", moves: ["a", "b"] }, ["move", "moves"]),
-               "The game starts from the Analysis board's set-up position, after the record's 2 moves.");
+               "The game uses the set-up start from the Analysis board. It starts after the record's 2 moves.");
 });
 
 test("a new game: the choices, the player's side, and a start brought, whose moves the game counts as its start", () => {
@@ -365,7 +365,7 @@ test("a size's empty board is a standard start: the address names the size, and 
   assert.equal(practiceFrom({ start: "a... 2", moves: [] }, RULES), "set_up_start");
   const word = ["move", "moves"] as const;
   assert.equal(broughtLine({ start: SMALL.start, moves: ["north"] }, word, RULES), "The game starts after the record's 1 move.");
-  assert.equal(broughtLine({ start: "a... 2", moves: [] }, word, RULES), "The game starts from the Analysis board's set-up position.");
+  assert.equal(broughtLine({ start: "a... 2", moves: [] }, word, RULES), "The game uses the set-up start from the Analysis board.");
 });
 
 test("a new game of a game with sizes: the chosen size's empty board as its start, and the second player's komi", () => {

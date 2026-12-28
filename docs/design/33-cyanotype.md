@@ -173,8 +173,9 @@ The game, as the engine repository's `games/blueprints/README.md` gives it:
     So a position has one spelling. The standard start has 435 characters, and the longest position of the review's
     test game has 5,009 (729 cells). A record from a set-up start numbers its turns from the start's moves played, as
     Hedge School's does: a start at a turn's second move opens with `N...`. The standard start written out is no set-up
-    start (`setUpStart`), so a board from it keeps the standard start's stored results. The review takes games from the
-    standard start only, and says to open another on the Analysis board (`setUpProblem` in `src/lib/game/record.ts`).
+    start (`setUpStart`), so a board from it keeps the standard start's stored results. The review takes only
+    games from the standard start, and says to open another on the Analysis board (`setUpProblem` in
+    `src/lib/game/record.ts`). The review page says so too for a kept game that an address names (design 21, item 5).
     The import still refuses a strategyjam.org game whose first position is not the standard start. Every game of the
     archive starts from it.
     - **Where it departs from Hedge School's form:**
@@ -534,7 +535,7 @@ analytics, as Hedge School's Practice does: the layout does not start them while
 4. **The moves brought are the game's start:** a takeback stops at them, so the bot gets no `undo` past the start, as
    on Hedge School's Practice (`brought`, the kept game's count of them). The move list numbers the turns from the
    start's own (`startTurn`), with `51...` when the start is at a turn's second move. The settings card says where the
-   game starts ("The game starts from the Analysis board's set-up position, after the record's 3 moves.").
+   game starts ("The game uses the set-up start from the Analysis board. It starts after the record's 3 moves.").
 5. **A game in progress:** the page asks first, once the rules have checked the start ("Play from this position?",
    `@abstractclass/practice/ReplaceGame.svelte`, Hedge School's question). The game in progress goes into Your games,
    unfinished, and to the site as set aside, as on Hedge School ("The stored games", below). A start that the rules
@@ -1246,7 +1247,7 @@ settings of its design 09 and the marks of its design 13), in the code that both
    game, so the Review link in the header opens the tab, as Hedge School's does.
 2. **A record comes in four ways:** pasted in the Review tab, the import page's "Review the game", a shared review's
    "Review it", and a review file. Each goes through one import (`src/lib/game/import.ts`). The import first refuses
-   a game from a set-up start: the review takes games from the standard start only, and says to open it on the
+   a game from a set-up start: the review takes only games from the standard start, and says to open it on the
    Analysis board. Then the engine's rules play the record and check its capture marks, in a rules worker of the
    page's own (`checkRecordMarks`, `src/lib/review/recordCheck.ts`). The import page has checked its game already,
    so it gives the import that check's answer ("How a game comes in from strategyjam.org", item 7). The list keeps no

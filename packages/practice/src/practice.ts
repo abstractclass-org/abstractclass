@@ -297,9 +297,8 @@ export function practiceHref(start: string | null | undefined, moves: readonly s
  *  the line then tells the record's moves alone, so a page gives it no such board without moves. */
 export function broughtLine(brought: Brought, word: readonly [string, string], rules?: PracticeRules): string {
   const n = brought.moves.length, moves = `${n} ${n === 1 ? word[0] : word[1]}`;
-  return isSetUpStart(rules, brought.start)
-    ? `The game starts from the Analysis board's set-up position${n ? `, after the record's ${moves}` : ""}.`
-    : `The game starts after the record's ${moves}.`;
+  if (!isSetUpStart(rules, brought.start)) return `The game starts after the record's ${moves}.`;
+  return `The game uses the set-up start from the Analysis board.${n ? ` It starts after the record's ${moves}.` : ""}`;
 }
 
 /** The start that the next game keeps: the one brought, or in a game with sizes (`rules`) the chosen size's empty board.

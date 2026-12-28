@@ -67,7 +67,7 @@ test("a record from a set-up start numbers its turns from the start's moves play
   assert.equal(withStart("2@5,-2", STANDARD_START), "2@5,-2"); // the standard start is no set-up start
   assert.equal(parseRecord('[Position "?"]\n\n1. 2@-6,-2 *').moves.length, 1);
   // The review takes games from the standard start only, and says where a set-up start opens.
-  assert.match(setUpProblem(r, "Cyanotype") ?? "", /^This game starts from another position\. Cyanotype reviews games from the standard start only: open it on the Analysis board\.$/);
+  assert.match(setUpProblem(r, "Cyanotype") ?? "", /^This game starts from another position\. Cyanotype reviews only games from the standard start\. Open this game on the Analysis board\.$/);
   assert.equal(setUpProblem(parseRecord(`[Position "${STANDARD_START}"]\n\n1. 2@-6,-2 *`), "Cyanotype"), null);
 });
 

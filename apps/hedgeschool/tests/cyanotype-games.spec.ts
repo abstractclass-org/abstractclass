@@ -107,8 +107,8 @@ test.describe("with the engine's files", () => {
     const start = STANDARD_START.replace(/ b1 0\/0 0$/, " r1 0/0 22");
     await box.fill(`[Position "${start}"]\n\n12... 2@5,-2 *\n`);
     await review.click();
-    await expect(page.getByRole("alert")).toHaveText("This game starts from another position. Cyanotype reviews games from "
-                                                     + "the standard start only: open it on the Analysis board.");
+    await expect(page.getByRole("alert")).toHaveText("This game starts from another position. Cyanotype reviews only games "
+                                                     + "from the standard start. Open this game on the Analysis board.");
     // A text that is not a record
     await box.fill("1. 9@0,0 *");
     await review.click();

@@ -80,8 +80,8 @@ test("a link's review from a set-up start is refused in the review's words, not 
   for (const position of ["A10-D10 Q10-T10 r1 0/0 2", "A10-D10 Q10-T10 b2 0/0 3"]) {
     const text = sharedRecord(setUp(position, ["N9-Q10", "D10-G10"]));
     await assert.rejects(async () => importRecord(text, parseRecord(text)), {
-      message: "This game starts from another position. Hedge School reviews games from the standard start only: " +
-        "open it on the Analysis board.",
+      message: "This game starts from another position. Hedge School reviews only games from the standard start. " +
+        "Open this game on the Analysis board.",
     });
   }
 });

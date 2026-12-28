@@ -566,7 +566,7 @@ for (const site of SITES) {
           expect(new URL(page.url()).hash).toBe("");
           await context.unroute(MANIFEST);
           await page.goto(at(path, baseURL));
-          await expect(page.getByText(/^The game starts (after the record's|from the Analysis board's)/))
+          await expect(page.getByText(/^The game (starts after the record's|uses the set-up start from the Analysis board)/))
             .toBeVisible({ timeout: 120_000 });
           await expect(alert(page)).toHaveCount(0);
         });

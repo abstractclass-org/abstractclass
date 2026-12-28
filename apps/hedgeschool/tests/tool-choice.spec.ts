@@ -72,8 +72,8 @@ test("a game from a set-up start: the review is off before the click, and the An
   const review = page.getByRole("button", { name: "Review the game" }), board = page.getByRole("button", { name: "Analyze on the board" });
   await expect(board).toBeVisible();
   await expect(review).toBeDisabled();
-  await expect(page.getByText("This game starts from another position. Hedge School reviews games from the standard start "
-                              + "only: open it on the Analysis board.")).toBeVisible();
+  await expect(page.getByText("This game starts from another position. Hedge School reviews only games from the standard "
+                              + "start. Open this game on the Analysis board.")).toBeVisible();
   await expect(page.getByText("The engine examines all the moves of the game.")).toHaveCount(0); // the reason in its place
   await expect(board).toHaveAttribute("autofocus", ""); // the board takes the review's autofocus
   // No import was tried: the review's click would replace the choice with "Importing the game…" at once
