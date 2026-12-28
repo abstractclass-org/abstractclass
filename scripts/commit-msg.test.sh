@@ -6,7 +6,10 @@
 # The tests of private words lay out a throwaway planning folder: a copy of the planning folder's
 # scripts/private-check, a clone in it, and a worktree of the clone. Their list of words is made up: PRIVATE_WORDS
 # names it, except for the commit in the worktree, which goes through Git and reads the throwaway planning folder's
-# own list. A checkout with no planning folder around it (the workflow's) or a shell with no python skips them.
+# own list. In a checkout with no planning folder around it (the workflow's), a stand-in takes the place of
+# private-check (scripts/private-check.stand-in.py), and a line "REAL ONLY" names each case that needs the real one. A
+# shell with no python skips the tests of private words.
+# The job "test (long)" of .github/workflows/tests.yml runs this file, so a branch's run has it before the merge.
 
 hook=$(pwd)/.githooks/commit-msg
 dir=$(mktemp -d)
@@ -41,6 +44,10 @@ exits() { [ "$status" -eq "$1" ] || { why="exit $status, expected $1"; return 1;
 has() { grep -qF -- "$1" "$dir/err" || { why="no \"$1\" in the output"; return 1; }; }
 lacks() { ! grep -qF -- "$1" "$dir/err" || { why="\"$1\" in the output"; return 1; }; }
 hides() { ! grep -qiF -- "$1" "$dir/err" || { why="the output holds the word"; return 1; }; }
+
+# real_only <name>: whether the real private-check is here. With the stand-in, the case would test the stand-in itself,
+# so it is left out, with a line that names it.
+real_only() { [ -n "$source" ] || { echo "REAL ONLY  $1 (left out with the stand-in for private-check)"; return 1; }; }
 
 s72=$(printf '%072d' 0 | tr 0 a)
 s73=$(printf '%073d' 0 | tr 0 a)
@@ -95,15 +102,17 @@ scripts=${source%/private-check}
 if [ -n "$source" ] && hearth=$("$scripts/places" hearth 2>/dev/null) && [ -f "$hearth/core/scripts/private-check" ]; then
 	scripts=$hearth/core/scripts
 fi
-if [ -z "$source" ]; then
-	echo "SKIP  the private words: no planning folder around this checkout"
-elif ! command -v python > /dev/null 2>&1 && ! command -v python3 > /dev/null 2>&1; then
+if ! command -v python > /dev/null 2>&1 && ! command -v python3 > /dev/null 2>&1; then
 	echo "SKIP  the private words: no python"
 else
 	org=$dir/org
 	mkdir -p "$org/scripts"
 	git init -q --template= "$org"  # a repository, as the planning folder is
-	cp "$scripts/private-check" "$scripts/places.py" "$org/scripts/"
+	if [ -n "$source" ]; then
+		cp "$scripts/private-check" "$scripts/places.py" "$org/scripts/"
+	else
+		cp scripts/private-check.stand-in.py "$org/scripts/private-check"
+	fi
 	printf 'hostbox\n' > "$dir/words"
 	export PRIVATE_WORDS="$dir/words"
 	git init -q --template= "$org/clone"
@@ -117,7 +126,9 @@ else
 	check "  it hides the word" hides hostbox
 	check "  it says what to do" has "commit-msg: no commit. Take the private word out of the message"
 	expect 1 "a subject with a listed word" "Ssh to hostbox$nl"
-	expect 0 "a listed word inside a longer name" "The subject$nl${nl}the hostboxes$nl"
+	if real_only "a listed word inside a longer name"; then
+		expect 0 "a listed word inside a longer name" "The subject$nl${nl}the hostboxes$nl"
+	fi
 	expect 0 "a listed word in a comment" "The subject$nl${nl}A body$nl# Git's comment: hostbox$nl"
 	expect 0 "a listed word below the scissors line" \
 		"Subject$nl# ------------------------ >8 ------------------------$nl+ hostbox$nl"
@@ -142,7 +153,9 @@ else
 	status=$?
 	check "a commit in a worktree with a listed word is refused" exits 1
 	check "  it names the line" has "line 3 holds a private word: ssh to <private>"
-	check "  it finds the list" lacks "the check is off"
+	if real_only "a commit in a worktree: it finds the list"; then
+		check "  it finds the list" lacks "the check is off"
+	fi
 
 	# An awk that fails at its second call, the check's: the first one reads the message's form (abscls-3yt3.97)
 	mkdir "$dir/broken"
@@ -158,6 +171,10 @@ else
 	expect 0 "a machine with no list passes" "$leak"
 	check "  it says that the check is off" has "the check is off"
 	PRIVATE_WORDS=$dir/words
+
+	printf 'raise SystemExit("private-check stopped")\n' > "$org/scripts/private-check"
+	expect 1 "a message whose private-check failed" "The subject$nl"
+	check "  it shows the check's own words" has "private-check stopped"
 
 	rm "$org/scripts/private-check"
 	expect 0 "a clone with no planning folder around it passes" "$leak"

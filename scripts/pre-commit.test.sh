@@ -8,12 +8,15 @@
 # only on other systems, such as the workflow's Linux. The tests of private words lay out a throwaway planning folder:
 # a copy of the planning folder's scripts/private-check, the throwaway repository in it, and a worktree of that
 # repository. Their list of words is made up: PRIVATE_WORDS names it, except for the commit in the worktree, which
-# goes through Git and reads the throwaway planning folder's own list. A checkout with no planning folder around it
-# (the workflow's) or a shell with no python skips them. Some tests commit through Git, with a folder of hooks that
-# holds this pre-commit alone, and run the fix that the hook prints. Some run the hook in the UTF-8 locale of a Mac's
-# terminal, with a binary file and a Markdown file with a byte that is no UTF-8 (abscls-mlo5). One compares the exec
-# bit's block with planning's pre-commit, when the planning folder is around. The last test reads this repository's
-# own index: each script of it has its exec bit, or the hook refuses its next edit.
+# goes through Git and reads the throwaway planning folder's own list. In a checkout with no planning folder around it
+# (the workflow's), a stand-in takes the place of private-check (scripts/private-check.stand-in.py), and a line "REAL
+# ONLY" names each case that needs the real one. A shell with no python skips the tests of private words. Some tests
+# commit through Git, with a folder of hooks that holds this pre-commit alone, and run the fix that the hook prints.
+# Some run the hook in the UTF-8 locale of a Mac's terminal, with a binary file and a Markdown file with a byte that is
+# no UTF-8 (abscls-mlo5). One compares the exec bit's block with planning's pre-commit, when the planning folder is
+# around. The last test reads this repository's own index: each script of it has its exec bit, or the hook refuses its
+# next edit.
+# The job "test (long)" of .github/workflows/tests.yml runs this file, so a branch's run has it before the merge.
 
 hook=$(pwd)/.githooks/pre-commit
 dir=$(mktemp -d)
@@ -107,6 +110,9 @@ has() { grep -qF -- "$1" "$dir/out" || { why="no \"$1\" in the output"; return 1
 lacks() { ! grep -qF -- "$1" "$dir/out" || { why="\"$1\" in the output"; return 1; }; }
 quiet() { [ ! -s "$dir/out" ] || { why="the output is not empty"; return 1; }; }
 hides() { ! grep -qiF -- "$1" "$dir/out" || { why="the output holds the word"; return 1; }; }
+# real_only <name>: whether the real private-check is here. With the stand-in, the case would test the stand-in itself,
+# so it is left out, with a line that names it.
+real_only() { [ -n "$source" ] || { echo "REAL ONLY  $1 (left out with the stand-in for private-check)"; return 1; }; }
 # changes_type <path>: the index holds one change, a type change of that path.
 changes_type() {
 	got=$(g diff --cached --name-status)
@@ -421,14 +427,16 @@ scripts=${source%/private-check}
 if [ -n "$source" ] && hearth=$("$scripts/places" hearth 2>/dev/null) && [ -f "$hearth/core/scripts/private-check" ]; then
 	scripts=$hearth/core/scripts
 fi
-if [ -z "$source" ]; then
-	echo "SKIP  the private words: no planning folder around this checkout"
-elif ! command -v python > /dev/null 2>&1 && ! command -v python3 > /dev/null 2>&1; then
+if ! command -v python > /dev/null 2>&1 && ! command -v python3 > /dev/null 2>&1; then
 	echo "SKIP  the private words: no python"
 else
 	mkdir -p "$dir/org/scripts"
 	git init -q --template= "$dir/org"  # a repository, as the planning folder is
-	cp "$scripts/private-check" "$scripts/places.py" "$dir/org/scripts/"
+	if [ -n "$source" ]; then
+		cp "$scripts/private-check" "$scripts/places.py" "$dir/org/scripts/"
+	else
+		cp scripts/private-check.stand-in.py "$dir/org/scripts/private-check"
+	fi
 	printf 'hostbox\n' > "$dir/words"
 	export PRIVATE_WORDS="$dir/words"
 	repo=$dir/org/repo
@@ -484,10 +492,12 @@ else
 	check "after a binary file and a Markdown file with no UTF-8, a listed word is refused" exits 1
 	check "  it names the line" has "private-check: z.txt:1 holds a private word: ssh to <private>"
 
-	fresh
-	stage 100644 notes.txt "the hostboxes$nl"
-	commit
-	check "a listed word inside a longer name passes" exits 0
+	if real_only "a listed word inside a longer name passes"; then
+		fresh
+		stage 100644 notes.txt "the hostboxes$nl"
+		commit
+		check "a listed word inside a longer name passes" exits 0
+	fi
 
 	fresh
 	stage 100644 old.txt "an old hostbox line${nl}short$nl"
@@ -544,7 +554,9 @@ else
 	status=$?
 	check "a commit in a worktree with a listed word is refused" exits 1
 	check "  it names the line" has "private-check: notes.txt:1 holds a private word: ssh to <private>"
-	check "  it finds the list" lacks "the check is off"
+	if real_only "a commit in a worktree: it finds the list"; then
+		check "  it finds the list" lacks "the check is off"
+	fi
 
 	for fault in broken no-diff; do
 		fresh
@@ -562,6 +574,13 @@ else
 	check "a machine with no list passes" exits 0
 	check "  it says that the check is off" has "the check is off"
 	PRIVATE_WORDS=$dir/words
+
+	printf 'raise SystemExit("private-check stopped")\n' > "$dir/org/scripts/private-check"
+	fresh
+	stage 100644 notes.txt "fine$nl"
+	commit
+	check "a commit whose private-check failed is refused" exits 1
+	check "  it shows the check's own words" has "private-check stopped"
 
 	rm "$dir/org/scripts/private-check"
 	fresh
