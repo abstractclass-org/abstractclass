@@ -29,7 +29,7 @@ export async function annotatedFromStore(id: string, manifest: Manifest | null):
   if (!stored) throw new Error(`This browser has no game ${id}.`);
   const { network, visits } = settingsFor(stored.game, loadEngine()), record = stored.record;
   return fromStore({
-    game: enclosure, id, moves: record.moves, komi: record.komi,
+    game: enclosure, id, moves: record.moves, komi: record.komi, start: stored.start,
     // The book's values, as the review takes them (the stages did not search those positions), and the stored results.
     // Where the review takes no book (at a komi, design 24), the export makes none: siteBook() starts to load its
     // index.

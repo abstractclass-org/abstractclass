@@ -30,7 +30,7 @@ export async function annotatedFromStore(id: string, manifest: Manifest | null):
   if (!stored) throw new Error(`This browser has no game ${id}.`);
   const { network, visits } = settingsFor(stored.game, loadEngine()), record = stored.record;
   return fromStore({
-    game: blueprints, id, moves: record.moves, komi: record.komi,
+    game: blueprints, id, moves: record.moves, komi: record.komi, start: stored.start,
     // A record whose capture marks the rules refuse: the review says why, and so does the export
     open: async (g, v, search, model) => {
       const problem = await openStored(g, record, v, search, model);
