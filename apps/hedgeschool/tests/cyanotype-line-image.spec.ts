@@ -398,24 +398,26 @@ test("the field's edge cuts no number of a line, 390 wide", async ({ page }) => 
   await expect.poll(() => fieldNumbers(page), "the line's numbers").toEqual(["1 on -45,-4", "2 on -45,-9"]);
 });
 
-for (const [width, height] of [[1376, 952], [390, 844]]) test(`a candidate's note covers no mark, ${width} wide`, async ({ page }) => {
-  test.setTimeout(180_000);
-  // The 13th candidate has no line, so that the ranks stay. A note at the side of its hex lies over three of them
-  await openRanks(page, width, height, 101);
-  const rank = (await marksOnField(page)).find(m => m.name === "13")!;
-  await page.mouse.move(rank.x, rank.y);
-  const note = page.locator(".field > div", { hasText: "0.0% · −20.2" });
-  await expect(note, "the note").toBeVisible();
-  const box = (await note.boundingBox())!, field = (await page.locator(".field > svg").first().boundingBox())!;
-  const marks = await marksOnField(page), covered = marks.filter(({ x, y, w }) =>
-    x + w / 2 > box.x && x - w / 2 < box.x + box.width && y + w / 2 > box.y && y - w / 2 < box.y + box.height);
-  expect(marks.length, "the marks that show with the note").toBeGreaterThan(9);
-  expect(covered.map(m => m.name), "the marks under the note").toEqual([]);
-  expect(box.x, "the note's left edge").toBeGreaterThanOrEqual(field.x);
-  expect(box.x + box.width, "the note's right edge").toBeLessThanOrEqual(field.x + field.width);
-  const own = marks.find(m => m.name === "13")!;
-  expect(box.x <= own.x && own.x <= box.x + box.width, "the note is above or below its mark").toBe(true);
-});
+for (const [width, height, name, text] of [[1376, 952, "7", "−1.3% · −4.2"], [390, 844, "11", "−1.4% · −6.8"]] as const)
+  test(`a candidate's note covers no mark, ${width} wide`, async ({ page }) => {
+    test.setTimeout(180_000);
+    // The candidate has no line, so that the ranks stay. A note at the side of its hex lies over other ranks, and so does
+    // one right over the middle of its mark
+    await openRanks(page, width, height, 8);
+    const rank = (await marksOnField(page)).find(m => m.name === name)!;
+    await page.mouse.move(rank.x, rank.y);
+    const note = page.locator(".field > div", { hasText: text });
+    await expect(note, "the note").toBeVisible();
+    const box = (await note.boundingBox())!, field = (await page.locator(".field > svg").first().boundingBox())!;
+    const marks = await marksOnField(page), covered = marks.filter(({ x, y, w }) =>
+      x + w / 2 > box.x && x - w / 2 < box.x + box.width && y + w / 2 > box.y && y - w / 2 < box.y + box.height);
+    expect(marks.length, "the marks that show with the note").toBeGreaterThan(9);
+    expect(covered.map(m => m.name), "the marks under the note").toEqual([]);
+    expect(box.x, "the note's left edge").toBeGreaterThanOrEqual(field.x);
+    expect(box.x + box.width, "the note's right edge").toBeLessThanOrEqual(field.x + field.width);
+    const own = marks.find(m => m.name === name)!;
+    expect(box.x <= own.x && own.x <= box.x + box.width, "the note is above or below its mark").toBe(true);
+  });
 
 /** The table's row of the chosen candidate, whose line stays on the board. */
 const chosen = (page: Page) => tableBox(page).locator("tbody tr[class*='inset_3px']");
