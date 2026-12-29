@@ -50,8 +50,8 @@
     from "@abstractclass/review/notes.ts";
   import { viewHexes } from "../review/blueprintsMap.ts";
   import { Presses } from "./presses.ts";
-  import { dotRadius, inMark, labelAndRankMarks, MARK_MIN, markPlaces, numberMarks, outlineAt, RANK_R, type Mark, type MarkPlace }
-    from "./stack.ts";
+  import { dotRadius, inMark, labelAndRankMarks, MARK_MIN, markPlaces, notePlace, numberMarks, outlineAt, RANK_R, type Mark,
+           type MarkPlace } from "./stack.ts";
   import { clamp, fit, fitAround, pan, pinch, toArea, toPlane, viewBox, zoomAt, type Rect, type Size, type View } from "./view.ts";
   import { FIELD_GAP, FIRST_PLACE, FIRST_SIZE, fitWithPanel, handleSide, handsOf, HANDS_GAP, PANEL_GRIP, PANEL_PAD, panelRect,
            panelSizeIn, placeAt, resized, UNDER_HAND, ZOOM_BUTTONS, ZOOM_WIDTH,
@@ -625,13 +625,24 @@
   const shownNotes = $derived(sketchNote ? [...notes, sketchNote] : markedNotes ?? notes);
   const drawing = $derived(sketchNote ? notes.length : -1); // the index of the note being drawn in shownNotes
 
-  /** The place of a candidate's note, in the area's pixels: beside its anchor hex, or beside its rank where that shows
-   *  beside its hex, so that the note does not cover it. On the right, or on the left near the area's right edge. */
-  const noteAt = (name: string, anchor: Hex) => {
-    const rank = showCandidates ? fieldMarks.ranks.find(r => r.c.name === name)?.at : null, beside = rank?.from ? rank : null;
-    const [x, y] = toArea(view, field, ...(beside ? [beside.x, beside.y] as const : center(anchor)));
-    return { x, y, left: x > field.width * 0.6, gap: beside ? beside.r * view.scale + 3 : 0.9 * view.scale };
-  };
+  /** The place of the note of the candidate under the pointer, by its upper left corner in the field's pixels (stack.ts,
+   *  notePlace). The candidate's mark is its rank, or the first number of its line where the line shows in the ranks' place. */
+  let noteSize = $state.raw<Size>({ width: 0, height: 0 });
+  const noteAt = $derived.by(() => {
+    if (hovered?.move.type !== "place" || !hovered.note) return null;
+    const anchor = hovered.move.at, first = drawnAnchors[0], { labels, ranks } = fieldMarks;
+    const onScreen = ({ x, y, r }: MarkPlace, square = false) => {
+      const [px, py] = toArea(view, field, x, y);
+      return { x: px, y: py, r: r * view.scale, square };
+    };
+    const [x, y] = center(anchor);
+    const own = !drawn.length ? ranks.find(m => m.c.name === hovered.name)?.at
+      : first && sameHex(first, anchor) ? numbers[0] : null;
+    const others = drawn.length ? numbers.flatMap(at => (at && at !== own ? [onScreen(at)] : []))
+      : [...labels.map(l => onScreen(l.at)), ...ranks.flatMap(m => (m.at === own ? [] : [onScreen(m.at, true)]))];
+    const dot = own?.from ? onScreen({ x, y, r: dotRadius(view.scale), from: null }) : null;
+    return notePlace(onScreen(own ?? { x, y, r: 0.9, from: null }, !drawn.length), others, noteSize, sight, dot);
+  });
   // The zoom's buttons: two steps double the scale.
   const zoomBy = (factor: number) => { manual = zoomAt(view, field, factor, field.width / 2, field.height / 2); };
   const TOOL = ["grid size-(--zoom-size) place-items-center rounded-md border border-line bg-panel/90 p-0",
@@ -950,14 +961,14 @@
       </svg>
 
       <!-- Number 1's note gives its own values, the others' notes their difference from number 1. -->
-      {#if hovered?.move.type === "place" && hovered.note}
-        {@const n = noteAt(hovered.name, hovered.move.at)}
-        <div class={["pointer-events-none absolute -translate-y-1/2 rounded-md border px-2 py-0.5 text-[13px] leading-[normal]",
+      {#if hovered && noteAt}
+        <div bind:offsetWidth={null, width => { noteSize = { ...noteSize, width: width ?? 0 }; }}
+             bind:offsetHeight={null, height => { noteSize = { ...noteSize, height: height ?? 0 }; }}
+             class={["pointer-events-none absolute rounded-md border px-2 py-0.5 text-[13px] leading-[normal]",
                      "whitespace-nowrap text-ink", hovered.rank === 1
                        ? "border-(--engine) bg-[color-mix(in_srgb,var(--engine)_35%,var(--panel))] font-semibold"
                        : "border-line bg-panel"]}
-             style:left="{n.left ? undefined : n.x + n.gap}px"
-             style:right="{n.left ? field.width - n.x + n.gap : undefined}px" style:top="{n.y}px">{hovered.note}</div>
+             style:left="{noteAt[0]}px" style:top="{noteAt[1]}px">{hovered.note}</div>
       {/if}
       {#if readout}
         <div class="pointer-events-none absolute top-1.5 left-1.5 rounded bg-panel/85 px-1.5 py-px font-mono text-xs leading-[normal] text-ink">

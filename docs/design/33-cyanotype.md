@@ -883,9 +883,15 @@ build). The decision log gives the measurements that led to each choice.
      take the hex that its short line leads to, not the hex under the mark. The whole mark takes the press. A press on a
      rank finds that rank's own candidate, also where a better candidate has its rank on the same hex. While a line
      hides the ranks, the rank under the pointer keeps its place for the pointer, so that its line stays. The rank of
-     the chosen candidate keeps its place for a press, so that a second tap at the same place takes its line off. While
-     the ranks show, the note of a candidate's win chance stands beside its rank there. The right button's drag with
-     Shift marks the hexes that it goes across, also under a mark. The numbers of a line take no press.
+     the chosen candidate keeps its place for a press, so that a second tap at the same place takes its line off.
+     The right button's drag with Shift marks the hexes that it goes across, also under a mark. The numbers of a line
+     take no press.
+   - **The note of a candidate's win chance stands above its mark** (`notePlace`), or below it where there is no room.
+     The mark is the candidate's rank, or the first number of its line while the line hides the ranks. The note stays
+     inside the field's width and never covers its own mark. Where another mark is in its way, it moves to a side, but
+     not past the middle of its own mark, and then farther up or down, by less than its height. Where no place is
+     free, it covers the fewest marks. In the stored reviews, 24 of 1,501 candidates then have a note over another
+     mark on a phone, and 8 on a desktop. A note beside its mark covered one at 406 and 248.
    - **The player's own move goes over the marks:** its dots and its footprint are over the labels and the ranks, and so
      is the hint's ring. A mark of 14 pixels covers cells round its own, and the player must see where the move can go.
      So the pointer and a press take the hex under the pointer while the player has begun a move.
