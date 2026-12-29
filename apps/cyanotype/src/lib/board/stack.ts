@@ -205,22 +205,26 @@ export function coversMark(b: Rect, { x, y, r, square }: ScreenMark): boolean {
   return square ? Math.max(dx, dy) < r : Math.hypot(dx, dy) < r;
 }
 /** The place of a candidate's note of the size `note` (design 33, "The board's numbers"): its upper left corner, in the
- *  field's pixels. It stands right above its mark `own`, or else right below it, inside the field's width and never on the
- *  mark: over the mark's middle, or as little to a side as keeps it off the `others`, but never past that middle. Where
- *  neither is free, it goes farther off, by less than its height. Where no place is free, it takes the first one that
- *  covers the fewest marks, then not `dot`, the mark's own dot on its hex. A place under what lies over the field (`over`),
- *  or past the field's top or foot, comes last. */
-export function notePlace(own: ScreenMark, others: readonly ScreenMark[], note: Size, { field, over }: Pick<Sight, "field" | "over">,
-                          dot: ScreenMark | null = null): Point {
+ *  field's pixels. It stands above its mark `own` or below it, inside the field's width and never on the mark: over the
+ *  mark's middle, or as little to a side as keeps it off the `others` and the move's own `cells`, but never past that
+ *  middle. It takes the nearest such place, above first, and looks less than its own height past the mark, or past the
+ *  move's cells where they reach farther. Where no place is free, it covers the fewest marks, then the fewest cells. A
+ *  place under what lies over the field (`over`), or past the field's top or foot, comes last. */
+export function notePlace(own: ScreenMark, others: readonly ScreenMark[], cells: readonly ScreenMark[], note: Size,
+                          { field, over }: Pick<Sight, "field" | "over">): Point {
   const { width, height } = note, most = Math.max(NOTE_INSET, field.width - NOTE_INSET - width);
+  const top = own.y - own.r, foot = own.y + own.r;
+  const above = height + Math.max(0, ...cells.map(c => top - (c.y - c.r)));
+  const below = height + Math.max(0, ...cells.map(c => c.y + c.r - foot));
   let best: Point = [0, 0], least = Infinity;
-  for (let gap = NOTE_GAP; gap <= Math.max(NOTE_GAP, height); gap += NOTE_STEP)
-    for (const y of [own.y - own.r - gap - height, own.y + own.r + gap])
+  for (let gap = NOTE_GAP; gap <= Math.max(NOTE_GAP, above, below); gap += NOTE_STEP)
+    for (const y of [...(gap <= above ? [top - gap - height] : []), ...(gap <= below ? [foot + gap] : [])])
       for (let d = 0; d <= width / 2; d += 2) for (const side of d ? [1, -1] : [1]) {
         const x = clamp(own.x + side * d - width / 2, NOTE_INSET, most), at = { x, y, width, height };
         const hidden = y < 0 || y + height > field.height
           || over.some(o => x < o.x + o.width && o.x < x + width && y < o.y + o.height && o.y < y + height);
-        const cost = (hidden ? 1e6 : 0) + 2 * others.filter(o => coversMark(at, o)).length + (dot && coversMark(at, dot) ? 1 : 0);
+        const covered = (marks: readonly ScreenMark[]) => marks.filter(m => coversMark(at, m)).length;
+        const cost = (hidden ? 1e6 : 0) + 1000 * covered(others) + covered(cells);
         if (cost < least) { least = cost; best = [x, y]; }
         if (!cost) return best;
       }
