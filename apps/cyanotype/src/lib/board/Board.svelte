@@ -627,21 +627,21 @@
 
   /** The place of the note of the candidate under the pointer, by its upper left corner in the field's pixels (stack.ts,
    *  notePlace). The candidate's mark is its rank, or the first number of its line where the line shows in the ranks' place. */
-  let noteSize = $state.raw<Size>({ width: 0, height: 0 });
+  let noteWidth = $state(0), noteHeight = $state(0);
   const noteAt = $derived.by(() => {
     if (hovered?.move.type !== "place" || !hovered.note) return null;
     const { at: anchor, footprint } = hovered.move, first = drawnAnchors[0], { labels, ranks } = fieldMarks;
-    const onScreen = ({ x, y, r }: MarkPlace, square = false) => {
+    const onScreen = ({ x, y, r }: Omit<MarkPlace, "from">, square = false) => {
       const [px, py] = toArea(view, field, x, y);
       return { x: px, y: py, r: r * view.scale, square };
     };
-    const cellAt = (hex: Hex): MarkPlace => { const [x, y] = center(hex); return { x, y, r: 1, from: null }; };
+    const cellAt = (hex: Hex) => { const [x, y] = center(hex); return { x, y, r: 1 }; };
     const own = !drawn.length ? ranks.find(m => m.c.name === hovered.name)?.at
       : first && sameHex(first, anchor) ? numbers[0] : null;
     const others = drawn.length ? numbers.flatMap(at => (at && at !== own ? [onScreen(at)] : []))
       : [...labels.map(l => onScreen(l.at)), ...ranks.flatMap(m => (m.at === own ? [] : [onScreen(m.at, true)]))];
     return notePlace(onScreen(own ?? cellAt(anchor), !drawn.length), others, footprint.map(s => onScreen(cellAt(s.hex))),
-                     noteSize, sight);
+                     { width: noteWidth, height: noteHeight }, sight);
   });
   // The zoom's buttons: two steps double the scale.
   const zoomBy = (factor: number) => { manual = zoomAt(view, field, factor, field.width / 2, field.height / 2); };
@@ -962,8 +962,7 @@
 
       <!-- Number 1's note gives its own values, the others' notes their difference from number 1. -->
       {#if hovered && noteAt}
-        <div bind:offsetWidth={null, width => { noteSize = { ...noteSize, width: width ?? 0 }; }}
-             bind:offsetHeight={null, height => { noteSize = { ...noteSize, height: height ?? 0 }; }}
+        <div bind:offsetWidth={noteWidth} bind:offsetHeight={noteHeight}
              class={["pointer-events-none absolute rounded-md border px-2 py-0.5 text-[13px] leading-[normal]",
                      "whitespace-nowrap text-ink", hovered.rank === 1
                        ? "border-(--engine) bg-[color-mix(in_srgb,var(--engine)_35%,var(--panel))] font-semibold"
