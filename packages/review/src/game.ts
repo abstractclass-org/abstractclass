@@ -191,6 +191,9 @@ export interface BoardProps<G extends ViewTypes> {
   // it, as it lights the candidate under its own pointer
   pointed: G["move"] | null;
   line: LineMove<G>[] | null; // a line from the position, as far as drawn, numbered from 1
+  // The whole of that line, also the moves not drawn yet: a board can then keep the note of a candidate's win chance clear
+  // of every number from the start, so that the note stands still while the line is drawn
+  wholeLine?: LineMove<G>[] | null;
   lineShape: "circle" | "triangle"; // the line's numbers: in circles, or in warning triangles (the threat)
   preview: G["move"] | null; // a move shown faintly: the candidate pointed at, or the move that → plays at a fork
   previewPlayer: Player;

@@ -3359,6 +3359,7 @@
           candidates={previewing ? [] : numbers.candidates}
           pointed={previewing ? null : numbers.pointed}
           line={branchPreview ? previewLine : movePreview ? null : drawnLine}
+          wholeLine={branchPreview ? branchPreview.edges : movePreview ? null : line}
           lineShape={!previewing && threatShown ? "triangle" : "circle"}
           oncandidateclick={numbers.click}
           oncandidatedblclick={numbers.dblclick}
