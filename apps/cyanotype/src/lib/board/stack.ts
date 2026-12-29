@@ -169,6 +169,11 @@ export function markPlaces(marks: readonly (Mark | null)[], { view, field, over 
 export const numberMarks = (anchors: readonly (Hex | null)[]): (Mark | null)[] =>
   anchors.map((hex, i) => hex && { hex, r: DISC.r, held: true, at: r => discAt(anchors, i, r)! });
 
+/** The token of the colour of a label's short line and its dot (design 33, "The board's numbers"): the label's ink, or a
+ *  darker one of its hue where the ink is under 3:1 on the light board. */
+export const labelLine = (label: string): string =>
+  ({ good: "--good-line", inaccuracy: "--sign-yellow" } as Record<string, string>)[label] ?? `--${label}`;
+
 /** A quality label's radius, and its place from its hex's middle, at the upper right corner. */
 export const LABEL = { r: 0.62, dx: 0.75, dy: -0.55 } as const;
 /** Half the width of a candidate's rank, a square in the middle of its hex. */
