@@ -11,10 +11,13 @@
 // only says to click again when the game is over: a watcher's view would take the board from the player. A
 // strategyjam.org page holds every move, while the game goes on too.
 //
-// In meaf.us's history list, both tools put a button beside each game (@abstractclass/import's historyButtons.ts).
+// In the history lists of both sites, both tools put a button beside each game (@abstractclass/import's
+// historyButtons.ts). meaf.us's row opens its game in the same document (meafRows), and strategyjam.org's has a link to
+// the game's page (@abstractclass/import's jamRows.ts).
 import { HEAD_COAT, HEAD_SILHOUETTE, HEAD_VIEWBOX } from "#lib/collie.ts";
 import { bookmarkletHref as href, bookmarkletScript as script } from "@abstractclass/import/bookmarklet.ts";
 import type { Tool } from "@abstractclass/import/importHash.ts";
+import { jamRows } from "@abstractclass/import/jamRows.ts";
 import type { Found, HistoryRow } from "@abstractclass/import/pageCode.ts";
 import { FIXED_PLACE, userscriptHeader as header, userscriptSource as source, type ButtonPlace,
          type UserscriptSite } from "@abstractclass/import/userscript.ts";
@@ -26,7 +29,8 @@ import { jamRecord } from "./strategyjam.ts";
 import { findJamGame, jamShownMove } from "./strategyjamPage.ts";
 
 /** The functions that `read` and `rows` reach through their page: each self-contained. */
-const PAGE = { findGame, missingMoves, explain, watcherUrl, shownMove, meafRecord, meafRows, findJamGame, jamShownMove, jamRecord };
+const PAGE = { findGame, missingMoves, explain, watcherUrl, shownMove, meafRecord, meafRows, findJamGame, jamShownMove, jamRecord,
+               jamRows };
 
 /** Reads the player's page on a click (@abstractclass/import's pageCode.ts): a strategyjam.org game, or a meaf.us
  *  game, or why it has none. Self-contained: it reaches the other functions through `page`. */
@@ -34,8 +38,8 @@ function read(page: typeof PAGE, tool: Tool, click: string, origin: string): Fou
   const site = location.hostname;
   if (site === "strategyjam.org") {
     const game = page.findJamGame();
-    if (typeof game === "string") return { say: page.explain(game, click, origin, site) };
-    return { id: game.page, record: () => page.jamRecord(game), at: page.jamShownMove() };
+    if (typeof game === "string") return { say: page.explain(game, click, origin, site), last: game === "login" };
+    return { id: game.page, record: () => page.jamRecord(game), at: page.jamShownMove(), empty: !game.history.length };
   }
   const game = page.findGame();
   if (!game) return { say: page.explain("none", click, origin, site) };
@@ -51,10 +55,10 @@ function read(page: typeof PAGE, tool: Tool, click: string, origin: string): Fou
            empty: !game.moveHistory.length };
 }
 
-/** The games of the history list that the page shows, for the buttons (@abstractclass/import's pageCode.ts): meaf.us's.
- *  Self-contained, as `read`. */
+/** The games of the history list that the page shows, for the buttons (@abstractclass/import's pageCode.ts): meaf.us's,
+ *  or strategyjam.org's of Enclosure. Self-contained, as `read`. */
 function rows(page: typeof PAGE): HistoryRow[] {
-  return location.hostname === "meaf.us" ? page.meafRows() : [];
+  return location.hostname === "meaf.us" ? page.meafRows() : location.hostname === "strategyjam.org" ? page.jamRows("enclosure") : [];
 }
 
 /** The page code that the tools carry. */
@@ -68,10 +72,12 @@ export const USERSCRIPT_NAME = "Review in Hedge School";
  *  scrolls, and in a wide one the board can fill the height between the menu and the panel. So there the button ends
  *  the move list's legend ("can be cut", "can't be cut yet"), to the right, in a row of its own if the legend fills
  *  its row, and it scrolls with the panel. meaf.us changes its views without loading a page, so there the button
- *  shows while the page shows a board. */
+ *  shows while the page shows a board. The userscript also runs on strategyjam.org's page with the lobby and the history
+ *  list, where no button shows (`path`). */
 const BUTTON_PLACES: Record<string, ButtonPlace> = {
   "meaf.us": { css: FIXED_PLACE, shows: "svg.board" },
-  "strategyjam.org": { css: "display: block; margin-left: auto; order: 99; align-self: center; --size: 36px", into: ".enc-legend" },
+  "strategyjam.org": { css: "display: block; margin-left: auto; order: 99; align-self: center; --size: 36px", into: ".enc-legend",
+                       path: "/enclosure/game/" },
 };
 
 /** The school's collie, the head alone, for the button and for Tampermonkey's lists. */
@@ -83,7 +89,7 @@ const SITE: UserscriptSite<typeof PAGE_CODE> = {
   name: "Hedge School", toolName: USERSCRIPT_NAME, id: "hedge-school", icon: svg, places: BUTTON_PLACES,
   description: "Opens the meaf.us or strategyjam.org game on screen in Hedge School, to review it or to analyze it on the board. Reads the game from the page: no request to the game's site, nothing from your login.",
   author: COPYRIGHT_HOLDER, homepage: "https://yhkao.com",
-  matches: ["https://meaf.us/sst1/*", "https://strategyjam.org/enclosure/game/*"],
+  matches: ["https://meaf.us/sst1/*", "https://strategyjam.org/enclosure/*"], // the second has the history list too
   page: PAGE_CODE,
 };
 

@@ -5,6 +5,9 @@
 // carry them as text: one object of them, by name, which the tool's own code takes as its argument.
 import type { Tool } from "./importHash.ts";
 
+/** Opens a game on the import page: its record (Found), and the position that the page shows. */
+export type OpenGame = (record: () => string, at: string) => void;
+
 /** What a site's page code finds on a click:
  *  - a game: an `id` that names it, its record (`record`, which throws an Error whose message tells the player what is
  *    wrong), and the position that the page shows (`at`), as the game's moves before it, or "" when the page does not
@@ -12,11 +15,15 @@ import type { Tool } from "./importHash.ts";
  *    page does not say so. A tool that waits for a game that has moves then waits on;
  *  - else what to tell the player (`say`). When the page lacks the game's moves and another address of the game has
  *    them (`reload`: Hedge School's meaf.us watcher's view), the tool then loads that address, and the userscript opens
- *    the game once its moves come. */
-export type Found = { id: string; record: () => string; at: string; empty?: boolean } | { say: string; reload?: { url: string; id: string } };
+ *    the game once its moves come. `last`: the page will not get the game by itself, so a tool that waits for it stops
+ *    and shows the message (strategyjam.org's page for a player who is not logged in). */
+export type Found = { id: string; record: () => string; at: string; empty?: boolean }
+  | { say: string; reload?: { url: string; id: string }; last?: boolean };
 
-/** A game in a site's history list, for a button beside it (historyButtons.ts). */
-export interface HistoryRow {
+/** A game in a site's history list, for a button beside it (historyButtons.ts), with the site's own way to the game. */
+export type HistoryRow = RowParts & (RowPress | RowLink);
+
+interface RowParts {
   /** The site's own element for the game, its button or its link. Our button is a sibling after it, before the next
    *  element of its kind. */
   row: HTMLElement;
@@ -25,10 +32,24 @@ export interface HistoryRow {
    *  button its room, and the names lose none. On a site that wraps the names, none: the button is at the row's right
    *  end in each window. */
   under?: HTMLElement;
+  /** Whether the row is alone in a flex box of the site's, which our button then joins, in the page's flow and with no
+   *  size of its own there. So it moves with its row, also in a list that scrolls in a box of its own. Without it, the
+   *  button is out of the flow, at coordinates of the box that holds the list. */
+  flow?: boolean;
+}
+
+/** A row that opens its game in the list's own document. */
+export interface RowPress {
   /** Presses the site's own row, so that the site's page opens the game in this document, and gives the game's id, as
    *  `read` gives it, or "" when no game opened. The page's address is the game's when it returns, and stays so while
    *  the game shows: a change of it ends the wait for the moves, as the player went on. */
   press(): string;
+}
+
+/** A row whose game has a page of its own, on the list's own site: our button opens it in a new tab. */
+export interface RowLink {
+  url: string; // the game's page. Its address may get another query or hash while it loads, and no other path
+  id: string; // the game's id, as `read` gives it on that page
 }
 
 /** A site's page code, the object `P`: functions, each a function declaration or an arrow function (a method's text is
@@ -47,6 +68,17 @@ export interface AnyPageCode extends PageCode<AnyPageCode> {}
 /** A page code as the text of an object, for a tool's script. */
 export const pageCodeText = <P extends PageCode<P>>(code: P) =>
   `{ ${Object.entries(code).map(([name, f]) => `${name}: ${f}`).join(", ")} }`;
+
+/** Gives a tool's OpenGame: `name` is the site's, `v` the tool's version, `tell` shows why a record cannot be written,
+ *  and `go` opens the import page's address. Self-contained: the tools carry its source. */
+export function gameOpener(name: string, tool: Tool, origin: string, v: string, tell: (text: string) => void,
+                           go: (url: string) => void): OpenGame {
+  return (record, at) => {
+    let text: string;
+    try { text = record(); } catch (e) { tell(`${name}: ` + (e as Error).message); return; }
+    go(origin + "/import#" + new URLSearchParams({ tool, v, site: location.hostname, at, record: text }));
+  };
+}
 
 /** How long a tool waits for a game's moves, once the page that loads them shows. */
 export const WAIT_MS = 30000;

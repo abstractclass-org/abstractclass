@@ -40,11 +40,13 @@
   </div>
 </div>
 <script>
-  // A stand-in of the rules module: it counts the moves that it plays, and gives no result, as the game goes on.
-  const rules = { id: "enclosure", version: 1, play: state => ({ ply: state.ply + 1 }),
+  // A stand-in of the rules module: it plays each move as nothing, and gives no result, as the game goes on.
+  const rules = { id: "enclosure", version: 1, play: state => state,
                   observe: () => ({ scores: [0, 0], result: null }) };
   const state = {
-    seats: ["alder_test", "birch_test"], initial: { ply: 0 }, view: null,
+    seats: ["alder_test", "birch_test"], view: null,
+    initial: { turn: 0, actionsTaken: 0, actionsLeft: 1, scores: [0, 0], segments: [ // the standard start
+      [{ from: [0, 9], to: [3, 9], invincible: false }], [{ from: [15, 9], to: [18, 9], invincible: false }]] },
     clock: { startedAt: Date.UTC(2026, 9, 17, 14, 0) },
     history: [
       "a10-a7", "s10-q9", "p10-q8", "a7-d10", "a7-c4", "p10-s12", "q9-p6", "d10-d9", "a7-c7"

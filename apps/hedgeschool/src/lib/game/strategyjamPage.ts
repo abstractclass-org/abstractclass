@@ -46,7 +46,8 @@ export function findJamGame(): JamGame | JamMissing {
   let end: ReturnType<Rules["observe"]> | null = null;
   try { end = rules.observe(s.history.reduce((state, move) => rules.play(state, move), s.initial), 0); } catch { /* no scores */ }
   return {
-    page: location.origin + location.pathname, rules: rules.id, version: rules.version, seats: s.seats, history: s.history,
+    page: location.origin + location.pathname, rules: rules.id, version: rules.version, seats: s.seats, initial: s.initial,
+    history: s.history,
     scores: end && Array.isArray(end.scores) ? end.scores : null,
     // As the page reads the result: the view's while it plays, else the site's, else the rules'.
     result: (s.view && s.view.result) || s.result || (end && end.result) || null,

@@ -20,7 +20,7 @@ test("the userscript's header names the script, its author, its pages, its right
   assert.deepEqual(meta("author"), ["Yshan"]);
   assert.deepEqual(meta("homepage"), ["https://yhkao.com"]);
   assert.deepEqual(meta("homepageURL"), []);
-  assert.deepEqual(meta("match"), ["https://meaf.us/sst1/*", "https://strategyjam.org/enclosure/game/*"]);
+  assert.deepEqual(meta("match"), ["https://meaf.us/sst1/*", "https://strategyjam.org/enclosure/*"]);
   assert.deepEqual(meta("sandbox"), ["raw"]);
   assert.deepEqual(meta("grant").sort(), ["GM_openInTab", "GM_registerMenuCommand"]);
   assert.deepEqual(meta("updateURL"), [`${ORIGIN}/hedge-school.meta.js`]); // the header alone, for a small check

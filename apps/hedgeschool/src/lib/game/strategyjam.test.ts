@@ -15,8 +15,11 @@ const games: { whole: Played; passes: Played & { at: number[] } } =
   JSON.parse(readFileSync(new URL("../mock/strategyjam-games.json", import.meta.url), "utf8"));
 const PAGE = "https://strategyjam.org/enclosure/game/abc123";
 const STARTED = Date.UTC(2026, 9, 17, 14, 0);
+/** The first position that `setup` gives in each saved copy of the site's rules module (2026-10-17 to 2026-11-05). */
+const START = { turn: 0, actionsTaken: 0, actionsLeft: 1, scores: [0, 0], segments: [
+  [{ from: [0, 9], to: [3, 9], invincible: false }], [{ from: [15, 9], to: [18, 9], invincible: false }]] };
 const game = (played: Played, more: Partial<JamGame> = {}): JamGame => ({
-  page: PAGE, rules: "enclosure", version: 1, seats: ["alice", "bob"], history: played.history, scores: played.scores,
+  page: PAGE, rules: "enclosure", version: 1, seats: ["alice", "bob"], initial: START, history: played.history, scores: played.scores,
   result: played.result, startedAt: STARTED, ...more,
 });
 
@@ -72,6 +75,18 @@ test("a game of other rules, of another version, or with no moves is refused", (
   assert.throws(() => jamRecord(game(games.whole, { history: ["a10-t10"] })), /move 1 is not an edge/);
 });
 
+test("a game from another start is refused, and the ends of an edge have no order", () => {
+  const [first, second] = START.segments, turned = [{ ...first[0], from: first[0].to, to: first[0].from }];
+  assert.ok(jamRecord(game(games.whole, { initial: { ...START, segments: [turned, second] } })));
+  const moved = [{ ...second[0], to: [18, 10] }];
+  for (const initial of [
+    { ...START, segments: [second, first] }, { ...START, segments: [first, moved] }, { ...START, segments: [[...first, ...moved], second] },
+    { ...START, segments: [first, []] }, { ...START, turn: 1 }, { ...START, actionsLeft: 2 }, { n: 0 }, {}, null, undefined,
+  ])
+    assert.throws(() => jamRecord(game(games.whole, { initial })),
+                  { message: "this game starts from another position. Hedge School reviews only games from the standard start." });
+});
+
 /** A strategyjam.org game page, as the reader sees it: `stage` stands for the `.stage` element, or null for none. */
 function page(stage: object | null) {
   const url = new URL(PAGE + "?tab=moves");
@@ -88,11 +103,11 @@ const stage = (props: object, other: object | null = null) => {
 /** A rules module that counts the moves it plays, and gives the played game's scores and result at its end. */
 const rules = (played: Played) => ({
   id: "enclosure", version: 1,
-  play: (state: { n: number }) => ({ n: state.n + 1 }),
-  observe: (state: { n: number }) => (state.n === played.history.length ? { scores: played.scores, result: played.result } : { scores: [0, 0], result: null }),
+  play: (state: { n?: number }) => ({ n: (state.n ?? 0) + 1 }),
+  observe: (state: { n?: number }) => (state.n === played.history.length ? { scores: played.scores, result: played.result } : { scores: [0, 0], result: null }),
 });
 const state = (played: Played, more: object = {}) =>
-  ({ seats: ["alice", "bob"], initial: { n: 0 }, history: played.history, clock: { startedAt: STARTED }, view: null, ...more });
+  ({ seats: ["alice", "bob"], initial: START, history: played.history, clock: { startedAt: STARTED }, view: null, ...more });
 
 test("the reader takes the page's game, with the scores and the result from the page's rules module", () => {
   page(stage({ game: { rules: rules(games.whole) }, state: state(games.whole), status: "archived" }));

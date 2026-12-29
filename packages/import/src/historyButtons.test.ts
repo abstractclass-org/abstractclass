@@ -95,7 +95,12 @@ interface PageState {
   list: El; root: El; view: number; under: El | null; address: string; broken: string;
   game: { id: string; moves: number; counted?: boolean } | null;
   resized: (() => void)[]; did: string[]; pressed: string[];
+  link: boolean; // each row has a link to its game's page, in place of a press
+  opened: string[]; // the addresses of the new tabs
+  tab: Tab | null; // what the browser gives for the next one: null when it blocks it
 }
+/** A new tab, as the list's page sees it. Its `eval` runs in the test's own page, whose address the test then sets. */
+interface Tab { closed: boolean; location: { origin: string; pathname: string }; document: { readyState: string }; eval(code: string): void }
 let state: PageState;
 /** The page's elements change. */
 const changed = () => { Watch.changed(); rest(); };
@@ -103,8 +108,9 @@ const resize = (view: number) => { state.view = view; for (const run of state.re
 
 const row = (name: string) => Object.assign(new El("a"), { title: name });
 const code = {
-  read(_page: AnyPageCode, _tool: Tool, click: string): Found {
+  read: function (_page: AnyPageCode, _tool: Tool, click: string): Found { // a new tab gets its text
     const game = state.game;
+    if (state.address.endsWith("/login")) return { say: "Log in.", last: true };
     if (!game || (!game.moves && game.counted !== false)) return { say: `No game. Click ${click}.` };
     return { id: game.id, record: () => `the record of ${game.id}`, at: "3", empty: !game.moves };
   },
@@ -112,7 +118,7 @@ const code = {
     if (state.broken === site) throw new Error("a part of the list is not there");
     return state.list.children.filter(el => el.localName === "a").map(el => ({
       row: el, players: [el.title, "birch"], ...(state.under && { under: state.under }),
-      press() { state.pressed.push(el.title); state.address = `?game=${el.title}`; return el.title === "none" ? "" : el.title; },
+      ...(state.link ? { url: `https://play.example/game/${el.title}?from=list`, id: el.title } : { press() { state.pressed.push(el.title); state.address = `?game=${el.title}`; return el.title === "none" ? "" : el.title; } }),
     }) as unknown as HistoryRow);
   },
 };
@@ -125,18 +131,22 @@ const OTHER = { ...SITE, id: "verse", name: "Verse", toolName: "Open in Verse",
 beforeEach(() => {
   const list = new El("div");
   list.append(row("alder"), row("cedar"));
-  state = { list, root: new El("html"), view: 1000, under: null, address: "", game: null, broken: "", resized: [], did: [], pressed: [] };
+  state = { list, root: new El("html"), view: 1000, under: null, address: "", game: null, broken: "", resized: [], did: [], pressed: [],
+            link: false, opened: [], tab: null };
   Watch.all.clear();
   Object.defineProperty(globalThis, "innerWidth", { get: () => state.view, configurable: true });
   mock.timers.reset();
   mock.timers.enable({ apis: ["setInterval", "Date"] });
   Object.assign(globalThis, {
+    did: state.did, state, // for the code of a new tab, which has nothing of this file
     document: { documentElement: state.root, body: new El("body"),
                 createElement: (tag: string) => new El(tag),
                 createTreeWalker: (el: El) => { let left = 1; return { currentNode: el, nextNode: () => left-- > 0 }; },
                 createRange: () => { let of: El; return { selectNodeContents(el: El) { of = el; },
                   getClientRects: () => [{ width: of.textWidth, right: of.textWidth, bottom: 40 }] }; } },
-    location: { get href() { return state.address; } },
+    location: { get href() { return state.address; }, get pathname() { return state.address; }, hostname: "play.example",
+                assign: (url: string) => state.did.push(`goes to ${url}`) },
+    window: { open: (url: string) => { state.opened.push(url); return state.tab; } },
     getComputedStyle: (el: El) => ({ getPropertyValue: (name: string) => el.style.getPropertyValue(name) || "10px" }),
     addEventListener: (_type: string, run: () => void) => state.resized.push(run),
     removeEventListener: (_type: string, run: () => void) => { state.resized = state.resized.filter(r => r !== run); },
@@ -149,7 +159,8 @@ function start(tool: Tool = "userscript", site = SITE) {
   // The site's functions keep their tie to this file's `state`: the text of historyButtons alone is under test.
   const part = new Function(`return ${historyText(site, `the ${site.name} button`)};`)() as NonNullable<HistoryPart>;
   const by: HistoryTool = {
-    tool, origin: "https://words.example",
+    tool, origin: "https://words.example", v: "7",
+    talk: `{ tell: text => did.push("the tab says " + text), waiting: () => { did.push("the tab waits"); return () => did.push("the tab ends"); } }`,
     open: (record, at) => state.did.push(`opens ${record()} at "${at}"`),
     tell: text => state.did.push(`says ${text}`),
     waiting: () => { state.did.push("waits"); return () => state.did.push("ends"); },
@@ -334,7 +345,7 @@ test("on a site that cuts long names, the part under them gives the room in a na
   state.list.children[0].textWidth = 480; // the names reach the row's end
   state.view = 599;
   start();
-  assert.deepEqual([paddings(), paddingOf(state.under)], [[{ "padding-bottom": "34px" }], { "padding-right": "54px" }]);
+  assert.deepEqual([paddings(), paddingOf(state.under)], [[{ "padding-bottom": "30px" }], { "padding-right": "54px" }]); // 20 of 40 are there
   state.list.children[0].textWidth = 400;
   resize(600);
   assert.deepEqual([paddings(), state.under.style.own.size], [[{ "padding-right": "54px" }], 0]);
@@ -388,6 +399,83 @@ test("a second press ends the wait of the first, and a press that opens no game 
   state.list.children[0].title = "none";
   press();
   assert.equal(state.did.at(-1), "says No game. Click the Words button.");
+});
+
+/** A tab on the page at this address, once it has loaded. */
+const tabAt = (address: string): Tab => {
+  const { origin, pathname } = new URL(address);
+  return { closed: false, location: { origin, pathname }, document: { readyState: "complete" }, eval: code => { state.address = pathname; (0, eval)(code); } };
+};
+const blank = () => tabAt("about:blank");
+
+test("a row with a link: its game's page opens in a new tab, waits there for that game, and goes on to the import page", () => {
+  state.link = true;
+  const tab = state.tab = blank();
+  start();
+  press(1);
+  assert.deepEqual([state.opened, state.did, state.pressed], [["https://play.example/game/cedar?from=list"], [], []]);
+  mock.timers.tick(1000); // the tab has its first, empty document
+  tab.location = { origin: "https://play.example", pathname: "/game/cedar" };
+  tab.document.readyState = "loading";
+  mock.timers.tick(1000);
+  assert.deepEqual(state.did, []);
+  tab.document.readyState = "interactive";
+  mock.timers.tick(250);
+  assert.deepEqual(state.did, ["the tab waits"]);
+  tab.closed = true; // the list's page has no part in the rest
+  state.game = { id: "alder", moves: 5 };
+  mock.timers.tick(1000);
+  state.game = { id: "cedar", moves: 0, counted: false };
+  mock.timers.tick(1000);
+  assert.deepEqual(state.did, ["the tab waits"]);
+  state.game = { id: "cedar", moves: 5 };
+  mock.timers.tick(1000);
+  const sent = "tool=userscript&v=7&site=play.example&at=&record=the+record+of+cedar";
+  assert.deepEqual(state.did, ["the tab waits", "the tab ends", `goes to https://words.example/import#${sent}`]);
+  assert.equal(state.opened.length, 1);
+});
+
+test("a new tab that the browser blocks: the message shows on the list", () => {
+  state.link = true;
+  start();
+  press();
+  mock.timers.tick(60_000);
+  assert.deepEqual(state.did, ["says Words: the browser blocked the new tab. Allow pop-ups for play.example. Then click the button again."]);
+});
+
+test("a new tab that the list cannot reach, or that never shows the game's page, stays as it is, with no message", () => {
+  state.link = true;
+  start();
+  const ran = () => assert.fail("code in a tab that shows another page");
+  const refuses = Object.defineProperty(blank(), "location", { get() { throw new Error("another site"); } });
+  const other = { ...tabAt("https://play.example/game/alder"), eval: ran }, away = { ...tabAt("https://else.example/game/cedar"), eval: ran };
+  const lost = { ...tabAt("https://play.example/game/cedar"), eval: ran }; // closed, or a page that lets no other page hold it
+  for (state.tab of [blank(), refuses, other, away, lost]) {
+    press(1);
+    lost.closed = state.tab === lost;
+    mock.timers.tick(60_000);
+    assert.deepEqual(state.did, []);
+  }
+});
+
+test("each tab has its own wait, which ends with its message: late moves, or a page that will not get the game", () => {
+  state.link = true;
+  start();
+  state.tab = tabAt("https://play.example/game/cedar");
+  press(1);
+  mock.timers.tick(250);
+  mock.timers.tick(30_000);
+  assert.deepEqual(state.did, ["the tab waits"]);
+  mock.timers.tick(250);
+  assert.deepEqual(state.did.slice(1), ["the tab ends", "the tab says Words: the page did not get the game's moves. Click the Words button to try again."]);
+  state.did.length = 0;
+  state.tab = tabAt("https://play.example/game/login");
+  state.list.children[0].title = "login";
+  changed();
+  press();
+  mock.timers.tick(250); // the tab has loaded
+  mock.timers.tick(250);
+  assert.deepEqual(state.did, ["the tab waits", "the tab ends", "the tab says Log in."]);
 });
 
 test("a site whose page code finds no rows carries none of this code", () => {

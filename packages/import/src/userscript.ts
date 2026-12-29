@@ -13,15 +13,16 @@
 // (importHash.ts), so that the import page can tell a player whose Tampermonkey has not yet taken a change. The site
 // serves the files at /<id>.user.js and /<id>.meta.js (UserscriptSite's `id`).
 import { historyText, type HistoryPart } from "./historyButtons.ts";
-import { lateText, pageCodeText, WAIT_MS, type AnyPageCode, type PageCode } from "./pageCode.ts";
+import { gameOpener, lateText, pageCodeText, WAIT_MS, type AnyPageCode, type PageCode } from "./pageCode.ts";
 
 declare function GM_openInTab(url: string, options?: { active?: boolean }): void;
 declare function GM_registerMenuCommand(name: string, run: () => void): void;
 
 /** A place for the button: the CSS of its box, `into`, the page's element at whose end it sits in the page's own
  *  layout, and `shows`, the page's element that shows a game: the button hides while the page lacks it. A place with
- *  no `into` is fixed in the window, and so is the button when the page lacks that element (FIXED_PLACE). */
-export interface ButtonPlace { css: string; into?: string; shows?: string }
+ *  no `into` is fixed in the window, and so is the button when the page lacks that element (FIXED_PLACE). `path`: the
+ *  start of the path of the site's game pages. On its other pages, such as its history list, the button hides. */
+export interface ButtonPlace { css: string; into?: string; shows?: string; path?: string }
 
 /** The button fixed in the window's lower right corner. */
 export const FIXED_PLACE = "position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; --size: 60px";
@@ -58,33 +59,55 @@ interface Data {
   places: Record<string, ButtonPlace>; fixed: string; waitMs: number; late: string;
 }
 
-/** Runs on the game's page. Self-contained: the script carries its source, and that of the functions it gets (`page`,
- *  pageCode.ts, and `list`, historyButtons.ts). */
-function main(d: Data, page: AnyPageCode, list: HistoryPart) {
-  const site = location.hostname, place = d.places[site] ?? { css: d.fixed };
-  const PENDING = `${d.id}:review-after-load`; // this tab's game that opens once its moves come
-
-  // The button, and its notes above it, fixed in the window: each in a shadow root, which the page's styles do not
-  // reach, of an element whose name the page's styles do not know.
-  const shadow = (html: string) => {
-    const host = document.createElement(d.tag);
-    host.attachShadow({ mode: "open" }).innerHTML = html;
-    return host;
-  };
-  const buttonHost = shadow(`<style>
-    button { display: grid; place-items: center; width: var(--size); height: var(--size); padding: 0; border: 2px solid #ffffff33;
-             border-radius: 50%; background: #0b0c0e; cursor: pointer; box-shadow: 0 2px 8px #0008; }
-    button svg { width: 73%; height: 73%; }
-    button:hover, button:focus-visible { border-color: #fff; outline: none; }
-  </style><button type="button" title="${d.open}" aria-label="${d.open}">${d.icon}</button>`);
-  const noteHost = shadow(`<style>
+/** The script's messages: a note in a shadow root, as the button, and above it, or in the window's corner while the page
+ *  has no button (the new tab of a game from a history list, before Tampermonkey starts the script there). Gives what
+ *  shows a message (`tell`), and what shows that the tool waits for a game (`waiting`, HistoryTool). `tag` is the name
+ *  of the script's elements. Self-contained: the script carries its source. */
+function notes(name: string, tag: string) {
+  const host = document.createElement(tag);
+  host.style.cssText = "all: initial";
+  host.attachShadow({ mode: "open" }).innerHTML = `<style>
     p { position: fixed; z-index: 2147483647; width: max-content; max-width: min(340px, 80vw); margin: 0; padding: 8px 10px;
         border: 1px solid #ffffff33; border-radius: 6px; background: #16181c; color: #eee; box-shadow: 0 2px 8px #0008;
         font: 13px/1.4 system-ui, sans-serif; cursor: pointer; }
     p[hidden] { display: none; }
-  </style><p role="status" hidden></p>`);
-  noteHost.style.cssText = "all: initial";
-  const button = buttonHost.shadowRoot!.querySelector("button")!, note = noteHost.shadowRoot!.querySelector("p")!;
+  </style><p role="status" hidden></p>`;
+  const note = host.shadowRoot!.querySelector("p")!;
+  note.addEventListener("click", () => (note.hidden = true));
+  document.body.append(host);
+  let hide: ReturnType<typeof setTimeout> | undefined;
+  const tell = (text: string) => {
+    const button = [...document.querySelectorAll(tag)].map(el => el.shadowRoot?.querySelector("button")).find(Boolean);
+    const r = button?.getBoundingClientRect(), view = document.documentElement; // above the button, to its right edge
+    note.style.right = `${r ? Math.max(8, view.clientWidth - r.right) : 16}px`;
+    note.style.bottom = `${r ? Math.max(8, view.clientHeight - r.top + 10) : 16}px`;
+    note.textContent = text;
+    note.hidden = false;
+    clearTimeout(hide);
+    hide = setTimeout(() => (note.hidden = true), 10000);
+  };
+  const waiting = () => {
+    tell(`${name}: waiting for the game's moves. Then ${name} opens the game.`);
+    return () => { note.hidden = true; };
+  };
+  return { tell, waiting };
+}
+
+/** Runs on the game's page. Self-contained: the script carries its source, and that of the functions it gets (`page`
+ *  and `opener`, pageCode.ts, `talk`, above, and `list`, historyButtons.ts). */
+function main(d: Data, page: AnyPageCode, talk: typeof notes, opener: typeof gameOpener, list: HistoryPart) {
+  const site = location.hostname, place = d.places[site] ?? { css: d.fixed };
+  const PENDING = `${d.id}:review-after-load`; // this tab's game that opens once its moves come
+
+  // The button is in a shadow root, which the page's styles do not reach, of an element whose name they do not know.
+  const buttonHost = document.createElement(d.tag);
+  buttonHost.attachShadow({ mode: "open" }).innerHTML = `<style>
+    button { display: grid; place-items: center; width: var(--size); height: var(--size); padding: 0; border: 2px solid #ffffff33;
+             border-radius: 50%; background: #0b0c0e; cursor: pointer; box-shadow: 0 2px 8px #0008; }
+    button svg { width: 73%; height: 73%; }
+    button:hover, button:focus-visible { border-color: #fff; outline: none; }
+  </style><button type="button" title="${d.open}" aria-label="${d.open}">${d.icon}</button>`;
+  const button = buttonHost.shadowRoot!.querySelector("button")!;
   // The button at the end of its place's element, or fixed in the window when the page has none. A hidden button keeps
   // its box, so that a note can show above it.
   const keepPlace = () => {
@@ -93,26 +116,12 @@ function main(d: Data, page: AnyPageCode, list: HistoryPart) {
       buttonHost.style.cssText = `all: initial; ${into ? place.css : d.fixed}`;
       parent.append(buttonHost);
     }
-    buttonHost.style.visibility = !place.shows || document.querySelector(place.shows) ? "" : "hidden";
+    const shows = (!place.path || location.pathname.startsWith(place.path)) && (!place.shows || document.querySelector(place.shows));
+    buttonHost.style.visibility = shows ? "" : "hidden";
   };
-  let hide: ReturnType<typeof setTimeout> | undefined;
-  const show = (text: string) => {
-    const r = button.getBoundingClientRect(), view = document.documentElement; // above the button, to its right edge
-    note.style.right = `${Math.max(8, view.clientWidth - r.right)}px`;
-    note.style.bottom = `${Math.max(8, view.clientHeight - r.top + 10)}px`;
-    note.textContent = text;
-    note.hidden = false;
-    clearTimeout(hide);
-    hide = setTimeout(() => (note.hidden = true), 10000);
-  };
-  note.addEventListener("click", () => (note.hidden = true));
 
-  const waiting = () => show(`${d.name}: waiting for the game's moves. Then ${d.name} opens the game.`);
-  const open = (record: () => string, at: string) => {
-    let text: string;
-    try { text = record(); } catch (e) { show(`${d.name}: ` + (e as Error).message); return; }
-    GM_openInTab(d.origin + "/import#" + new URLSearchParams({ tool: "userscript", v: d.code, site, at, record: text }), { active: true });
-  };
+  const { tell: show, waiting } = talk(d.name, d.tag);
+  const open = opener(d.name, "userscript", d.origin, d.code, show, url => GM_openInTab(url, { active: true }));
   function review() {
     const found = page.read(page, "userscript", d.click, d.origin);
     if (!("say" in found)) { open(found.record, found.at); return; }
@@ -123,7 +132,6 @@ function main(d: Data, page: AnyPageCode, list: HistoryPart) {
   }
   button.addEventListener("click", review);
   GM_registerMenuCommand(d.open, review);
-  document.body.append(noteHost);
   keepPlace();
 
   // The button keeps to its place: a page can change its views without loading a page (meaf.us), and React can draw
@@ -151,11 +159,11 @@ function main(d: Data, page: AnyPageCode, list: HistoryPart) {
   }, 500);
   // The note of the wait goes with the wait: the game's tab hides it, and the player can come back at once. A press in
   // the list also ends the wait of a reload (PENDING): the tool waits for one game at a time.
-  list?.run(list.data, page, { tool: "userscript", origin: d.origin, open, tell: show, waiting: () => {
-    sessionStorage.removeItem(PENDING);
-    waiting();
-    return () => { note.hidden = true; };
-  } });
+  list?.run(list.data, page, {
+    tool: "userscript", origin: d.origin, v: d.code, open, tell: show,
+    waiting: () => { sessionStorage.removeItem(PENDING); return waiting(); },
+    talk: `(${talk})(${JSON.stringify(d.name)}, ${JSON.stringify(d.tag)})`,
+  });
 }
 
 /** The userscript's header for Tampermonkey, alone: the file that Tampermonkey checks for updates. `origin` is the
@@ -192,5 +200,5 @@ export function userscriptSource<P extends PageCode<P>>(site: UserscriptSite<P>,
                        open: `Open this game in ${site.name}`, icon: site.icon(44),
                        places: site.places, fixed: FIXED_PLACE, waitMs: WAIT_MS, late: lateText(site.name, click) };
   return userscriptHeader(site, origin, version) + "\n"
-    + `(${main})(${JSON.stringify(data)}, ${pageCodeText(site.page)}, ${historyText(site, click)});\n`;
+    + `(${main})(${JSON.stringify(data)}, ${pageCodeText(site.page)}, ${notes}, ${gameOpener}, ${historyText(site, click)});\n`;
 }

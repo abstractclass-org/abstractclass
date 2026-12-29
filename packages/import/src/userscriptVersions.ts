@@ -12,6 +12,6 @@ export function userscriptVersion(): string {
 /** For the import page: a hash of the files that make the userscript's code (its frame here, and the site's page code,
  *  the `files` in `folder`), so that it tells a player of an out-of-date userscript only when that code changed. */
 export const userscriptCode = (folder: string, files: string[]): string => createHash("sha256")
-  .update([...["userscript.ts", "pageCode.ts", "historyButtons.ts"].map(f => new URL(f, import.meta.url)), ...files.map(f => `${folder}/${f}`)]
+  .update([...["userscript.ts", "pageCode.ts", "historyButtons.ts", "jamRows.ts"].map(f => new URL(f, import.meta.url)), ...files.map(f => `${folder}/${f}`)]
     .map(f => readFileSync(f, "utf8")).join("\0"))
   .digest("hex").slice(0, 12);
