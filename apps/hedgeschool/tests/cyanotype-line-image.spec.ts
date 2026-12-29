@@ -409,9 +409,9 @@ const moveCells = (page: Page, name: string) => page.locator(".field > svg").fir
   return points;
 }, name);
 
-// The first two candidates have no line, so that the ranks stay. A note at the side of its hex lies over other ranks there,
-// and one right above or below its mark lies over its own move. The third has a line of twelve moves
-for (const [width, height, move, name, text] of [[1376, 952, 8, "7", "−1.3% · −4.2"], [390, 844, 8, "11", "−1.4% · −6.8"],
+// The first two have no line, so that the ranks stay, and the third has a line of twelve moves. At each, the note lies over
+// another mark where its place leaves out the marks, and over its own move where it leaves out the move
+for (const [width, height, move, name, text] of [[1376, 952, 10, "11", "−2.9% · −16.6"], [390, 844, 10, "11", "−2.9% · −16.6"],
                                                  [390, 844, 43, "1", "Blue wins 20.8% · lead Red +168.5"]] as const)
   test(`a candidate's note covers no mark and not its own move, after move ${move}, ${width} wide`, async ({ page }) => {
     test.setTimeout(180_000);
