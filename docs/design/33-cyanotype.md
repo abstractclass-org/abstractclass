@@ -860,12 +860,13 @@ build). The decision log gives the measurements that led to each choice.
      shows, the number stands right beside its hex, and the panel can hide it too. Far away, across the panel, it would
      not read as that hex's number. A number that is wide enough in its usual place stays there, also where the panel
      covers it.
-   - **The field's edge cuts no number of a line** (`held`): the fit holds the position's cells and the legal anchor
-     hexes, but not a line's later hexes, which can be outside the field. The fit does not follow the line, because the
-     board would then move under the pointer. So a number that the edge would cut comes inside, to the nearest free
-     place along that edge, at every hex size. A number that is wholly outside, as its hex's middle is, stays outside:
-     inside, it would read as another hex's. Right beside the zoom buttons there can be no free place, and the edge
-     then still cuts it.
+   - **A line's number comes inside at the field's edge** (`held`): the fit holds the position's cells and the legal
+     anchor hexes, but not a line's later hexes, which can be outside the field. The fit does not follow the line,
+     because the board would then move under the pointer. So a number that the edge would cut comes inside, to the
+     nearest place along that edge that touches no earlier number. A number that is wholly outside, as its hex's middle
+     is, stays outside: inside, it would read as another hex's. In large hexes a number in its usual place has no short
+     line. So where its hex's middle is outside, it comes inside only onto its own hex. The edge still cuts the other
+     numbers of such hexes, and a number that finds no place near, as right beside the zoom buttons.
    - **The quality labels and the first three ranks follow the same rule.** A label's usual place is the upper right
      corner of its placement's footprint, and a rank's is the middle of its hex (`labelAndRankMarks`). Both are too
      wide for a small hex, so a label or a rank under 14 pixels wide goes beside its hex at once. Each rank after the
