@@ -630,18 +630,18 @@
   let noteSize = $state.raw<Size>({ width: 0, height: 0 });
   const noteAt = $derived.by(() => {
     if (hovered?.move.type !== "place" || !hovered.note) return null;
-    const anchor = hovered.move.at, first = drawnAnchors[0], { labels, ranks } = fieldMarks;
+    const { at: anchor, footprint } = hovered.move, first = drawnAnchors[0], { labels, ranks } = fieldMarks;
     const onScreen = ({ x, y, r }: MarkPlace, square = false) => {
       const [px, py] = toArea(view, field, x, y);
       return { x: px, y: py, r: r * view.scale, square };
     };
-    const [x, y] = center(anchor);
+    const cellAt = (hex: Hex): MarkPlace => { const [x, y] = center(hex); return { x, y, r: 1, from: null }; };
     const own = !drawn.length ? ranks.find(m => m.c.name === hovered.name)?.at
       : first && sameHex(first, anchor) ? numbers[0] : null;
     const others = drawn.length ? numbers.flatMap(at => (at && at !== own ? [onScreen(at)] : []))
       : [...labels.map(l => onScreen(l.at)), ...ranks.flatMap(m => (m.at === own ? [] : [onScreen(m.at, true)]))];
-    const dot = own?.from ? onScreen({ x, y, r: dotRadius(view.scale), from: null }) : null;
-    return notePlace(onScreen(own ?? { x, y, r: 0.9, from: null }, !drawn.length), others, noteSize, sight, dot);
+    return notePlace(onScreen(own ?? cellAt(anchor), !drawn.length), others, footprint.map(s => onScreen(cellAt(s.hex))),
+                     noteSize, sight);
   });
   // The zoom's buttons: two steps double the scale.
   const zoomBy = (factor: number) => { manual = zoomAt(view, field, factor, field.width / 2, field.height / 2); };

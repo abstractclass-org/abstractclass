@@ -17476,13 +17476,25 @@ abscls-fk68x, in Node.
   right beside the zoom buttons.
 - **The note of the win chance:** the candidates whose note covers another mark, of 1,501 at each width:
 
-  | Width | Beside the hex or the rank | Above or below the mark |
-  | --- | --- | --- |
-  | 1,376 | 248 | 8 |
-  | 390 | 406 | 24 |
+  | Width | Beside the hex or the rank | Above or below, less than its height off | Clear of its own move too |
+  | --- | --- | --- | --- |
+  | 1,376 | 248 | 8 | 0 |
+  | 390 | 406 | 24 | 11 |
 
-  Right above or below alone, with no place farther off, the numbers are 18 and 77. At 2 candidates on the wide page and
-  13 on the phone, the note covers a mark now and covered none before. There, no place above or below is free.
+  Right above or below alone, with no place farther off, the numbers are 18 and 77.
+- **The note and its own move:** a number stands at the upper right of its hex, so that a note right below it lay on the
+  move that the player points at. The candidates whose note covers the middle of the move's anchor hex, and those whose
+  note covers a part of any cell of the move:
+
+  | Width | Beside the hex or the rank | Above or below, less than its height off | Clear of its own move too |
+  | --- | --- | --- | --- |
+  | 1,376 | 61 and 1,055 | 12 and 323 | 0 and 1 |
+  | 390 | 60 and 1,111 | 45 and 298 | 2 and 9 |
+
+- **How far the note goes:** less than its own height past the edge of its move. With the move's edge itself as the
+  limit, or the note's height where that is more, it covered a cell at 53 and 51 candidates and another mark at 7 and
+  22. With half its height more, the numbers are 3 and 15, and 9 and 21. The note is at most 103 pixels from its mark on
+  the wide page and 68 on the phone. It is then right beside the edge of the move.
 - **The labels' short lines:** the contrast against the halo, which has the board's colour. The disc's fill was the
   line's colour before:
 

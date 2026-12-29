@@ -319,15 +319,15 @@ const mark = (x: number, y: number, r = 7): ScreenMark => ({ x, y, r, square: tr
 const noteRect = ([x, y]: readonly [number, number]) => ({ x, y, ...NOTE });
 
 test("a candidate's note stands above its mark, or below it where there is no room", () => {
-  assert.deepEqual(notePlace(mark(170, 200), [], NOTE, FIELD), [125, 200 - 7 - 3 - 23]);
-  assert.deepEqual(notePlace(mark(170, 20), [], NOTE, FIELD), [125, 20 + 7 + 3]);
+  assert.deepEqual(notePlace(mark(170, 200), [], [], NOTE, FIELD), [125, 200 - 7 - 3 - 23]);
+  assert.deepEqual(notePlace(mark(170, 20), [], [], NOTE, FIELD), [125, 20 + 7 + 3]);
   const panel = { x: 100, y: 150, width: 200, height: 40 }; // what lies over the field takes the room above
-  assert.deepEqual(notePlace(mark(170, 200), [], NOTE, { ...FIELD, over: [panel] }), [125, 210]);
+  assert.deepEqual(notePlace(mark(170, 200), [], [], NOTE, { ...FIELD, over: [panel] }), [125, 210]);
 });
 
 test("a candidate's note is held inside the field's width, and never covers its own mark", () => {
   for (const x of [0, 7, 40, 300, 336, 343]) for (const y of [7, 25, 200, 400]) {
-    const at = noteRect(notePlace(mark(x, y), [], NOTE, FIELD));
+    const at = noteRect(notePlace(mark(x, y), [], [], NOTE, FIELD));
     assert(at.x >= 0 && at.x + at.width <= 343 && at.y >= 0 && at.y + at.height <= 409, `${x}, ${y}: ${JSON.stringify(at)}`);
     assert(!coversMark(at, mark(x, y)), `${x}, ${y}`);
   }
@@ -335,7 +335,7 @@ test("a candidate's note is held inside the field's width, and never covers its 
 
 test("a candidate's note covers no other mark where a place above or below is free of them", () => {
   const own = mark(170, 200), covers = (others: ScreenMark[]) => {
-    const at = noteRect(notePlace(own, others, NOTE, FIELD));
+    const at = noteRect(notePlace(own, others, [], NOTE, FIELD));
     assert(!coversMark(at, own));
     return { at, n: others.filter(o => coversMark(at, o)).length };
   };
@@ -350,4 +350,24 @@ test("a candidate's note covers no other mark where a place above or below is fr
   // No place is free: the one that covers the fewest, and still not its own mark
   const full = Array.from({ length: 200 }, (_, i) => mark(8 + 17 * (i % 20), 8 + 17 * Math.floor(i / 20) + 100)).filter(m => Math.hypot(m.x - 170, m.y - 200) > 14);
   assert(covers(full).n > 0);
+});
+
+test("a candidate's note stands clear of its own move, no farther than it needs, and rather on the move than on a mark", () => {
+  // The first choice after move 43 of the seed12 game, on a phone: the line's numbers, the first one its own, and the cells
+  // of move 1. Numbers stand above its own, and the move is right below it
+  const numbers = ([[258.9, 182], [238.5, 166.9], [49.2, 182], [218.1, 171.9], [224, 141.7], [203.6, 156.8], [183.2, 151.8],
+                    [197.8, 136.6], [69.6, 177], [55, 202.2], [119.1, 171.9], [34.7, 197.2]]).map(([x, y]) => ({ x, y, r: 7 }));
+  const cells = [[251.6, 199.5], [254.5, 204.5], [245.8, 199.5], [251.6, 209.5], [251.6, 189.4], [254.5, 194.4], [257.4, 199.5],
+                 [260.3, 204.5], [263.2, 209.5], [260.3, 194.4], [263.2, 199.5], [263.2, 189.4], [269.1, 199.5], [274.9, 199.5]]
+    .map(([x, y]) => ({ x, y, r: 3.4 }));
+  const size = { width: 217, height: 23 }, [own, ...others] = numbers;
+  const place = (marks: ScreenMark[]) => { const [x, y] = notePlace(own, marks, cells, size, FIELD); return { x, y, ...size }; };
+  const at = place(others), foot = Math.max(...cells.map(c => c.y + c.r));
+  assert.deepEqual([...others, ...cells].filter(m => coversMark(at, m)), []);
+  assert(at.y >= foot && at.y < foot + 5, `right below the move, which ends at ${foot}: ${at.y}`);
+  // Marks on every place that is clear of the move: the note goes on the move, and on no mark
+  const crowd = Array.from({ length: 17 }, (_, i) => [[10 + 20 * i, 226], [10 + 20 * i, 241]]).flat().map(([x, y]) => ({ x, y, r: 7 }));
+  const on = place([...others, ...crowd]);
+  assert.deepEqual([...others, ...crowd].filter(m => coversMark(on, m)), []);
+  assert(cells.some(m => coversMark(on, m)));
 });

@@ -398,21 +398,44 @@ test("the field's edge cuts no number of a line, 390 wide", async ({ page }) => 
   await expect.poll(() => fieldNumbers(page), "the line's numbers").toEqual(["1 on -45,-4", "2 on -45,-9"]);
 });
 
-for (const [width, height, name, text] of [[1376, 952, "7", "−1.3% · −4.2"], [390, 844, "11", "−1.4% · −6.8"]] as const)
-  test(`a candidate's note covers no mark, ${width} wide`, async ({ page }) => {
+/** Points inside the cells of a candidate's move, on the screen. The outlines stand in the ranks' order, the last first. */
+const moveCells = (page: Page, name: string) => page.locator(".field > svg").first().evaluate((svg: SVGSVGElement, name) => {
+  const ranks = [...svg.querySelectorAll("g.candidate > rect.rank")].map(e => Number(e.parentElement!.querySelector("text")!.textContent));
+  const outlines = [...svg.querySelectorAll<SVGPathElement>("path.candidate-outline")].reverse();
+  const path = outlines[ranks.toSorted((a, b) => a - b).indexOf(Number(name))], box = path.getBBox(), m = svg.getScreenCTM()!;
+  const points: [number, number][] = [];
+  for (let x = box.x; x < box.x + box.width; x += 0.4) for (let y = box.y; y < box.y + box.height; y += 0.4)
+    if (path.isPointInFill(new DOMPoint(x, y))) points.push([m.a * x + m.e, m.d * y + m.f]);
+  return points;
+}, name);
+
+// The first two candidates have no line, so that the ranks stay. A note at the side of its hex lies over other ranks there,
+// and one right above or below its mark lies over its own move. The third has a line of twelve moves
+for (const [width, height, move, name, text] of [[1376, 952, 8, "7", "−1.3% · −4.2"], [390, 844, 8, "11", "−1.4% · −6.8"],
+                                                 [390, 844, 43, "1", "Blue wins 20.8% · lead Red +168.5"]] as const)
+  test(`a candidate's note covers no mark and not its own move, after move ${move}, ${width} wide`, async ({ page }) => {
     test.setTimeout(180_000);
-    // The candidate has no line, so that the ranks stay. A note at the side of its hex lies over other ranks, and so does
-    // one right over the middle of its mark
-    await openRanks(page, width, height, 8);
-    const rank = (await marksOnField(page)).find(m => m.name === name)!;
+    await openRanks(page, width, height, move);
+    const rank = (await marksOnField(page)).find(m => m.name === name)!, cells = await moveCells(page, name);
+    expect(cells.length, "the points of the move's cells").toBeGreaterThan(50);
     await page.mouse.move(rank.x, rank.y);
     const note = page.locator(".field > div", { hasText: text });
     await expect(note, "the note").toBeVisible();
+    const numbers = page.locator(".field circle.line-badge");
+    await expect(numbers, "the line's numbers").toHaveCount(move === 43 ? 12 : 0, { timeout: 20_000 });
     const box = (await note.boundingBox())!, field = (await page.locator(".field > svg").first().boundingBox())!;
-    const marks = await marksOnField(page), covered = marks.filter(({ x, y, w }) =>
-      x + w / 2 > box.x && x - w / 2 < box.x + box.width && y + w / 2 > box.y && y - w / 2 < box.y + box.height);
+    const marks = [...await marksOnField(page), ...await numbers.evaluateAll(discs => discs.map((e, i) => {
+      const { x, y, width } = e.getBoundingClientRect();
+      return { name: `${i + 1}`, square: false, x: x + width / 2, y: y + width / 2, w: width };
+    }))];
+    const covered = marks.filter(({ x, y, w, square }) => {
+      const dx = Math.max(box.x - x, x - box.x - box.width, 0), dy = Math.max(box.y - y, y - box.y - box.height, 0);
+      return (square ? Math.max(dx, dy) : Math.hypot(dx, dy)) < w / 2;
+    });
     expect(marks.length, "the marks that show with the note").toBeGreaterThan(9);
     expect(covered.map(m => m.name), "the marks under the note").toEqual([]);
+    expect(cells.filter(([x, y]) => x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height).length,
+      "the points of its own move under the note").toBe(0);
     expect(box.x, "the note's left edge").toBeGreaterThanOrEqual(field.x);
     expect(box.x + box.width, "the note's right edge").toBeLessThanOrEqual(field.x + field.width);
     const own = marks.find(m => m.name === name)!;
