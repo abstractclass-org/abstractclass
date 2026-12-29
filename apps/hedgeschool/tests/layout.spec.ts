@@ -225,18 +225,39 @@ const headerSays = (line: Locator, loads: boolean): OwnRules => async () => {
     : "the engine header still says that the network loads"];
 };
 
+/** Sweeps the page `name` in both states of its engine header: while the network loads, which the case holds
+ *  (holdNetworks), then once `release` has let the network's files go and the network has loaded. The two reports. */
+async function sweepBothStates(page: Page, name: string, release: () => void): Promise<string[]> {
+  const line = await headerLine(page);
+  await expect(line).toContainText(NETWORK_WORDS);
+  const loading = await sweep(page, `${name}, while the network loads`, headerSays(line, true));
+  release();
+  await expect(line).not.toContainText(NETWORK_WORDS, { timeout: 120_000 });
+  return [loading, await sweep(page, `${name}, the network loaded`, headerSays(line, false))];
+}
+
 /** Loads a review file in the Review tab, the fixture's by default, which opens its review, with the settings that the
  *  case keeps already. The case waits for the review in its own way. */
 const reviewedGame = (page: Page, file: ReviewFileInput = FIXTURE) => openReviewFile(page, file, { ready: false });
 
-for (const path of ["/", "/about", "/privacy", "/notices", "/notation", "/developers", "/tools", "/editor", "/analysis",
-                    "/practice", "/how-reviews-work"]) {
+for (const path of ["/", "/about", "/privacy", "/notices", "/notation", "/developers", "/tools", "/editor", "/practice",
+                    "/how-reviews-work"]) {
   test(`layout of ${path}`, async ({ page }) => {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     expect(await sweep(page, path)).toBe("");
   });
 }
+
+// The Analysis board, new: the empty board, in both states of the engine header, as in the case "layout of /openings".
+// The engine is on, as a new visitor has it, so the position's search runs once the network has loaded.
+test("layout of /analysis", async ({ page }) => {
+  const release = await holdNetworks(page);
+  await page.goto("/analysis");
+  await expect(page.locator("main.review")).not.toHaveAttribute("aria-busy", { timeout: 120_000 });
+  const reports = await sweepBothStates(page, "/analysis", release);
+  expect(reports.filter(Boolean).join("\n")).toBe("");
+});
 
 /** The monospaced font's ligature settings on the page: the font-mono utility's (a probe's), the elements in Fira Code
  *  (texts and fields) whose settings differ from it, and the probe's width in em a character. */
@@ -826,12 +847,7 @@ test("layout of Mistak's Analysis board", async ({ page }) => {
   const release = await holdNetworks(page);
   await page.goto(new URL("/analysis", MISTAK).href);
   await expect(page.locator("main.review")).not.toHaveAttribute("aria-busy", { timeout: 120_000 });
-  const line = await headerLine(page);
-  await expect(line).toContainText(NETWORK_WORDS);
-  const reports = [await sweep(page, "Mistak's Analysis board, while the network loads", headerSays(line, true))];
-  release();
-  await expect(line).not.toContainText(NETWORK_WORDS, { timeout: 120_000 });
-  reports.push(await sweep(page, "Mistak's Analysis board", headerSays(line, false)));
+  const reports = await sweepBothStates(page, "Mistak's Analysis board", release);
   expect(reports.filter(Boolean).join("\n")).toBe("");
 });
 // Mistak's board editor (its design 34, "The board editor"), the engine's rules in its own worker: a 6x6 position made by
@@ -1206,14 +1222,9 @@ for (const [name, path] of [["review", ""], ["Analysis board", SPREAD_BOARD]] as
       const candidates = page.locator("table").filter({ hasText: "Visits" }).first().locator("[data-name]");
       await expect(candidates.first()).toBeVisible({ timeout: 120_000 });
     } else await reviewStoredFile(page);
-    const line = await headerLine(page);
-    await expect(line).toContainText(NETWORK_WORDS);
-    const reports = [await sweep(page, `Cyanotype's ${name}, while the network loads`, headerSays(line, true))];
-    release();
-    await expect(line).not.toContainText(NETWORK_WORDS, { timeout: 120_000 });
+    const reports = await sweepBothStates(page, `Cyanotype's ${name}`, release);
     await expectNoSearch(page);
-    const found = await problemsAtSizes(page);
-    reports.push(await sweep(page, `Cyanotype's ${name}`, headerSays(line, false)), ...found);
+    reports.push(...await problemsAtSizes(page));
     if (!path) {
       await page.goto(new URL("/review", CYANOTYPE).href);
       await expect(page.getByText("Continue your last review")).toBeVisible({ timeout: 60_000 });
@@ -1585,12 +1596,7 @@ test("layout of /openings", async ({ page }) => {
   await page.goto("/openings");
   await page.locator("button[aria-expanded]", { hasText: "instead of A10-D9" }).click({ timeout: 60_000 });
   await expect(page.locator('button[aria-expanded="true"]')).toHaveCount(1);
-  const line = await headerLine(page);
-  await expect(line).toContainText(NETWORK_WORDS);
-  const reports = [await sweep(page, "/openings, while the network loads", headerSays(line, true))];
-  release();
-  await expect(line).not.toContainText(NETWORK_WORDS, { timeout: 120_000 });
-  reports.push(await sweep(page, "/openings, the network loaded", headerSays(line, false)));
+  const reports = await sweepBothStates(page, "/openings", release);
   expect(reports.filter(Boolean).join("\n")).toBe("");
 });
 

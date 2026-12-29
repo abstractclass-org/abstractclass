@@ -1,6 +1,6 @@
 // The engine's network while it loads (design 06, item 7): a test holds the network's files, reads the engine header
 // while it says that the network loads, then lets the files go. tests/network-loading.spec.ts and the layout test's
-// cases "layout of /openings" and "layout of a review" use it. The hold of one network's file (network-choice.ts,
+// cases that sweep a page while its network loads use it. The hold of one network's file (network-choice.ts,
 // holdNetwork) is made from the same hold, holdFiles.
 import type { Page, Route } from "@playwright/test";
 
