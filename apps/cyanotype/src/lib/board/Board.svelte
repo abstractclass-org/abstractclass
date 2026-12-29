@@ -69,6 +69,7 @@
     // review's board seam, @abstractclass/review/game.ts)
     pointed?: string | null;
     line?: BoardLineMove[] | null; // the line of the candidate pointed at or pinned, as far as drawn: the candidate first
+    wholeLine?: BoardLineMove[] | null; // the whole of that line, where the page draws it a move at a time (`noteAt`)
     layers?: Partial<BoardLayers>; // the layers that differ from DEFAULT_LAYERS
     oncandidate?: (name: string | null) => void;
     oncandidateclick?: (name: string) => void;
@@ -129,7 +130,7 @@
     zoom?: Box | null;
   }
   let {
-    position, last = null, earlier = [], candidates = [], pointed = null, line = null, layers: layersSet = {},
+    position, last = null, earlier = [], candidates = [], pointed = null, line = null, wholeLine = null, layers: layersSet = {},
     oncandidate, oncandidateclick, onhexat, input = null, inputOn = true, hands: handsForm = "box",
     place = $bindable(FIRST_PLACE), size = $bindable(FIRST_SIZE), labels = [], areaMap = null, areaOf = null, controls,
     notes = [], onnotes, still = false, onedit, chosen = null, onpaint, onpaintend, targets = [], image = null, zoom = null,
@@ -173,7 +174,8 @@
   const drawn = $derived(line ?? []);
   const hands = $derived(drawn.findLast(l => l.hands)?.hands ?? position.blueprints);
   // Each move's anchor hex, where its number stands: none for an edit.
-  const drawnAnchors = $derived(drawn.map(l => (l.move.type === "place" ? l.move.at : null)));
+  const anchorsOf = (moves: BoardLineMove[]) => moves.map(l => (l.move.type === "place" ? l.move.at : null));
+  const drawnAnchors = $derived(anchorsOf(drawn));
   // The candidates show while no line does, so that the board's only numbers are the line's. Their edits are in the
   // position's frames too, and a line shows its own hands.
   const showCandidates = $derived(layers.candidates && !drawn.length);
@@ -626,8 +628,11 @@
   const drawing = $derived(sketchNote ? notes.length : -1); // the index of the note being drawn in shownNotes
 
   /** The place of the note of the candidate under the pointer, by its upper left corner in the field's pixels (stack.ts,
-   *  notePlace). The candidate's mark is its rank, or the first number of its line where the line shows in the ranks' place. */
+   *  notePlace). The candidate's mark is its rank, or the first number of its line where the line shows in the ranks' place.
+   *  The note keeps clear of the numbers of the whole line, also of those not drawn yet, so that it stands still while the
+   *  line is drawn. */
   let noteWidth = $state(0), noteHeight = $state(0);
+  const lineNumbers = $derived(wholeLine ? markPlaces(numberMarks(anchorsOf(wholeLine)), sight) : numbers);
   const noteAt = $derived.by(() => {
     if (hovered?.move.type !== "place" || !hovered.note) return null;
     const { at: anchor, footprint } = hovered.move, first = drawnAnchors[0], { labels, ranks } = fieldMarks;
@@ -637,8 +642,8 @@
     };
     const cellAt = (hex: Hex) => { const [x, y] = center(hex); return { x, y, r: 1 }; };
     const own = !drawn.length ? ranks.find(m => m.c.name === hovered.name)?.at
-      : first && sameHex(first, anchor) ? numbers[0] : null;
-    const others = drawn.length ? numbers.flatMap(at => (at && at !== own ? [onScreen(at)] : []))
+      : first && sameHex(first, anchor) ? lineNumbers[0] : null;
+    const others = drawn.length ? lineNumbers.flatMap(at => (at && at !== own ? [onScreen(at)] : []))
       : [...labels.map(l => onScreen(l.at)), ...ranks.flatMap(m => (m.at === own ? [] : [onScreen(m.at, true)]))];
     return notePlace(onScreen(own ?? cellAt(anchor), !drawn.length), others, footprint.map(s => onScreen(cellAt(s.hex))),
                      { width: noteWidth, height: noteHeight }, sight);

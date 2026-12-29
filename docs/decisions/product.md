@@ -17666,6 +17666,11 @@ abscls-fk68x, in Node.
   29. With half its height more, the numbers are 5 and 18, and 10 and 30. The note is at most 98 pixels from its mark on
   the wide page and 68 on the narrow one. It is then right beside the edge of the move. Only a mouse's pointer shows the
   note, so the narrow page stands for a small window, not for a phone.
+- **The note while the line is drawn:** the board draws a line a move each half second. With the drawn numbers alone, a
+  later number came where the note stood, and the note jumped under a still pointer: at 146 of the 822 lines at 1,376
+  and at 273 at 390, by about 40 pixels at the median and 134 at the most. So the view gives the board the whole line
+  too (`wholeLine` of `BoardProps`), and the note takes its last place at once. A search that changes the line can still
+  move the note.
 - **The labels' short lines:** the contrast against the halo, which has the board's colour. The disc's fill was the
   line's colour before:
 

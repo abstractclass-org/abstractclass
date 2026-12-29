@@ -13,7 +13,8 @@
 // quality labels and the first three candidates' ranks can be read there, on a wide page and on a phone. The pointer on
 // a smaller rank makes it large and moves no other mark, and a press on a rank beside its hex picks its candidate. On a
 // phone, the field's edge cuts no number of a line whose hex is outside it. The note of a candidate's win chance stands
-// above or below its mark, inside the field, and covers no mark where there is a free place. The engine is off.
+// above or below its mark, inside the field, and covers no mark where there is a free place. It stands still while the
+// line is drawn one move at a time. The engine is off.
 // Without the engine's files the tests skip, with a message. With LINE_IMAGE_DIR set, the spec also saves each image
 // there, for a look. Run:
 // npx playwright test tests/cyanotype-line-image.spec.ts --project=chromium, with CYANOTYPE_BASE_URL.
@@ -379,10 +380,11 @@ const marksOnField = (page: Page) => page.locator(".field > svg").first().evalua
       n(e, "x") + n(e, "width") / 2, n(e, "y") + n(e, "height") / 2, n(e, "width")))];
 });
 type FieldMark = Awaited<ReturnType<typeof marksOnField>>[number];
-/** Opens the seed12 game after a move, with the Analysis tab on a phone, the pointer off the board, and the ranks shown. */
-async function openRanks(page: Page, width: number, height: number, move: number, least = 4) {
+/** Opens a game after a move (the seed12 game, or as `open` does), with the Analysis tab on a phone, the pointer off the
+ *  board, and the ranks shown. */
+async function openRanks(page: Page, width: number, height: number, move: number, least = 4, open = () => openSeed12(page, move)) {
   await page.setViewportSize({ width, height });
-  await openSeed12(page, move);
+  await open();
   if (width < 800) await page.getByRole("tab", { name: "Analysis", exact: true }).click();
   await page.mouse.move(2, 2);
   await page.locator(".board-wrap").first().evaluate(e => e.scrollIntoView({ block: "center" }));
@@ -441,6 +443,30 @@ for (const [width, height, move, name, text] of [[1376, 952, 10, "11", "−2.9% 
     expect(box.x + box.width, "the note's right edge").toBeLessThanOrEqual(field.x + field.width);
     const own = marks.find(m => m.name === name)!;
     expect(box.x <= own.x && own.x <= box.x + box.width, "the note is above or below its mark").toBe(true);
+  });
+
+// On a line drawn a move each half second, a later number would come where the note stands with the first numbers alone: the
+// seventh of seed16's nine numbers, and the ninth of seed13's nine
+for (const [width, height, game, move] of [[1376, 952, "seed16", 50], [390, 844, "seed13", 48]] as const)
+  test(`a candidate's note stands still while its line is drawn, in ${game} after move ${move}, ${width} wide`, async ({ page }) => {
+    test.setTimeout(180_000);
+    const stored = OTHER_STORED.find(o => o.game === `stampduty-${game}.txt`)!;
+    await openRanks(page, width, height, move, 2, () => openStored(page, stored.file, stored.game, move, true));
+    const rank = (await marksOnField(page)).find(m => m.name === "1")!;
+    await page.mouse.move(rank.x, rank.y);
+    const places: string[] = []; // the note's place, by how many numbers show
+    await expect.poll(async () => {
+      const [numbers, place] = await page.locator(".field").first().evaluate(field => {
+        const box = [...field.querySelectorAll(":scope > div")].find(e => e.textContent!.includes(" wins "))?.getBoundingClientRect();
+        return [field.querySelectorAll("circle.line-badge").length, box ? `${box.x.toFixed(1)}, ${box.y.toFixed(1)}` : "no note"] as const;
+      });
+      if (numbers) places[numbers] = place;
+      return numbers;
+    }, { message: "the line's numbers", intervals: [100], timeout: 20_000 }).toBe(9);
+    const seen = places.filter(p => p);
+    expect(seen.length, "the steps seen").toBeGreaterThan(5);
+    expect(new Set(seen), "the note's places while the line is drawn").toEqual(new Set([places[9]]));
+    expect(places[9]).not.toBe("no note");
   });
 
 /** The table's row of the chosen candidate, whose line stays on the board. */

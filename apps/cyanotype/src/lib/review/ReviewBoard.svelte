@@ -18,8 +18,8 @@
   import { boardLine } from "./boardLine.ts";
   import { hexAtStart, turnAtStart } from "./learnHints.ts";
 
-  let { position, last, earlier, candidates, pointed, line, marks, layers, input, inputOn, underLine, areaMap, areaOf, oncandidate,
-        oncandidateclick, onpointat, mapControls, notes, onnotes, ghost, ring }: BoardProps<Blueprints> = $props();
+  let { position, last, earlier, candidates, pointed, line, wholeLine, marks, layers, input, inputOn, underLine, areaMap, areaOf,
+        oncandidate, oncandidateclick, onpointat, mapControls, notes, onnotes, ghost, ring }: BoardProps<Blueprints> = $props();
 
   const hands = handsPlace();
   const panel = keptPanel();
@@ -27,6 +27,7 @@
   const boardCandidates = $derived(candidates.map((c): BoardCandidate =>
     ({ name: moveName(c.move), move: moveBefore(c.move, position.player, position.blueprints), rank: c.rank, note: c.note })));
   const boardLines = $derived(line ? boardLine(line, position.blueprints) : null);
+  const wholeLines = $derived(wholeLine ? boardLine(wholeLine, position.blueprints) : null);
   // The moves of the turn so far before the last one, each edit where its cell is in the position's hands
   const before = $derived(turnInHands(earlier.map(m => m.drawn), last?.drawn ?? null, position.blueprints));
   // The quality labels of the turn just played, in its order, on its moves as they were played (the last move and the
@@ -43,7 +44,7 @@
 </script>
 
 <Board {position} last={last?.drawn ?? null} earlier={before} candidates={boardCandidates}
-       pointed={pointed && moveName(pointed)} line={boardLines}
+       pointed={pointed && moveName(pointed)} line={boardLines} wholeLine={wholeLines}
        layers={{ candidates: layers.candidates }} {input} {inputOn} hands={hands.current} bind:place={panel.place} bind:size={panel.size}
        {labels} {areaMap} {areaOf} controls={mapControls} {notes} {onnotes}
        ghost={turnAtStart(underLine ?? ghost ?? [], position.player, position.blueprints)} {ring} startHex={underLine ? startHex : undefined}
