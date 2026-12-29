@@ -181,12 +181,12 @@ test("a hex of which only a part of the dot shows at the panel's edge gets no nu
 
 test("a number that the field's edge would cut is held inside, beside a hex that is outside too", () => {
   /** The stored line of seed 12 after move 59, rank 3. The fit holds the position's cells, not the line's second hex. */
-  const line: Hex[] = [[-45, -4], [-45, -9]], phone = { ...both(-24.6817, -6, 5.48974, 2.87478, [6, 452])[1] };
+  const line: Hex[] = [[-45, -4], [-45, -9]], [page, phone] = both(-24.6817, -6, 5.48974, 2.87478, [6, 452]);
   const inside = (p: MarkPlace, { view, field }: Sight) => {
     const [x, y] = toArea(view, field, p.x, p.y), r = p.r * view.scale - 1e-6;
     return x >= r && y >= r && x <= field.width - r && y <= field.height - r;
   };
-  for (const sight of [phone, both(-24.6817, -6, 5.48974, 2.87478, [6, 452])[0]]) {
+  for (const sight of [phone, page]) {
     const places = shown(numberPlaces(line, sight));
     assert(toArea(sight.view, sight.field, ...center(line[1]))[0] < 0, "the second move's hex is outside the field");
     assert(places.every(p => inside(p, sight)), JSON.stringify(places));

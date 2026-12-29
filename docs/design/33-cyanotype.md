@@ -894,11 +894,11 @@ build). The decision log gives the measurements that led to each choice.
      The mark is the candidate's rank, or the first number of its line while the line hides the ranks. The note stays
      inside the field's width and never covers its own mark. It also keeps clear of the other marks and of the cells
      of its own move, which the player looks at. For this it moves to a side, but not past the middle of its own mark,
-     and then farther up or down. It goes less than its own height past its mark, or past the edge of the move where the
+     and then farther up or down. It goes at most its own height past its mark, or past the edge of the move where the
      move reaches farther. So it stands at its mark or at its move, and still reads as theirs. Where no place is free,
      it covers the fewest marks, and then the fewest cells of the move. In the stored reviews, 15 of 1,501 candidates
-     then have a note over another mark on a phone, and none on a desktop. The note covers a cell of its own move at 11
-     on a phone and at 2 on a desktop.
+     then have a note over another mark on a page 390 pixels wide, and none at 1,376. The note covers a cell of its own
+     move at 11 and at 2. Only a mouse's pointer shows the note: a tap on a phone shows none.
    - **The player's own move goes over the marks:** its dots and its footprint are over the labels and the ranks, and so
      is the hint's ring. A mark of 14 pixels covers cells round its own, and the player must see where the move can go.
      So the pointer and a press take the hex under the pointer while the player has begun a move.

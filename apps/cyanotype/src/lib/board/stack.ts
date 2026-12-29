@@ -1,7 +1,8 @@
 // Where the marks of one place stand (design 33, "The board's numbers"): one above the other, the earliest highest. The
 // numbers of the engine's line on the field (Board.svelte) and in the hands (Hand.svelte), and the hands' quality labels.
 // And where the field's marks stand when its hexes are small, each beside its hex (`markPlaces`): a line's numbers, or the
-// candidates' ranks and the quality labels. Geometry only.
+// candidates' ranks and the quality labels. Geometry only, but for the colour of a label's short line (`labelLine`).
+import type { Label } from "@abstractclass/analysis/labels.ts";
 import { center, hexAt, sameHex, type Hex } from "./hex.ts";
 import { clamp, toArea, toPlane, type Rect, type Size, type View } from "./view.ts";
 
@@ -45,7 +46,7 @@ export const LARGE_RANKS = 3;
 const ON_HEX = 0.65;
 /** The pixels kept free between a mark beside its hex and the other marks. */
 const ROOM = 1.5;
-/** How far along the field's edge a held mark looks for a free place, as a part of its half width. */
+/** How far a held mark looks for a free place inside the field's edge, in its half widths. */
 const HELD_WITHIN = 6;
 /** How far a mark beside its hex keeps its edge from the middle of a hex that has a mark, in the plane's units: a hex's
  *  edges are 0.87 from its middle. */
@@ -112,8 +113,9 @@ export function markPlaces(marks: readonly (Mark | null)[], { view, field, over 
       !o || fromMark(o.x - x, o.y - y, m.square || marks[j]!.square) >= o.r + r + gap - 1e-9);
     const good = (x: number, y: number, gap = room) => (!seen || shows(x, y, r)) && apart(x, y, gap);
     /** The place, or for a held mark that the field's edge cuts there, the nearest place inside at that edge that is clear
-     *  of the marks before it. So too for one that would touch a mark that came inside before it. A mark that is wholly
-     *  outside, as its hex's middle is, stays there: inside, it would read as another hex's. */
+     *  of the marks before it. Once a mark has come inside, a held mark that touches one before it moves too, along either
+     *  axis. With no such place near, the mark stays where it is. So does one that is wholly outside, as its hex's middle
+     *  is: inside, it would read as another hex's. */
     const inField = (p: MarkPlace): MarkPlace => {
       const [px, py] = toArea(view, field, p.x, p.y), pr = p.r * view.scale;
       const ix = clamp(px, pr, field.width - pr), iy = clamp(py, pr, field.height - pr);
@@ -169,10 +171,11 @@ export function markPlaces(marks: readonly (Mark | null)[], { view, field, over 
 export const numberMarks = (anchors: readonly (Hex | null)[]): (Mark | null)[] =>
   anchors.map((hex, i) => hex && { hex, r: DISC.r, held: true, at: r => discAt(anchors, i, r)! });
 
-/** The token of the colour of a label's short line and its dot (design 33, "The board's numbers"): the label's ink, or a
- *  darker one of its hue where the ink is under 3:1 on the light board. */
-export const labelLine = (label: string): string =>
-  ({ good: "--good-line", inaccuracy: "--sign-yellow" } as Record<string, string>)[label] ?? `--${label}`;
+/** The colour of a label's short line where the label's ink is under 3:1 on the light board: a darker one of its hue. */
+const DARKER_LINE: Partial<Record<Label, string>> = { good: "--good-line", inaccuracy: "--sign-yellow" };
+/** The token of the colour of a label's short line and its dot (design 33, "The board's numbers"): the label's ink, or the
+ *  darker one. */
+export const labelLine = (label: Label): string => DARKER_LINE[label] ?? `--${label}`;
 
 /** A quality label's radius, and its place from its hex's middle, at the upper right corner. */
 export const LABEL = { r: 0.62, dx: 0.75, dy: -0.55 } as const;
@@ -202,12 +205,12 @@ const NOTE_GAP = 3, NOTE_STEP = 5, NOTE_INSET = 2;
 /** Whether a rectangle of the field covers a part of a mark. */
 export function coversMark(b: Rect, { x, y, r, square }: ScreenMark): boolean {
   const dx = Math.abs(x - clamp(x, b.x, b.x + b.width)), dy = Math.abs(y - clamp(y, b.y, b.y + b.height));
-  return square ? Math.max(dx, dy) < r : Math.hypot(dx, dy) < r;
+  return fromMark(dx, dy, square) < r;
 }
 /** The place of a candidate's note of the size `note` (design 33, "The board's numbers"): its upper left corner, in the
  *  field's pixels. It stands above its mark `own` or below it, inside the field's width and never on the mark: over the
  *  mark's middle, or as little to a side as keeps it off the `others` and the move's own `cells`, but never past that
- *  middle. It takes the nearest such place, above first, and looks less than its own height past the mark, or past the
+ *  middle. It takes the nearest such place, above first, and looks at most its own height past the mark, or past the
  *  move's cells where they reach farther. Where no place is free, it covers the fewest marks, then the fewest cells. A
  *  place under what lies over the field (`over`), or past the field's top or foot, comes last. */
 export function notePlace(own: ScreenMark, others: readonly ScreenMark[], cells: readonly ScreenMark[], note: Size,
@@ -216,17 +219,19 @@ export function notePlace(own: ScreenMark, others: readonly ScreenMark[], cells:
   const top = own.y - own.r, foot = own.y + own.r;
   const above = height + Math.max(0, ...cells.map(c => top - (c.y - c.r)));
   const below = height + Math.max(0, ...cells.map(c => c.y + c.r - foot));
+  const covered = (at: Rect, marks: readonly ScreenMark[]) => marks.filter(m => coversMark(at, m)).length;
   let best: Point = [0, 0], least = Infinity;
-  for (let gap = NOTE_GAP; gap <= Math.max(NOTE_GAP, above, below); gap += NOTE_STEP)
-    for (const y of [...(gap <= above ? [top - gap - height] : []), ...(gap <= below ? [foot + gap] : [])])
+  for (let gap = NOTE_GAP; gap <= Math.max(above, below); gap += NOTE_STEP)
+    for (const [y, reach] of [[top - gap - height, above], [foot + gap, below]]) {
+      if (gap > reach) continue;
       for (let d = 0; d <= width / 2; d += 2) for (const side of d ? [1, -1] : [1]) {
         const x = clamp(own.x + side * d - width / 2, NOTE_INSET, most), at = { x, y, width, height };
         const hidden = y < 0 || y + height > field.height
           || over.some(o => x < o.x + o.width && o.x < x + width && y < o.y + o.height && o.y < y + height);
-        const covered = (marks: readonly ScreenMark[]) => marks.filter(m => coversMark(at, m)).length;
-        const cost = (hidden ? 1e6 : 0) + 1000 * covered(others) + covered(cells);
+        const cost = (hidden ? 1e6 : 0) + 1000 * covered(at, others) + covered(at, cells);
         if (cost < least) { least = cost; best = [x, y]; }
         if (!cost) return best;
       }
+    }
   return best;
 }

@@ -4,11 +4,10 @@
 // Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { LABELS } from "@abstractclass/analysis/labels.ts";
 import { siteThemes } from "@abstractclass/site/themeTokens.ts";
 import { labelLine } from "../../cyanotype/src/lib/board/stack.ts";
 import { contrast, hexToLinear } from "./lib/colour.ts";
-
-const LABELS = ["great", "best", "excellent", "good", "inaccuracy", "mistake", "blunder"];
 
 for (const [name, theme] of Object.entries(siteThemes(new URL("../../cyanotype/src/app.css", import.meta.url)))) {
   /** A token's colour: a token can name another one. */

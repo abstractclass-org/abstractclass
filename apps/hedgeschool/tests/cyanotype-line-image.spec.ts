@@ -425,13 +425,10 @@ for (const [width, height, move, name, text] of [[1376, 952, 10, "11", "−2.9% 
     await page.mouse.move(rank.x, rank.y);
     const note = page.locator(".field > div", { hasText: text });
     await expect(note, "the note").toBeVisible();
-    const numbers = page.locator(".field circle.line-badge");
-    await expect(numbers, "the line's numbers").toHaveCount(move === 43 ? 12 : 0, { timeout: 20_000 });
+    await expect.poll(async () => (await numbersDrawn(page)).length, "the line's numbers").toBe(move === 43 ? 12 : 0);
     const box = (await note.boundingBox())!, field = (await page.locator(".field > svg").first().boundingBox())!;
-    const marks = [...await marksOnField(page), ...await numbers.evaluateAll(discs => discs.map((e, i) => {
-      const { x, y, width } = e.getBoundingClientRect();
-      return { name: `${i + 1}`, square: false, x: x + width / 2, y: y + width / 2, w: width };
-    }))];
+    const marks = [...await marksOnField(page), ...(await numbersDrawn(page)).map(({ circle: { x, y, r } }, i) =>
+      ({ name: `${i + 1}`, square: false, x, y, w: 2 * r }))];
     const covered = marks.filter(({ x, y, w, square }) => {
       const dx = Math.max(box.x - x, x - box.x - box.width, 0), dy = Math.max(box.y - y, y - box.y - box.height, 0);
       return (square ? Math.max(dx, dy) : Math.hypot(dx, dy)) < w / 2;
