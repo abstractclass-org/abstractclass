@@ -47,7 +47,8 @@ function read(page: typeof PAGE, tool: Tool, click: string, origin: string): Fou
     return { say, reload: { url: page.watcherUrl(), id: String(game.gameID) } };
   }
   if (why) return { say: page.explain(why, click, origin, site) };
-  return { id: String(game.gameID), record: () => page.meafRecord(game), at: page.shownMove() };
+  return { id: String(game.gameID), record: () => page.meafRecord(game), at: page.shownMove(),
+           empty: !game.moveHistory.length };
 }
 
 /** The games of the history list that the page shows, for the buttons (@abstractclass/import's pageCode.ts): meaf.us's.

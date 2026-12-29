@@ -149,9 +149,13 @@ function main(d: Data, page: AnyPageCode, list: HistoryPart) {
       open(found.record, "");
     }
   }, 500);
-  // The note of the wait goes when the game opens: the game's tab hides it, and the player can come back at once.
-  list?.run(list.data, page, { tool: "userscript", origin: d.origin, tell: show, waiting,
-                               open: (record, at) => { note.hidden = true; open(record, at); } });
+  // The note of the wait goes with the wait: the game's tab hides it, and the player can come back at once. A press in
+  // the list also ends the wait of a reload (PENDING): the tool waits for one game at a time.
+  list?.run(list.data, page, { tool: "userscript", origin: d.origin, open, tell: show, waiting: () => {
+    sessionStorage.removeItem(PENDING);
+    waiting();
+    return () => { note.hidden = true; };
+  } });
 }
 
 /** The userscript's header for Tampermonkey, alone: the file that Tampermonkey checks for updates. `origin` is the

@@ -17559,3 +17559,26 @@ What was measured, in headless Chromium 153, on a made-up list and with no reque
 
 Not known: how the live list looks to a player who is logged in, and how Firefox, Safari and a real popup blocker
 behave.
+
+A review then found these faults, each seen first in the same browser and then corrected:
+
+- **Two sites' tools on one list** moved their buttons past each other without end, which stops the page. Now a row has
+  both buttons, side by side.
+- **A finished game that the page shows with no move and with 0 as their number** ended the wait with the message of a
+  game with no moves. meaf.us's own code can show it so, when its socket gives an empty history before the page's
+  request brings the moves. Whether its server does that is not known.
+- **A page that animates its rows** (`transition: all`) gave the button a place under the texts, and a row that changed
+  its height.
+- **The row's own style** did not come back whole: an `!important` was lost, and so was a padding by a variable.
+- **The note of the wait** stayed for up to 10 seconds after the player went back to the list. A row that a page takes
+  for another game kept the first game's names for a screen reader.
+
+What the review measured, in the same browser:
+
+- **The cost during a live game,** on a page of 1,270 elements with no list: 1 to 2 microseconds for each change of the
+  page's elements, and less than 0.1 milliseconds for each look, two a second. A clock whose text alone changes wakes
+  nothing.
+- **The cost of a list:** 20 rows take 19 milliseconds once, and 0.3 for each later look. 300 rows take 280 once and 4
+  for each look, and each step of a change of the window's width takes 230 milliseconds.
+- **meaf.us's own page code,** from the saved copy, with a made-up server: after 60 fast steps through the pages, the
+  games and back, each row stood once, with its own button. The page reported no error.

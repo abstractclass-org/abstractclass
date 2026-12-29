@@ -49,8 +49,8 @@ export function watcherUrl(): string {
 /** The games of meaf.us's history list ("Game history"), a view of its one page: each is a button of `.history-list`,
  *  with the two players, then the number of moves and the date. The row does not say the game's id: a press opens the
  *  game in the same document, as a watcher's view, and the address then names it (`?game=ID&spectate=1`). A row whose
- *  parts are others, or whose game has no move, is left out. The site wraps the names, so our button stands at the row's
- *  right end in each window (no `under`). */
+ *  parts are others, or whose game has no move, is left out. The site wraps the names, so our button stands at the
+ *  row's right end in each window (no `under`). */
 export function meafRows(): HistoryRow[] {
   const rows: HistoryRow[] = [];
   for (const row of document.querySelectorAll<HTMLElement>(".history-list > button")) {

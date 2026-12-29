@@ -411,7 +411,10 @@ folder holds outside Git, and from the styles of its public page. No one looked 
    make up such a mark, and one click brings one game. The same address opened by a link brings nothing.
    - The wait checks the id: only the game of the clicked row goes on. It ends after 30 seconds, as the wait after the
      reload on meaf.us does (`WAIT_MS` in `pageCode.ts`). On meaf.us, it also ends when the player goes back to the list
-     or on to another game. A second press ends the wait of the first.
+     or on to another game, and its note goes with it. A second press ends the wait of the first, and a press ends the
+     wait after a reload.
+   - The page can show the game with no move, and with no word that the moves are to come. The tool then waits on, as a
+     game with a button has moves.
    - When the player closes the list before the game's page has loaded, the new tab stays on the game's page. The tool's
      usual button is there. After the load, the wait no longer needs the list.
    - **If strategyjam.org sends a `Cross-Origin-Opener-Policy` header one day,** the list loses its hold on the new
@@ -439,10 +442,13 @@ folder holds outside Git, and from the styles of its public page. No one looked 
      press it. A press of our button does not press the row.
    - **Its place in the page:** meaf.us's row is a `<button>`, which cannot hold another. So our button is a sibling
      after the row, placed over a strip that a padding of the row keeps free. No row is moved or wrapped, as React
-     would lose it. The button has a shadow root, as the tool's button has, so the page's styles do not reach it.
+     would lose it. The button has a shadow root, as the tool's button has, so the page's styles do not reach it. When
+     the buttons go, the row's own style comes back as it was.
    - **The rows change:** the tool watches the list. It adds a button to a new row and removes the button of a row that
      is gone. A row has one button for each site's tool: a second click of the bookmarklet, or the userscript and the
-     bookmarklet together, add no second one.
+     bookmarklet together, add no second one. The buttons of two sites' tools stand side by side. The tool whose button
+     is the first after the row keeps the room for both, and no tool insists on the place right after the row: two that
+     do would move their buttons without end, and the page would stop.
    - The round button in the window's corner does not show on a list.
 4. **Which rows get a button:**
    - **On strategyjam.org,** a row with a link to a game of the tool's own kind (`/enclosure/game/ID` for Hedge School,
@@ -524,8 +530,8 @@ the game on its own site first, as you do by hand, and then here."
 **The tests.** The unit tests of the shared part are in `packages/import/src/historyButtons.test.ts`. The browser test
 `tests/history-buttons.spec.ts` runs both tools on a stand-in of meaf.us's list (`tests/fixtures/meaf-history.html`,
 written by hand, with made-up players). It does not show that the live page has these parts. One case shows the promise:
-it notes each request to meaf.us, and each read of a cookie and of the browser's storage. Only the page's own code asks
-for a game.
+it notes each request to meaf.us, each socket, and each use of the cookies and of the browser's stores. Only the page's
+own code asks for a game.
 
 **The work to come,** one ticket for each step:
 

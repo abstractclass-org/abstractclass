@@ -1,5 +1,5 @@
-// Checks the buttons that Hedge School's two tools put beside the games of meaf.us's history list (design 11, "Buttons in
-// the history lists"; packages/import/src/historyButtons.ts), each tool on a stand-in of the list
+// Checks the buttons that Hedge School's two tools put beside the games of meaf.us's history list (design 11, "Buttons
+// in the history lists"; packages/import/src/historyButtons.ts), each tool on a stand-in of the list
 // (tests/fixtures/meaf-history.html) with made-up players. Playwright's routes serve the stand-in at meaf.us's address
 // and answer its request for a game's moves, and the browser resolves no address of meaf.us (playwright.config.ts), so
 // nothing goes to it. The userscript runs by itself, with Tampermonkey's functions as stubs (userscript-page.ts). The
@@ -16,7 +16,7 @@ const html = readFileSync(new URL("fixtures/meaf-history.html", import.meta.url)
 interface Game { gameID: string; blue: string; red: string; historyLength: number }
 const GAMES = JSON.parse(/<script type="application\/json" id="games">([^]*?)<\/script>/.exec(html)![1]) as Game[];
 
-// The start of the site's sample game, as meaf.us sends its moves: each move's two nodes (x and y from 0), and its color.
+// The start of the site's sample game, as meaf.us sends its moves: each move's two nodes (x and y from 0), its color.
 const MOVES = ([["blue", [3, 9], [4, 12]], ["red", [15, 9], [16, 7]], ["red", [15, 9], [13, 10]], ["blue", [4, 12], [3, 11]],
                 ["blue", [0, 9], [3, 10]]] as const).map(([color, from, to]) => ({ color, from, to, timestamp: Date.UTC(2026, 9, 9) }));
 
@@ -25,10 +25,11 @@ const label = (game: Game) => `${NAME}: ${game.blue} vs ${game.red}`;
 const TOOLS = ["userscript", "bookmarklet"] as const;
 type ToolName = (typeof TOOLS)[number];
 
-/** Shows the list at meaf.us's address, and runs the tool there: the userscript by itself, the bookmarklet by its click.
- *  `answer` is the server's part: it runs before each answer with a game's moves, and gives whether it has them. Gives
- *  each address that the browser asked for, and the messages of the browser's own box. */
-async function openList(page: Page, tool: ToolName, answer: () => Promise<boolean> | boolean = () => true) {
+/** Shows the list at meaf.us's address, and runs the tool there: the userscript by itself, the bookmarklet by a click.
+ *  `answer` is the server's part: it runs before each answer with a game's moves, and gives whether it has them. `css`
+ *  is added to the page's styles. Gives each address that the browser asked for, the messages of the browser's own box,
+ *  and `start`, which runs the tool again, or as the tool of another site with this id. */
+async function openList(page: Page, tool: ToolName, answer: () => Promise<boolean> | boolean = () => true, css = "") {
   const base = test.info().project.use.baseURL!, said: string[] = [];
   let run: { content: string };
   if (tool === "userscript") {
@@ -41,7 +42,7 @@ async function openList(page: Page, tool: ToolName, answer: () => Promise<boolea
     // The bookmark loads its code from the preview on this computer: a page on a public address needs the permission.
     await page.context().grantPermissions(["local-network-access"], { origin: new URL(LIST).origin });
   }
-  const asked = await servePage(page, MEAF, LIST, html);
+  const asked = await servePage(page, MEAF, LIST, html.replace("</style>", `${css}</style>`));
   await page.context().route(/^https:\/\/meaf\.us\/sst1\/api\/game\?id=/, async route => {
     const game = GAMES.find(g => g.gameID === new URL(route.request().url()).searchParams.get("id"))!;
     if (!await answer()) return route.fulfill({ status: 404, body: "" });
@@ -49,7 +50,7 @@ async function openList(page: Page, tool: ToolName, answer: () => Promise<boolea
   });
   page.on("dialog", async dialog => { said.push(dialog.message()); await dialog.dismiss(); });
   await page.goto(LIST);
-  const start = () => page.addScriptTag(run);
+  const start = (id = "hedge-school") => page.addScriptTag({ content: run.content.replaceAll("hedge-school", id) });
   await start();
   return { asked, said, start, base };
 }
@@ -186,6 +187,11 @@ for (const tool of TOOLS) {
     await buttonOf(page, GAMES[0]).click();
     if (tool === "userscript")
       expect(await message()).toBe("Hedge School: waiting for the game's moves. Then Hedge School opens the game.");
+    // Back in the list the wait is over, and so is its note. A second press waits anew.
+    await page.getByRole("button", { name: "History" }).click();
+    await page.clock.runFor(500);
+    await expect(page.getByRole("status"), "the note goes with its wait").toBeHidden();
+    await buttonOf(page, GAMES[0]).click();
     await page.clock.runFor(29_000);
     expect(said, "no box while the tool waits").toEqual([]);
     await page.clock.runFor(2_000);
@@ -210,25 +216,36 @@ for (const tool of TOOLS) {
   });
 
   test(`${tool}: it sends nothing to meaf.us and reads nothing of the login: the page's own code alone asks`, async ({ page }) => {
-    // The page notes each read of a cookie and of the browser's storage, by any code.
+    // The page notes each use of what a login can be in, by any code: the cookies, by both of the browser's ways to them,
+    // and its stores, of which the tab's own gives each key that is read. It also notes each socket, as the browser asks
+    // for no address before it resolves one.
     await page.addInitScript(() => {
       const reads: string[] = [];
       Object.assign(window, { reads });
-      const cookie = Object.getOwnPropertyDescriptor(Document.prototype, "cookie")!;
-      Object.defineProperty(Document.prototype, "cookie", { ...cookie, get() { reads.push("cookie"); return cookie.get!.call(this); } });
-      const getItem = Storage.prototype.getItem;
-      Storage.prototype.getItem = function (key) { reads.push(key); return getItem.call(this, key); };
+      const noted = (owner: object, name: string, give = (value: object) => { reads.push(name); return value; }) => {
+        const { get, ...own } = Object.getOwnPropertyDescriptor(owner, name)!;
+        Object.defineProperty(owner, name, { ...own, get() { return give(get!.call(this)); } });
+      };
+      noted(Document.prototype, "cookie");
+      for (const name of ["cookieStore", "localStorage", "indexedDB", "caches"]) noted(window, name);
+      noted(window, "sessionStorage", store => new Proxy(store as Storage, {
+        ownKeys: () => { reads.push("every key"); return []; },
+        get: (_, key) => (key === "getItem" ? (item: string) => { reads.push(item); return (store as Storage).getItem(item); }
+          : key === "setItem" || key === "removeItem" ? (store as Storage)[key].bind(store)
+          : (reads.push(String(key)), Reflect.get(store, key))),
+      }));
+      window.WebSocket = new Proxy(WebSocket, {
+        construct(socket, [url]: [string]) { reads.push(`a socket to ${url}`); return new socket(url); },
+      });
     });
     const { asked } = await openList(page, tool);
-    const sockets: string[] = [];
-    page.on("websocket", socket => sockets.push(socket.url()));
     const opened = tool === "bookmarklet" ? page.waitForEvent("popup") : null;
     await buttonOf(page, GAMES[0]).click();
     if (opened) await opened; else await userscriptTab(page);
+    await page.waitForTimeout(1200); // two looks of the tools' timers more
     const own = await page.evaluate(() => (0, eval)("asked") as string[]);
     expect(own, "one press, one game").toEqual([`${LIST}api/game?id=${GAMES[0].gameID}`]);
     expect(asked.filter(url => MEAF.test(url))).toEqual([LIST, ...own]);
-    expect(sockets).toEqual([]);
     // The userscript's own key, which names a game of this tab that waits for a reload
     const reads = await page.evaluate(() => (window as unknown as { reads: string[] }).reads);
     expect([...new Set(reads)]).toEqual(tool === "userscript" ? ["hedge-school:review-after-load"] : []);
@@ -236,8 +253,7 @@ for (const tool of TOOLS) {
 }
 
 test("from 320 to 1,100 pixels each button stands in its row, over no text, and the row grows little", async ({ page }) => {
-  const { start } = await openList(page, "userscript");
-  await start();
+  await openList(page, "userscript");
   await expect(page.locator("hedge-school-history")).toHaveCount(3);
   const lines = new Set<number>(); // in how many lines the names stood
   for (let width = 320; width <= 1100; width += 20) {
@@ -261,7 +277,7 @@ test("from 320 to 1,100 pixels each button stands in its row, over no text, and 
         const alone = row.getBoundingClientRect().height;
         const free = !(css.includes("padding-bottom") && innerWidth < 400) && lines() === now && boxes().length === texts.length;
         row.style.cssText = css;
-        // The browser gives a row's place in whole pixels, so a button can stand up to 1 pixel off. Its picture has 4 around it.
+        // The browser gives a row's place in whole pixels, so a button can stand 1 pixel off. Its picture has 4 around it.
         return { size: [button.width, button.height], lines: now, grown: box.height - alone, free,
                  over: texts.filter(t => t.left < button.right - 1 && t.right > button.left + 1
                                          && t.top < button.bottom - 1 && t.bottom > button.top + 1).length,
@@ -273,12 +289,75 @@ test("from 320 to 1,100 pixels each button stands in its row, over no text, and 
     for (const { lines: count, grown, free, ...one } of seen) {
       lines.add(count);
       expect(one, `${width} pixels`).toEqual({ size: [44, 44], over: 0, outside: 0, inside: true });
-      // A row grows only when a text of it takes one more line, or, under 400 pixels, the button stands under the texts.
+      // A row grows only when a text of it takes one more line, or when the button stands under the texts. That happens
+      // under 400 pixels.
       expect(grown, `the row's growth at ${width} pixels`).toBeLessThanOrEqual(free ? 1 : 44);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth), "nothing scrolls sideways").toBeLessThanOrEqual(width);
   }
   expect([...lines].sort(), "the names stood in one, two and three lines").toEqual([1, 2, 3]);
+});
+
+test("userscript: a press in the list ends the wait after a reload, so one tab opens", async ({ page }) => {
+  // The tab waits for this game since a reload, as after a click on the player's own finished game (userscript.ts).
+  await page.addInitScript(id => sessionStorage.setItem("hedge-school:review-after-load", `${id} ${Date.now()}`), GAMES[0].gameID);
+  await openList(page, "userscript");
+  await buttonOf(page, GAMES[0]).click();
+  await expect.poll(async () => (await openedTabs(page)).length).toBeGreaterThan(0);
+  await page.waitForTimeout(1200); // two looks of the tool's timers
+  expect(await openedTabs(page), "one tab").toHaveLength(1);
+});
+
+/** For each row with a button: its style, its tools' elements in their order, and the edges of their buttons from the row's
+ *  right and top edge, in whole pixels. */
+const places = (page: Page) => page.evaluate(() => [...document.querySelectorAll(".history-list > button")].slice(0, 3).map(row => {
+  const box = row.getBoundingClientRect(), hosts: Element[] = [];
+  for (let el = row.nextElementSibling; el && el.localName !== "button"; el = el.nextElementSibling) hosts.push(el);
+  const buttons = hosts.map(h => h.shadowRoot!.querySelector("button")!.getBoundingClientRect());
+  return { style: (row as HTMLElement).style.cssText, tools: hosts.map(h => h.localName),
+           right: buttons.map(b => Math.round(box.right - b.right)),
+           middle: buttons.every(b => Math.abs((b.top + b.bottom) / 2 - (box.top + box.bottom) / 2) <= 1) };
+}));
+
+test("on a page that animates its rows, each button is at its place from the start", async ({ page }) => {
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(1000); // the tool's timers stand still: what shows is its first look alone
+  await openList(page, "userscript", undefined, ".history-list > button { transition: all 0.2s; }");
+  expect(await places(page)).toEqual(Array(3).fill(
+    { style: "padding-right: 56px !important;", tools: ["hedge-school-history"], right: [6], middle: true }));
+});
+
+test("the tools of two sites on one list: a row has a button of each, side by side, and the page rests", async ({ page }) => {
+  // The page counts the moves of a button. Two tools that each want the place right after the row would never end.
+  await page.addInitScript(() => {
+    const after = Element.prototype.after;
+    let moves = 0;
+    Element.prototype.after = function (...added) {
+      if (++moves > 100) throw new Error("the tools move their buttons without end");
+      after.apply(this, added);
+    };
+    Object.assign(window, { moves: () => moves });
+  });
+  const { start } = await openList(page, "userscript");
+  await start("other-school");
+  await expect.poll(() => places(page)).toEqual(Array(3).fill(
+    { style: "padding-right: 100px !important;", tools: ["hedge-school-history", "other-school-history"], right: [50, 6], middle: true }));
+  await page.waitForTimeout(1200); // two looks of the tools' timers
+  expect(await page.evaluate(() => (window as unknown as { moves(): number }).moves()), "one move for each button").toBe(6);
+});
+
+test("two rows with long names: when the window gets narrow, the room of neither holds the page wide", async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await openList(page, "userscript");
+  // The page takes the first row for another game, with names as long as the third row's.
+  await page.evaluate(() => {
+    const names = (row: number) => [...document.querySelectorAll(`.history-list > button:nth-of-type(${row}) .history-player`)];
+    names(1).forEach((player, i) => { player.firstChild!.nodeValue = names(3)[i].firstChild!.nodeValue; });
+  });
+  await expect(buttonOf(page, GAMES[2]), "the first row's button has its new names").toHaveCount(2);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.waitForTimeout(1200); // two looks of the tool's timer
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), "no wider than the window").toBe(320);
 });
 
 test("under the pointer and with the keyboard's focus, the button has a light and a dark ring", async ({ page }) => {

@@ -24,10 +24,16 @@ class El {
   get offsetWidth() { return Math.max(500, this.need + parseFloat(this.style.own.get("padding-right") ?? "0")); }
   get offsetHeight() { return this.getBoundingClientRect().height; }
   style = {
-    cssText: "", own: new Map<string, string>(),
-    getPropertyValue(name: string) { return this.own.get(name) ?? ""; },
-    setProperty(name: string, value: string) { if (value) this.own.set(name, value); else this.own.delete(name); },
+    own: new Map<string, string>(), // each value with its "!important"
+    get cssText() { return [...this.own].map(([name, value]) => `${name}: ${value}`).join("; "); },
+    set cssText(text: string) { this.own = new Map(text.split("; ").filter(Boolean).map(p => p.split(": ") as [string, string])); },
+    getPropertyValue(name: string) { return (this.own.get(name) ?? "").replace(" !important", ""); },
+    getPropertyPriority(name: string) { return this.own.get(name)?.includes("!important") ? "important" : ""; },
+    setProperty(name: string, value: string, priority = "") {
+      if (value) this.own.set(name, value + (priority && ` !${priority}`)); else this.own.delete(name);
+    },
   };
+  getAnimations() { return []; }
   localName: string;
   constructor(localName: string) { this.localName = localName; }
   get nextElementSibling(): El | null {
@@ -35,8 +41,18 @@ class El {
     return all[all.indexOf(this) + 1] ?? null;
   }
   append(...added: El[]) { for (const el of added) { el.remove(); el.parent = this; this.children.push(el); } }
-  after(el: El) { el.remove(); el.parent = this.parent; this.parent!.children.splice(this.parent!.children.indexOf(this) + 1, 0, el); }
-  remove() { if (this.parent) this.parent.children = this.parent.children.filter(c => c !== this); this.parent = null; }
+  after(el: El) {
+    el.remove();
+    el.parent = this.parent;
+    this.parent!.children.splice(this.parent!.children.indexOf(this) + 1, 0, el);
+    Watch.changed();
+  }
+  remove() {
+    if (this.parent) this.parent.children = this.parent.children.filter(c => c !== this);
+    this.parent = null;
+    Watch.changed();
+  }
+  getAttribute(name: string) { return this.attributes.get(name) ?? null; }
   setAttribute(name: string, value: string) { this.attributes.set(name, value); }
   hasAttribute(name: string) { return this.attributes.has(name); }
   removeAttribute(name: string) { this.attributes.delete(name); }
@@ -52,35 +68,65 @@ class El {
   }
 }
 
-/** The page: its list, the game on screen, and what the tool did. */
+/** The browser's watch of the page's elements: a change calls each watch, but for the changes that it took itself. */
+class Watch {
+  static all = new Set<Watch>();
+  static changed() { for (const w of Watch.all) w.woken = true; }
+  woken = false;
+  run: () => void;
+  constructor(run: () => void) { this.run = run; }
+  observe() { Watch.all.add(this); }
+  disconnect() { Watch.all.delete(this); }
+  takeRecords() { this.woken = false; }
+}
+/** Runs the watches until the page rests. */
+function rest() {
+  for (let round = 0; ; round++) {
+    const woken = [...Watch.all].filter(w => w.woken);
+    if (!woken.length) return;
+    assert.ok(round < 20, "the watches wake each other without end");
+    for (const w of woken) { w.woken = false; w.run(); }
+  }
+}
+
+/** The page: its list, the game on screen (`counted`: whether the page says how many moves it has), the site whose page
+ *  code fails (`broken`), and what the tool did. */
 interface PageState {
-  list: El; root: El; view: number; under: El | null; address: string; game: { id: string; moves: number } | null; broken: boolean;
-  changed: () => void; resized: (() => void)[]; did: string[]; pressed: string[];
+  list: El; root: El; view: number; under: El | null; address: string; broken: string;
+  game: { id: string; moves: number; counted?: boolean } | null;
+  resized: (() => void)[]; did: string[]; pressed: string[];
 }
 let state: PageState;
+/** The page's elements change. */
+const changed = () => { Watch.changed(); rest(); };
+const resize = (view: number) => { state.view = view; for (const run of state.resized) run(); rest(); };
 
 const row = (name: string) => Object.assign(new El("a"), { title: name });
 const code = {
   read(_page: AnyPageCode, _tool: Tool, click: string): Found {
     const game = state.game;
-    if (!game?.moves) return { say: `No game. Click ${click}.` };
-    return { id: game.id, record: () => `the record of ${game.id}`, at: "3" };
+    if (!game || (!game.moves && game.counted !== false)) return { say: `No game. Click ${click}.` };
+    return { id: game.id, record: () => `the record of ${game.id}`, at: "3", empty: !game.moves };
   },
-  rows(): HistoryRow[] {
-    if (state.broken) throw new Error("a part of the list is not there");
+  rows: (site: string) => (): HistoryRow[] => {
+    if (state.broken === site) throw new Error("a part of the list is not there");
     return state.list.children.filter(el => el.localName === "a").map(el => ({
       row: el, players: [el.title, "birch"], ...(state.under && { under: state.under }),
       press() { state.pressed.push(el.title); state.address = `?game=${el.title}`; return el.title === "none" ? "" : el.title; },
     }) as unknown as HistoryRow);
   },
 };
-const SITE = { id: "words", name: "Words", toolName: "Open in Words", page: { read: code.read, rows: code.rows },
+const SITE = { id: "words", name: "Words", toolName: "Open in Words", page: { read: code.read, rows: code.rows("words") },
                icon: (size: number) => `<svg width="${size}"></svg>` };
+/** Another site, whose tool finds the same rows. */
+const OTHER = { ...SITE, id: "verse", name: "Verse", toolName: "Open in Verse",
+                page: { read: code.read, rows: code.rows("verse") } };
 
 beforeEach(() => {
   const list = new El("div");
   list.append(row("alder"), row("cedar"));
-  state = { list, root: new El("html"), view: 1000, under: null, address: "", game: null, broken: false, changed() {}, resized: [], did: [], pressed: [] };
+  state = { list, root: new El("html"), view: 1000, under: null, address: "", game: null, broken: "", resized: [], did: [], pressed: [] };
+  Watch.all.clear();
   Object.defineProperty(globalThis, "innerWidth", { get: () => state.view, configurable: true });
   mock.timers.reset();
   mock.timers.enable({ apis: ["setInterval", "Date"] });
@@ -94,28 +140,35 @@ beforeEach(() => {
     getComputedStyle: (el: El) => ({ getPropertyValue: (name: string) => el.style.getPropertyValue(name) || "10px" }),
     addEventListener: (_type: string, run: () => void) => state.resized.push(run),
     removeEventListener: (_type: string, run: () => void) => { state.resized = state.resized.filter(r => r !== run); },
-    MutationObserver: class { constructor(run: () => void) { state.changed = run; } observe() {} disconnect() { state.changed = () => {}; } },
+    MutationObserver: Watch,
   });
 });
 
 /** Runs the list's code, as the text that a tool carries. */
-function start(tool: Tool = "userscript") {
+function start(tool: Tool = "userscript", site = SITE) {
   // The site's functions keep their tie to this file's `state`: the text of historyButtons alone is under test.
-  const part = new Function(`return ${historyText(SITE, "the Words button")};`)() as NonNullable<HistoryPart>;
+  const part = new Function(`return ${historyText(site, `the ${site.name} button`)};`)() as NonNullable<HistoryPart>;
   const by: HistoryTool = {
     tool, origin: "https://words.example",
     open: (record, at) => state.did.push(`opens ${record()} at "${at}"`),
     tell: text => state.did.push(`says ${text}`),
-    waiting: () => state.did.push("waits"),
+    waiting: () => { state.did.push("waits"); return () => state.did.push("ends"); },
   };
-  return part.run(part.data, SITE.page as unknown as AnyPageCode, by);
+  const shows = part.run(part.data, site.page as unknown as AnyPageCode, by);
+  rest();
+  return shows;
 }
 
-/** The list as the page shows it: a row's name, and "+" for a button. */
-const shown = () => state.list.children.map(el => (el.localName === "a" ? el.title : el.localName === "words-history" ? "+" : "?"));
+/** The list as the page shows it: a row's name, "+" for a button, and "*" for the other site's. */
+const shown = () => state.list.children.map(el => (el.localName === "a" ? el.title : { "words-history": "+", "verse-history": "*" }[el.localName] ?? "?"));
 const buttons = () => state.list.children.filter(el => el.localName === "words-history").map(h => h.shadowRoot!.querySelector("button"));
+/** Presses a row's button, the first row's by default. */
+const press = (n = 0) => buttons()[n].listeners.get("click")!();
 /** What the rows have of our padding. */
-const paddings = () => state.list.children.filter(el => el.localName === "a").map(el => Object.fromEntries(el.style.own));
+const paddingOf = (el: El) => Object.fromEntries([...el.style.own.keys()].map(name => [name, el.style.getPropertyValue(name)]));
+const paddings = () => state.list.children.filter(el => el.localName === "a").map(paddingOf);
+/** The place of the element at this index of the list, from the row's left end and its top. */
+const place = (n: number) => /left: .*/.exec(state.list.children[n].style.cssText)?.[0];
 
 test("each row has a button after it, with the tool's name, the players and the picture", () => {
   assert.equal(start(), true);
@@ -137,15 +190,60 @@ test("a new row gets a button, and the button of a gone row goes", () => {
   start();
   const [alder, , cedar] = state.list.children;
   state.list.append(row("fir"));
-  state.changed();
+  changed();
   assert.deepEqual(shown(), ["alder", "+", "cedar", "+", "fir", "+"]);
   alder.remove();
-  state.changed();
+  changed();
   assert.deepEqual(shown(), ["cedar", "+", "fir", "+"]);
   // The page puts a row between a row and its button: the button goes back to its row.
   cedar.after(row("elm"));
-  state.changed();
+  changed();
   assert.deepEqual(shown(), ["cedar", "+", "elm", "+", "fir", "+"]);
+});
+
+test("a row that the page takes for another game: its button names that game's players", () => {
+  start();
+  state.list.children[0].title = "zinnia";
+  mock.timers.tick(500); // a text that changes in its element is no change of the page's elements
+  assert.equal(buttons()[0].attributes.get("aria-label"), "Open in Words: zinnia vs birch");
+});
+
+test("two sites' tools on one list: a row has a button of each, side by side, and the page rests", () => {
+  start();
+  start("userscript", OTHER);
+  assert.deepEqual(shown(), ["alder", "+", "*", "cedar", "+", "*"]);
+  mock.timers.tick(1000);
+  assert.deepEqual(paddings(), [{ "padding-right": "98px" }, { "padding-right": "98px" }]); // its own 10, and two buttons' 88
+  assert.deepEqual([place(1), place(2)], ["left: 406px; top: 8px", "left: 450px; top: 8px"]);
+  const before = state.list.children.map(el => el.style.cssText);
+  state.list.append(row("fir"));
+  changed();
+  assert.deepEqual(shown(), ["alder", "+", "*", "cedar", "+", "*", "fir", "+", "*"]);
+  mock.timers.tick(5000);
+  assert.deepEqual(state.list.children.slice(0, 6).map(el => el.style.cssText), before, "no button moves");
+  // One tool ends: the other keeps its button and the room for it.
+  state.broken = "words";
+  changed();
+  mock.timers.tick(1000);
+  assert.deepEqual([shown(), paddings()[0], place(1)],
+                   [["alder", "*", "cedar", "*", "fir", "*"], { "padding-right": "54px" }, "left: 450px; top: 8px"]);
+  state.broken = "verse";
+  changed();
+  assert.deepEqual([shown(), paddings()], [["alder", "cedar", "fir"], [{}, {}, {}]]);
+});
+
+test("the row's own style comes back as it was", () => {
+  const [alder, cedar] = state.list.children;
+  alder.style.cssText = "color: red; padding-right: 40px !important";
+  cedar.style.cssText = "padding-right: 20px";
+  start();
+  assert.deepEqual([alder.style.cssText, cedar.style.cssText],
+                   ["color: red; padding-right: 84px !important", "padding-right: 64px !important"]);
+  cedar.style.setProperty("color", "blue"); // the page changes the row's style while our room is there
+  state.broken = "words";
+  changed();
+  assert.deepEqual([alder.style.cssText, cedar.style.cssText],
+                   ["color: red; padding-right: 40px !important", "padding-right: 20px; color: blue"]);
 });
 
 test("a second start adds nothing, by a second click or by the other tool", () => {
@@ -153,7 +251,7 @@ test("a second start adds nothing, by a second click or by the other tool", () =
   const first = [...state.list.children];
   assert.equal(start("bookmarklet"), true); // the click is for the list, whose buttons are there
   assert.equal(start(), true);
-  state.changed();
+  changed();
   assert.deepEqual(state.list.children, first);
 });
 
@@ -162,46 +260,45 @@ test("on a page with no row the bookmarklet starts nothing, and the userscript w
   state.list.children = [];
   assert.equal(start("bookmarklet"), false);
   assert.equal(state.root.attributes.size, 0);
-  state.changed();
+  changed();
   assert.equal(start(), false);
   state.list.children = rows;
-  state.changed();
+  changed();
   assert.deepEqual(shown(), ["alder", "+", "cedar", "+"]);
 });
 
 test("a list whose parts changed loses the buttons and their room, and gets them again with its parts", () => {
   start();
   for (const el of state.list.children) if (el.localName === "a") el.localName = "b";
-  state.changed();
+  changed();
   assert.deepEqual(state.list.children.map(el => [el.localName, el.style.own.size]), [["b", 0], ["b", 0]]);
   for (const el of state.list.children) el.localName = "a";
-  state.changed();
+  changed();
   assert.deepEqual(shown(), ["alder", "+", "cedar", "+"]);
 });
 
 test("an error in a site's function leaves the page as it was, and reaches no one", () => {
   start();
-  state.broken = true;
-  state.changed();
+  state.broken = "words";
+  changed();
   assert.deepEqual(shown(), ["alder", "cedar"]);
   assert.deepEqual([paddings(), state.root.attributes.size, state.resized.length], [[{}, {}], 0, 0]);
   // The watch is over: nothing runs after the error. A later click can start it again.
-  state.broken = false;
+  state.broken = "";
   mock.timers.tick(2000);
   assert.deepEqual(shown(), ["alder", "cedar"]);
   assert.equal(start("bookmarklet"), true);
   assert.deepEqual(shown(), ["alder", "+", "cedar", "+"]);
   // An error at the start: no button, and the bookmarklet's click goes on to its own answer.
-  state.broken = true;
+  state.broken = "words";
   assert.equal(start("bookmarklet"), false);
 });
 
 test("the button is at the row's right end in each window, for a site that wraps the names", () => {
   start();
-  state.view = 320;
-  for (const run of state.resized) run();
+  resize(320);
   assert.deepEqual(paddings(), [{ "padding-right": "54px" }, { "padding-right": "54px" }]);
-  assert.match(state.list.children[1].style.cssText, /left: 450px; top: 8px/); // in the middle of the row's 60 pixels
+  assert.equal(place(1), "left: 450px; top: 8px"); // in the middle of the row's 60 pixels
 });
 
 test("a text that reaches under the button sends it below that text, and the row grows by what is missing", () => {
@@ -210,11 +307,10 @@ test("a text that reaches under the button sends it below that text, and the row
   cedar.textWidth = 450;
   start();
   assert.deepEqual(paddings(), [{ "padding-bottom": "34px" }, { "padding-right": "54px" }]); // 20 of 44 are there
-  assert.match(state.list.children[1].style.cssText, /left: 450px; top: 40px/);
+  assert.equal(place(1), "left: 450px; top: 40px");
   // A row with 20 pixels to spare gives these up first, and still grows by the 24.
   alder.spare = 20;
-  state.view = 500;
-  for (const run of state.resized) run();
+  mock.timers.tick(500);
   assert.deepEqual(paddings()[0], { "padding-bottom": "54px" });
   // The text gets shorter, and the row lower with it (a font that loads): the button goes back to the row's end.
   alder.textWidth = 200;
@@ -238,54 +334,59 @@ test("on a site that cuts long names, the part under them gives the room in a na
   state.list.children[0].textWidth = 480; // the names reach the row's end
   state.view = 599;
   start();
-  assert.deepEqual([paddings(), Object.fromEntries(state.under.style.own)], [[{ "padding-bottom": "34px" }], { "padding-right": "54px" }]);
+  assert.deepEqual([paddings(), paddingOf(state.under)], [[{ "padding-bottom": "34px" }], { "padding-right": "54px" }]);
   state.list.children[0].textWidth = 400;
-  state.view = 600;
-  for (const run of state.resized) run();
+  resize(600);
   assert.deepEqual([paddings(), state.under.style.own.size], [[{ "padding-right": "54px" }], 0]);
 });
 
 test("a press opens the row's own game once the page holds it, with no position", () => {
   start();
-  buttons()[1].listeners.get("click")!();
+  press(1);
   assert.deepEqual([state.pressed, state.did], [["cedar"], ["waits"]]);
   state.game = { id: "alder", moves: 5 }; // another game than the pressed row's
   mock.timers.tick(1000);
   state.game = { id: "cedar", moves: 0 }; // the game, before its moves come
   mock.timers.tick(1000);
+  state.game = { id: "cedar", moves: 0, counted: false }; // and when the page does not say that they are to come
+  mock.timers.tick(1000);
   assert.deepEqual(state.did, ["waits"]);
   state.game = { id: "cedar", moves: 5 };
   mock.timers.tick(1000);
-  assert.deepEqual(state.did, ["waits", 'opens the record of cedar at ""']); // once
+  assert.deepEqual(state.did, ["waits", "ends", 'opens the record of cedar at ""']); // once
 });
 
 test("a wait ends with its message after 30 seconds, and with none when the player goes on", () => {
   start();
-  buttons()[0].listeners.get("click")!();
+  press();
   mock.timers.tick(30_000);
   assert.deepEqual(state.did, ["waits"]);
   mock.timers.tick(1000);
   const late = "says Words: the page did not get the game's moves. Click the Words button to try again.";
-  assert.deepEqual(state.did, ["waits", late]);
+  assert.deepEqual(state.did, ["waits", "ends", late]);
   mock.timers.tick(60_000);
-  assert.equal(state.did.length, 2);
-  // The player goes back to the list before the moves come.
-  buttons()[0].listeners.get("click")!();
+  assert.equal(state.did.length, 3);
+  // The player goes back to the list before the moves come: they open nothing, and the wait's note goes.
+  press();
   state.address = "";
+  state.game = { id: "alder", moves: 5 };
   mock.timers.tick(60_000);
-  assert.deepEqual(state.did, ["waits", late, "waits"]);
+  assert.deepEqual(state.did, ["waits", "ends", late, "waits", "ends"]);
 });
 
 test("a second press ends the wait of the first, and a press that opens no game gets the page code's answer", () => {
   start();
-  buttons()[0].listeners.get("click")!();
-  buttons()[0].listeners.get("click")!();
-  state.game = { id: "alder", moves: 5 };
+  press(0);
+  press(1);
+  state.game = { id: "alder", moves: 5 }; // the first row's game, late
   mock.timers.tick(1000);
-  assert.deepEqual(state.did, ["waits", "waits", 'opens the record of alder at ""']);
+  assert.deepEqual(state.did, ["waits", "waits"]);
+  state.game = { id: "cedar", moves: 5 };
+  mock.timers.tick(1000);
+  assert.deepEqual(state.did, ["waits", "waits", "ends", 'opens the record of cedar at ""']);
   state.game = null;
   state.list.children[0].title = "none";
-  buttons()[0].listeners.get("click")!();
+  press();
   assert.equal(state.did.at(-1), "says No game. Click the Words button.");
 });
 

@@ -3,10 +3,11 @@
      beside its games (tests/history-buttons.spec.ts), from design 11, "Buttons in the history lists". The list is a view
      of the one page: a button in .history-list for each game, with the two players, the winner and the number of moves,
      a search, and pages of four games. A click on a row shows the game in the same document: the address becomes
-     ?game=ID&spectate=1, the board has no game at first, then a game without its moves, and then the moves, for which
-     the page asks its server (/sst1/api/game?id=ID, which the test answers from the games below). "History" goes back
-     to the same page of the list. As React does, the page keeps the element of a row that stays, and holds the game in
-     the props of the component that draws the board. The players, the ids and the games are made up: each game is the
+     ?game=ID&spectate=1, the board has no game at first, then a game without its moves, first with their number and then
+     with none, as meaf.us's code takes an empty history from its socket. Then come the moves, for which the page asks its
+     server (/sst1/api/game?id=ID, which the test answers from the games below). "History" goes back to the same page of
+     the list. As React does, the page keeps the element of a row that stays, and holds the game in the props of the
+     component that draws the board. The players, the ids and the games are made up: each game is the
      start of the site's sample game (src/lib/mock/review.json). The names that the tools look for are meaf.us's, and a
      row is laid out as there (design 11): the players, which wrap, at its left end, and the moves and the date at its
      right end, in a narrow window too. The rest is this file's own, its colors too. -->
@@ -101,6 +102,8 @@
     main.replaceChildren(press("History", showList), el("p", "", `${game.blue} against ${game.red}`), board);
     await new Promise(done => setTimeout(done, 50));
     props.game = { ...game, phase: "done", moveHistory: [] };
+    await new Promise(done => setTimeout(done, 50));
+    props.game = { ...props.game, historyLength: 0 };
     const url = `/sst1/api/game?id=${game.gameID}`;
     asked.push(new URL(url, location.href).href);
     const answer = await fetch(url, { credentials: "include" }).catch(() => null);
