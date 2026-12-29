@@ -11,8 +11,9 @@
 // nothing hides either. Late in a game each number can be read, on a wide page, on a phone and in the image. A number
 // keeps its place while the line is drawn one move at a time, and a pan moves none beside the cells. By the same rule, the
 // quality labels and the first three candidates' ranks can be read there, on a wide page and on a phone. The pointer on
-// a smaller rank makes it large and moves no other mark, and a press on a rank beside its hex picks its candidate. The
-// engine is off.
+// a smaller rank makes it large and moves no other mark, and a press on a rank beside its hex picks its candidate. On a
+// phone, the field's edge cuts no number of a line whose hex is outside it. The note of a candidate's win chance stands
+// above or below its mark, inside the field, and covers no mark where there is a free place. The engine is off.
 // Without the engine's files the tests skip, with a message. With LINE_IMAGE_DIR set, the spec also saves each image
 // there, for a look. Run:
 // npx playwright test tests/cyanotype-line-image.spec.ts --project=chromium, with CYANOTYPE_BASE_URL.
@@ -378,6 +379,44 @@ const marksOnField = (page: Page) => page.locator(".field > svg").first().evalua
       n(e, "x") + n(e, "width") / 2, n(e, "y") + n(e, "height") / 2, n(e, "width")))];
 });
 type FieldMark = Awaited<ReturnType<typeof marksOnField>>[number];
+/** Opens the seed12 game after a move, with the Analysis tab on a phone, the pointer off the board, and the ranks shown. */
+async function openRanks(page: Page, width: number, height: number, move: number) {
+  await page.setViewportSize({ width, height });
+  await openSeed12(page, move);
+  if (width < 800) await page.getByRole("tab", { name: "Analysis", exact: true }).click();
+  await page.mouse.move(2, 2);
+  await page.locator(".board-wrap").first().evaluate(e => e.scrollIntoView({ block: "center" }));
+  await expect.poll(async () => (await marksOnField(page)).length, "the marks").toBeGreaterThan(3);
+}
+
+test("the field's edge cuts no number of a line, 390 wide", async ({ page }) => {
+  test.setTimeout(180_000);
+  // The third candidate's line is 2@-45,-4 2@-45,-9. The hex of its second move is outside the field
+  await openRanks(page, 390, 844, 59);
+  const rank = (await marksOnField(page)).find(m => m.name === "3")!;
+  await page.mouse.move(rank.x, rank.y);
+  await expect.poll(() => fieldNumbers(page), "the line's numbers").toEqual(["1 on -45,-4", "2 on -45,-9"]);
+});
+
+for (const [width, height] of [[1376, 952], [390, 844]]) test(`a candidate's note covers no mark, ${width} wide`, async ({ page }) => {
+  test.setTimeout(180_000);
+  // The 13th candidate has no line, so that the ranks stay. A note at the side of its hex lies over three of them
+  await openRanks(page, width, height, 101);
+  const rank = (await marksOnField(page)).find(m => m.name === "13")!;
+  await page.mouse.move(rank.x, rank.y);
+  const note = page.locator(".field > div", { hasText: "0.0% · −20.2" });
+  await expect(note, "the note").toBeVisible();
+  const box = (await note.boundingBox())!, field = (await page.locator(".field > svg").first().boundingBox())!;
+  const marks = await marksOnField(page), covered = marks.filter(({ x, y, w }) =>
+    x + w / 2 > box.x && x - w / 2 < box.x + box.width && y + w / 2 > box.y && y - w / 2 < box.y + box.height);
+  expect(marks.length, "the marks that show with the note").toBeGreaterThan(9);
+  expect(covered.map(m => m.name), "the marks under the note").toEqual([]);
+  expect(box.x, "the note's left edge").toBeGreaterThanOrEqual(field.x);
+  expect(box.x + box.width, "the note's right edge").toBeLessThanOrEqual(field.x + field.width);
+  const own = marks.find(m => m.name === "13")!;
+  expect(box.x <= own.x && own.x <= box.x + box.width, "the note is above or below its mark").toBe(true);
+});
+
 /** The table's row of the chosen candidate, whose line stays on the board. */
 const chosen = (page: Page) => tableBox(page).locator("tbody tr[class*='inset_3px']");
 
