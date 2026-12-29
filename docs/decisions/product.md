@@ -17460,3 +17460,41 @@ The issues abscls-8tl1.134 and abscls-mhis. A player sees no difference from eit
 - **The failure lines of an arrival:** Hedge School's `Arrival.svelte` now shows them with `ArrivalFailure.svelte` of
   `packages/review`. The old and the new markup, rendered with Svelte's server build, are the same. The import pages of
   Cyanotype and Mistak keep their own lines, as their help line is another text.
+
+### Cyanotype's field: no cut line number, a note clear of other marks, and labels' lines at 3:1 (2026-12-29)
+
+The issue abscls-gpaeg. The rules are in design 33, "The board's numbers". The counts are over the stored reviews of
+abscls-fk68x, in Node.
+
+- **The cut number:** the fit holds the position's cells and its legal anchor hexes, but not a line's later hexes. After
+  move 59 of the seed 12 game, the second hex of the third candidate's line is outside the field. The number stood right
+  beside that hex, and the edge cut it. In 2,360 lines (1,180 at each width), 117 numbers were cut in part, and 3 are
+  now. The 2,150 lines whose numbers all showed whole keep every place.
+- **Why the fit does not hold the line:** the pointer on a candidate draws its line. The board would then move under the
+  pointer, and the numbers would move while the line is drawn.
+- **Not mended:** a number that is wholly outside, as its hex's middle is, stays outside. The 3 numbers still cut are
+  right beside the zoom buttons.
+- **The note of the win chance:** the candidates whose note covers another mark, of 1,501 at each width:
+
+  | Width | Beside the hex or the rank | Above or below the mark |
+  | --- | --- | --- |
+  | 1,376 | 248 | 8 |
+  | 390 | 406 | 24 |
+
+  Right above or below alone, with no place farther off, the numbers are 18 and 77. At 2 candidates on the wide page and
+  13 on the phone, the note covers a mark now and covered none before. There, no place above or below is free.
+- **The labels' short lines:** the contrast against the halo, which has the board's colour. The disc's fill was the
+  line's colour before:
+
+  | Label | Light, before | Light, now | Dark, before and now |
+  | --- | --- | --- | --- |
+  | Great | 3.87 | 3.87 | 3.00 |
+  | Best | 2.86 | 4.45 | 3.51 |
+  | Excellent | 2.33 | 3.59 | 4.32 |
+  | Good | 1.94 | 3.09 | 5.19 |
+  | Inaccuracy | 1.88 | 3.45 | 5.35 |
+  | Mistake | 2.51 | 3.78 | 4.00 |
+  | Blunder | 3.93 | 4.64 | 3.00 |
+
+  The dark values of Great and Blunder are 3.001 and 3.003. Great's 2.59 in the issue is the light theme's violet on the
+  dark board, which no page shows.
