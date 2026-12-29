@@ -443,8 +443,9 @@ folder holds outside Git, and from the styles of its public page. No one looked 
      - **strategyjam.org cuts the names.** In a look at its list, a button beside the names cut a short name to one
        letter at 390 pixels, and cut none at 600. So in a window under 600 pixels, the button stands under the names,
        and the line there gives it its room (`under`). The names keep their whole width. The picture needs 40 pixels of
-       height there, with 2 free pixels above and below it. The row has them, so it keeps its height. In a wider window,
-       the link gives the room, and each of the two names gives up 22 pixels.
+       height there, with 2 free pixels above and below it. The row has them, so it keeps its height. The area
+       that takes the click reaches 2 pixels farther up and down than these 40, so its edge can lie over the edge of a
+       text's line. In a wider window, the link gives the room, and each of the two names gives up 22 pixels.
      - A name that is too long to wrap can still reach under the button, or make the row wider than the page. The button
        then stands under the texts at the right end, and the row grows by what is missing.
    - **The pointer and the focus** each show as a light ring and a dark one, so that they show on a light page and on a
@@ -474,7 +475,8 @@ folder holds outside Git, and from the styles of its public page. No one looked 
    - The tool's usual round button, for a game's page, does not show on a list.
 4. **Which rows get a button:**
    - **On strategyjam.org,** a row with a link to a game of the tool's own kind (`/enclosure/game/ID` for Hedge School,
-     `/blueprints/game/ID` for Cyanotype). A game of another kind gets none.
+     `/blueprints/game/ID` for Cyanotype), when its second line names one move or more. A game of another kind, a game
+     with no moves, and a row whose parts are not the ones that the tool knows get none.
    - **On meaf.us,** each row of the list with one move or more. The site has one kind of game. A row whose parts are
      not the ones that the tool knows gets none.
    - A list does not say that a game has other rules or a set-up start. Such a game gets a button, and the message comes
@@ -503,8 +505,8 @@ folder holds outside Git, and from the styles of its public page. No one looked 
    - **A set-up start on strategyjam.org:** Hedge School's reader compares the game's first position with the standard
      start of the site's rules, version 1 (`strategyjam.ts`): each player's one edge, the player to move and the one
      edge of the first turn. A game with another start, or with none that the tool can read, is refused.
-   - **When the list has no hold on the new tab,** no message shows. The tab stays on the game's page, with the tool's
-     usual button.
+   - **When the list has no hold on the new tab,** or when the game's page takes over 30 seconds to load, no message
+     shows. The tab stays on the page that it shows, and a game's page has the tool's usual button.
 6. **A changed page stays as it is.** The tool looks for the exact parts of the list. When it does not find them, it
    draws nothing, moves nothing and shows no error. An error in our code ends in our code, and takes away the buttons
    and their room. The userscript then does nothing on the list. A click of the bookmarklet gives the answer for a page
