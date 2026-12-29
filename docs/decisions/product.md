@@ -17519,3 +17519,11 @@ The issues abscls-o1zd and abscls-xg5r. Tests and documents alone.
   of a review" shows it, as it waits for these words while it holds the network.
 - **One watch of the book's loads,** `bookLoads` in `tests/book-loads.ts`, serves `book-review.spec.ts` and
   `review-snapshot.spec.ts`. Each keeps its own quiet time, half a second and a second.
+
+## A proposal: buttons in the history lists (2026-12-29)
+
+Nothing is built or decided. The proposal is in [design 11](../design/11-early-access.md), "Proposal: buttons in the
+history lists": the two tools of Hedge School and of Cyanotype put a button beside each finished game in the history
+lists of meaf.us and strategyjam.org, and one click brings the game to the import page. The recommended form sends no
+request of ours, so the promise on the Tools pages stays true. The alternative, one request with the player's login,
+would make it untrue. The elements of strategyjam.org's list are not known, and the build starts with a look at them.
