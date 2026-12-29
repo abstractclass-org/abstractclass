@@ -57,9 +57,9 @@ async function openList(page: Page, tool: ToolName, answer: () => Promise<boolea
 
 /** The button beside a game, by its words for a screen reader. */
 const buttonOf = (page: Page, game: Game) => page.getByRole("button", { name: label(game), exact: true });
-/** The buttons of the list, each by the words for a screen reader, with the row that it stands after. */
+/** The buttons of the list, each by the words for a screen reader, with the row that it stands after, or "no row". */
 const beside = (page: Page) => page.locator("hedge-school-history").evaluateAll(hosts => hosts.map(h =>
-  [h.previousElementSibling!.querySelector(".history-matchup")!.textContent!.replaceAll("🏆", ""),
+  [h.previousElementSibling?.querySelector(".history-matchup")?.textContent.replaceAll("🏆", "") ?? "no row",
    h.shadowRoot!.querySelector("button")!.getAttribute("aria-label")]));
 const pairs = (...games: Game[]) => games.map(g => [`${g.blue}vs${g.red}`, label(g)]);
 
@@ -252,51 +252,87 @@ for (const tool of TOOLS) {
   });
 }
 
-test("from 320 to 1,100 pixels each button stands in its row, over no text, and the row grows little", async ({ page }) => {
-  await openList(page, "userscript");
-  await expect(page.locator("hedge-school-history")).toHaveCount(3);
-  const lines = new Set<number>(); // in how many lines the names stood
-  for (let width = 320; width <= 1100; width += 20) {
-    await page.setViewportSize({ width, height: 800 });
-    const seen = await page.evaluate(async () => {
-      await new Promise(drawn => requestAnimationFrame(() => requestAnimationFrame(drawn))); // after the resize event
-      return [...document.querySelectorAll("hedge-school-history")].map(h => {
-        const row = h.previousElementSibling as HTMLElement, button = h.shadowRoot!.querySelector("button")!.getBoundingClientRect();
-        const lines = () => new Set([...row.querySelectorAll(".history-matchup > *")].map(p => Math.round(p.getBoundingClientRect().top))).size;
-        const boxes = () => { // of the row's texts, each line its own
-          const all: DOMRect[] = [], walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
-          while (walk.nextNode()) {
-            const range = document.createRange();
-            range.selectNodeContents(walk.currentNode);
-            all.push(...range.getClientRects());
-          }
-          return all;
-        };
-        const box = row.getBoundingClientRect(), texts = boxes(), now = lines(), css = row.style.cssText;
-        row.style.cssText = ""; // the row without our button's room
-        const alone = row.getBoundingClientRect().height;
-        const free = !(css.includes("padding-bottom") && innerWidth < 400) && lines() === now && boxes().length === texts.length;
-        row.style.cssText = css;
-        // The browser gives a row's place in whole pixels, so a button can stand 1 pixel off. Its picture has 4 around it.
-        return { size: [button.width, button.height], lines: now, grown: box.height - alone, free,
-                 over: texts.filter(t => t.left < button.right - 1 && t.right > button.left + 1
-                                         && t.top < button.bottom - 1 && t.bottom > button.top + 1).length,
-                 outside: texts.filter(t => t.left < box.left || t.right > box.right).length,
-                 inside: button.left >= box.left - 1 && button.right <= box.right + 1 && button.top >= box.top - 1
-                         && button.bottom <= box.bottom + 1 };
-      });
-    });
-    for (const { lines: count, grown, free, ...one } of seen) {
-      lines.add(count);
-      expect(one, `${width} pixels`).toEqual({ size: [44, 44], over: 0, outside: 0, inside: true });
-      // A row grows only when a text of it takes one more line, or when the button stands under the texts. That happens
-      // under 400 pixels.
-      expect(grown, `the row's growth at ${width} pixels`).toBeLessThanOrEqual(free ? 1 : 44);
-    }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth), "nothing scrolls sideways").toBeLessThanOrEqual(width);
-  }
-  expect([...lines].sort(), "the names stood in one, two and three lines").toEqual([1, 2, 3]);
+/** The page's width now, and as it is without our buttons and their room. A long name does not wrap, so in a narrow window
+ *  the page alone can be wider than the window: in Linux's fonts it is at 320 pixels. */
+const widths = (page: Page) => page.evaluate(() => {
+  const root = document.documentElement, now = root.scrollWidth, ours = [...document.querySelectorAll<HTMLElement>("hedge-school-history")];
+  const rows = ours.map(h => h.previousElementSibling as HTMLElement), all = [...ours, ...rows], css = all.map(el => el.style.cssText);
+  for (const h of ours) h.style.display = "none";
+  for (const row of rows) row.style.cssText = "";
+  const alone = root.scrollWidth;
+  all.forEach((el, i) => { el.style.cssText = css[i]; });
+  return { now, alone };
 });
+
+// The font decides where a name wraps. Linux's is a wide one, and Verdana is wide on Windows too.
+const FONTS = [["the page's font", ""], ["a wide font", 'body { font-family: Verdana, "DejaVu Sans", sans-serif; }']];
+for (const [font, css] of FONTS) {
+  test(`from 320 to 1,100 pixels in ${font}: each button stands in its row, over no text, and the row grows little`, async ({ page }) => {
+    await openList(page, "userscript", undefined, css);
+    await expect(page.locator("hedge-school-history")).toHaveCount(3);
+    const lines = new Set<number>(); // in how many lines the names stood
+    for (let width = 320; width <= 1100; width += 20) {
+      await page.setViewportSize({ width, height: 800 });
+      const seen = await page.evaluate(async () => {
+        await new Promise(drawn => requestAnimationFrame(() => requestAnimationFrame(drawn))); // after the resize event
+        return [...document.querySelectorAll("hedge-school-history")].map(h => {
+          const row = h.previousElementSibling as HTMLElement, button = h.shadowRoot!.querySelector("button")!.getBoundingClientRect();
+          const lines = () => new Set([...row.querySelectorAll(".history-matchup > *")].map(p => Math.round(p.getBoundingClientRect().top))).size;
+          const boxes = () => { // of the row's texts, each line its own
+            const all: DOMRect[] = [], walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+            while (walk.nextNode()) {
+              const range = document.createRange();
+              range.selectNodeContents(walk.currentNode);
+              all.push(...range.getClientRects());
+            }
+            return all;
+          };
+          const box = row.getBoundingClientRect(), texts = boxes(), now = lines(), css = row.style.cssText;
+          row.style.cssText = ""; // the row without our button's room
+          const { height: alone, width } = row.getBoundingClientRect();
+          const same = lines() === now && boxes().length === texts.length;
+          // Beside the texts, the button would make the row wider, or stand over one of them.
+          row.style.setProperty("padding-right", "56px", "important");
+          const wide = row.getBoundingClientRect();
+          const full = wide.width > width + 0.5 || boxes().some(t => t.right > wide.right - 50);
+          const free = !(css.includes("padding-bottom") && full) && same;
+          row.style.cssText = css;
+          // The browser gives a row's place in whole pixels, so a button can stand 1 pixel off. Its picture has 4 around it.
+          return { size: [button.width, button.height], lines: now, grown: box.height - alone, free,
+                   over: texts.filter(t => t.left < button.right - 1 && t.right > button.left + 1
+                                           && t.top < button.bottom - 1 && t.bottom > button.top + 1).length,
+                   outside: texts.filter(t => t.left < box.left || t.right > box.right).length,
+                   inside: button.left >= box.left - 1 && button.right <= box.right + 1 && button.top >= box.top - 1
+                           && button.bottom <= box.bottom + 1 };
+        });
+      });
+      for (const { lines: count, grown, free, ...one } of seen) {
+        lines.add(count);
+        expect(one, `${width} pixels`).toEqual({ size: [44, 44], over: 0, outside: 0, inside: true });
+        // A row grows only when a text of it takes one more line, or when the button has no room but under the texts.
+        expect(grown, `the row's growth at ${width} pixels`).toBeLessThanOrEqual(free ? 1 : 44);
+      }
+      const { now, alone } = await widths(page);
+      expect(now, `the page at ${width} pixels is no wider for our buttons`).toBeLessThanOrEqual(Math.max(width, alone));
+    }
+    expect([...lines].sort(), "the names stood in one, two and three lines").toEqual([1, 2, 3]);
+  });
+
+  test(`two rows with long names in ${font}: when the window gets narrow, the room of neither holds the page wide`, async ({ page }) => {
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await openList(page, "userscript", undefined, css);
+    // The page takes the first row for another game, with names as long as the third row's.
+    await page.evaluate(() => {
+      const names = (row: number) => [...document.querySelectorAll(`.history-list > button:nth-of-type(${row}) .history-player`)];
+      names(1).forEach((player, i) => { player.firstChild!.nodeValue = names(3)[i].firstChild!.nodeValue; });
+    });
+    await expect(buttonOf(page, GAMES[2]), "the first row's button has its new names").toHaveCount(2);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.waitForTimeout(1200); // two looks of the tool's timer
+    const { now, alone } = await widths(page);
+    expect(now, "no wider for our buttons").toBe(Math.max(320, alone));
+  });
+}
 
 test("userscript: a press in the list ends the wait after a reload, so one tab opens", async ({ page }) => {
   // The tab waits for this game since a reload, as after a click on the player's own finished game (userscript.ts).
@@ -351,20 +387,6 @@ test("the tools of two sites on one list: a row has a button of each, side by si
     { style: "padding-right: 100px !important;", tools: ["hedge-school-history", "other-school-history"], right: [50, 6], middle: true }));
   await page.waitForTimeout(1200); // two looks of the tools' timers
   expect(await page.evaluate(() => (window as unknown as { moves(): number }).moves()), "one move for each button").toBe(6);
-});
-
-test("two rows with long names: when the window gets narrow, the room of neither holds the page wide", async ({ page }) => {
-  await page.setViewportSize({ width: 1100, height: 800 });
-  await openList(page, "userscript");
-  // The page takes the first row for another game, with names as long as the third row's.
-  await page.evaluate(() => {
-    const names = (row: number) => [...document.querySelectorAll(`.history-list > button:nth-of-type(${row}) .history-player`)];
-    names(1).forEach((player, i) => { player.firstChild!.nodeValue = names(3)[i].firstChild!.nodeValue; });
-  });
-  await expect(buttonOf(page, GAMES[2]), "the first row's button has its new names").toHaveCount(2);
-  await page.setViewportSize({ width: 320, height: 800 });
-  await page.waitForTimeout(1200); // two looks of the tool's timer
-  expect(await page.evaluate(() => document.documentElement.scrollWidth), "no wider than the window").toBe(320);
 });
 
 test("under the pointer and with the keyboard's focus, the button has a light and a dark ring", async ({ page }) => {
