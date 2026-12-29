@@ -10,15 +10,16 @@
 //    page's own timers, so the wait no longer needs the list;
 // 3. the tool opens the import page, with no position: the board opens at the game's end. After a press, it opens it as
 //    it does today (`open`). A new tab goes there itself, so one click opens one tab.
-// No mark tells the game's page to go on: only the page that opened the tab can start the wait there. When it has no hold
-// on the tab (a Cross-Origin-Opener-Policy of the game's page), or when the player closes the list before the game's
-// page has loaded, the tab stays on the game's page, with the tool's usual button.
+// No mark tells the game's page to go on: only the page that opened the tab can start the wait there. When it has no
+// hold on the tab (a Cross-Origin-Opener-Policy of the game's page), or when the player closes the list before the
+// game's page has loaded, the tab stays on the game's page, with the tool's usual button.
 // The userscript (userscript.ts) starts the watch of the list on each page that it runs on, the bookmarklet
 // (bookmarklet.ts) at a click on a page that shows a list. The watch follows the page's changes until the player leaves
 // the page: a new row gets a button, and the button of a row that is gone goes.
 //
 // The site's page stays as it is, but for the buttons and the room that they take. A button is a sibling after its row,
-// and takes no room in the page's flow: no row is moved or wrapped, as React would lose it. It covers no text of the row:
+// and takes no room in the page's flow: no row is moved or wrapped, as React would lose it. It covers no text of the
+// row:
 // - It stands at the row's right end, over room that a padding of the row keeps free. The names of a row that has too
 //   little room then wrap, as the site wraps them.
 // - A site that cuts long names instead names the part of the row under them (`under`, pageCode.ts). In a narrow window
@@ -34,8 +35,10 @@
 // - An offset from the box that holds both the row and the button (`offsetLeft`, `offsetTop`). It rests on this: no box
 //   that scrolls by itself is between the row and that box, as the button would then stay behind while the row scrolls.
 //   meaf.us's list has none.
-// - For a row in a flex box of its own (`flow`), an offset from the button's own place in that box, where it has no size.
-//   The box moves the two together, in a list that scrolls by itself too (strategyjam.org's).
+// - For a row in a flex box of its own (`flow`), an offset from the button's own place in that box, where it has no
+//   size. The box moves the two together, in a list that scrolls by itself too (strategyjam.org's).
+// The page can show the list larger or smaller than it lays it out (a transform, as in a view that grows as it comes,
+// or a CSS zoom). A measurement on the screen has that scale, and a length that we set does not: scaleOf gives it.
 //
 // When the page code finds no row, nothing is drawn. An error in this code ends the watch and takes away what it added.
 import type { BookmarkletSite } from "./bookmarklet.ts";
@@ -43,23 +46,25 @@ import type { AnyPageCode, Found, HistoryRow, OpenGame, PageCode, RowLink } from
 import type { Tool } from "./importHash.ts";
 import { gameOpener, lateText, pageCodeText, WAIT_MS } from "./pageCode.ts";
 
-/** What the list's code takes of the site, as data: its name, which starts each message, `tag`, the name of the elements
- *  that hold the buttons, `label`, the tools' own name, which is the button's title, its picture, what the player clicks
- *  on the game's page, as the messages name it (`click`), how long the wait for the moves is, and its message (`late`). */
+/** What the list's code takes of the site, as data: its name, which starts each message, `tag`, the name of the
+ *  elements that hold the buttons, `label`, the tools' own name, which is the button's title, its picture, what the
+ *  player clicks on the game's page, as the messages name it (`click`), how long the wait for the moves is, and its
+ *  message (`late`). */
 export interface HistoryData {
   name: string; tag: string; label: string; icon: string; click: string; waitMs: number; late: string;
 }
 
-/** How a tool talks to the player: how it shows a message, and what it shows while it waits for a game's moves: `waiting`
- *  gives the function that takes it away, which runs when the wait ends, before the game opens or a message shows. */
+/** How a tool talks to the player: how it shows a message, and what it shows while it waits for a game's moves:
+ *  `waiting` gives the function that takes it away, which runs when the wait ends, before the game opens or a message
+ *  shows. */
 export interface Talk { tell(text: string): void; waiting(): () => void }
 
 /** What waits for a game (waitForGame): a tool's name, the site's address, how it opens a game on the import page, and
  *  how it talks. */
 export interface GameTool extends Talk { tool: Tool; origin: string; open: OpenGame }
 
-/** The tool that runs the list's code, with what it needs for a game in a new tab: its version (`v`, importHash.ts), and
- *  how it talks there, as the source of a Talk that uses nothing of the list's page. */
+/** The tool that runs the list's code, with what it needs for a game in a new tab: its version (`v`, importHash.ts),
+ *  and how it talks there, as the source of a Talk that uses nothing of the list's page. */
 export interface HistoryTool extends GameTool { v: string; talk: string }
 
 /** The list's part of a tool's script, or null for a site whose page code finds no rows. `run` is historyButtons, with
@@ -86,12 +91,20 @@ export function waitForGame(d: HistoryData, page: AnyPageCode, by: GameTool, id:
   return () => clearInterval(wait);
 }
 
+/** Starts the wait in a game's new tab, where the tab's own `eval` runs it (openTab). The tab itself then goes to the
+ *  import page. Self-contained: it gets data, a page code, and the functions that it needs. */
+export function waitInTab([d, tool, origin, v, id]: [d: HistoryData, tool: Tool, origin: string, v: string, id: string],
+                          page: AnyPageCode, talk: Talk, opener: typeof gameOpener, waitFor: typeof waitForGame) {
+  const open = opener(d.name, tool, origin, v, talk.tell, url => location.assign(url));
+  waitFor(d, page, { ...talk, tool, origin, open }, id, () => location.pathname);
+}
+
 /** Starts the buttons, once for each page and site: a second start, by a second click or by the other tool, adds
  *  nothing. Gives whether the page shows a row for a button. On a page with none, the bookmarklet's click starts
  *  nothing: it is a click for the game on screen. Self-contained: the tools carry its source, and that of the functions
  *  it gets, which a game's new tab gets too. */
 export function historyButtons(d: HistoryData, page: AnyPageCode, by: HistoryTool, waitFor: typeof waitForGame,
-                               opener: typeof gameOpener, textOf: typeof pageCodeText): boolean {
+                               inTab: typeof waitInTab, opener: typeof gameOpener, textOf: typeof pageCodeText): boolean {
   const SIZE = 44; // the area that takes the click, for a finger (WCAG 2.5.5)
   const TIGHT = 40; // its height that must be free of texts under names that are cut: the picture's 36, and 2 around it
   const EDGE = 6; // between the button and the row's right edge, where the row's own padding has it
@@ -100,8 +113,8 @@ export function historyButtons(d: HistoryData, page: AnyPageCode, by: HistoryToo
   const FLOWS = "all: initial; position: relative; z-index: 1; display: block; flex: none; align-self: flex-start; width: 0; height: 0";
 
   /** A row's button. `undo` takes our room away. `right` and `from` give the place: the button's left edge from the
-   *  row's right edge, and where its room starts in the row's height. `state` is what the two rest on (stateOf). `x` and
-   *  `y` are the offset of a button in a flex box (`flow`). */
+   *  row's right edge, and where its room starts in the row's height. `state` is what the two rest on (stateOf). `x`
+   *  and `y` are the offset of a button in a flex box (`flow`). */
   interface Made {
     found: HistoryRow; host: HTMLElement; button: HTMLButtonElement; undo: (() => void)[];
     right: number; from: number; state: string; css: string; x: number; y: number;
@@ -109,9 +122,9 @@ export function historyButtons(d: HistoryData, page: AnyPageCode, by: HistoryToo
   const made = new Map<HTMLElement, Made>(); // by the row
   let stop = () => {}; // ends the wait in this page. One at a time: a new press ends the one before
 
-  /** Opens the game's page in a new tab, and starts the wait there once that page has loaded. The wait is made from its
-   *  text by the tab's own `eval`, so that it is the tab's: a function of this page would end with it. Each tab has its
-   *  own wait. The browser may run a hidden page's timers once a second. */
+  /** Opens the game's page in a new tab, and starts the wait there once that page has loaded (waitInTab). The wait is
+   *  made from its text by the tab's own `eval`, so that it is the tab's: a function of this page would end with it.
+   *  Each tab has its own wait. The browser may run a hidden page's timers once a second. */
   const openTab = ({ url, id }: RowLink) => {
     const tab = window.open(url, "_blank") as (Window & { eval(code: string): void }) | null;
     if (!tab || tab.closed) {
@@ -128,14 +141,16 @@ export function historyButtons(d: HistoryData, page: AnyPageCode, by: HistoryToo
         clearInterval(load);
         if (!come) return;
         const own = JSON.stringify([d, by.tool, by.origin, by.v, id]);
-        tab.eval(`(([d, tool, origin, v, id], page, talk, opener, waitFor) => {
-          const open = opener(d.name, tool, origin, v, talk.tell, url => location.assign(url));
-          waitFor(d, page, { ...talk, tool, origin, open }, id, () => location.pathname);
-        })(${own}, ${textOf(page)}, ${by.talk}, ${opener}, ${waitFor})`);
+        tab.eval(`(${inTab})(${own}, ${textOf(page)}, ${by.talk}, ${opener}, ${waitFor})`);
       } catch { clearInterval(load); } // the tab stays on the page that it shows, with the tool's usual button
     }, 250);
   };
-  const press = (found: HistoryRow) => {
+  const press = (m: Made) => {
+    // The page can give a row another game with no new element (a text, an address). The watch does not see that before
+    // its next look, half a second later at most, so a press looks first: it opens the game that the row shows.
+    keep();
+    if (made.get(m.found.row) !== m) return; // the row has no game with moves now
+    const { found } = m;
     if ("url" in found) { openTab(found); return; }
     stop();
     let id = "";
@@ -165,7 +180,7 @@ export function historyButtons(d: HistoryData, page: AnyPageCode, by: HistoryToo
     const button = host.shadowRoot!.querySelector("button")!;
     const m: Made = { found, host, button, undo: [], right: 0, from: 0, state: "", css: "", x: 0, y: 0 };
     button.title = d.label;
-    button.addEventListener("click", () => press(m.found));
+    button.addEventListener("click", () => press(m));
     return m;
   };
   /** The tools' buttons of a row, in their order: ours, and another site's. Each is after the row, before the next. The
@@ -199,24 +214,32 @@ export function historyButtons(d: HistoryData, page: AnyPageCode, by: HistoryToo
       if (getComputedStyle(el).overflowX !== "visible") right = Math.min(right, el.getBoundingClientRect().right);
     return right;
   };
+  /** The row's size on the screen for one pixel of its layout. In hundredths, as the layout's own size is in whole
+   *  pixels: a row of 500.4 pixels has no scale. */
+  const scaleOf = (row: HTMLElement) => Math.round((100 * row.getBoundingClientRect().width) / row.offsetWidth) / 100 || 1;
   /** Where the row's texts end, from its top, in the strip of this width at its right end: 0 with none there. Each line
-   *  of a text counts for itself, as far as it shows. */
+   *  of a text counts for itself, as far as it shows. A text that ends at the strip can be a part of a pixel in it, in
+   *  a row with a scale: up to half a pixel is not in it. */
   const textsEnd = (row: HTMLElement, strip: number) => {
     const { top, right } = row.getBoundingClientRect(), walk = document.createTreeWalker(row, 4); // 4: the texts alone
+    const scale = scaleOf(row), from = right - strip * scale + 0.5;
     let end = 0;
     while (walk.nextNode()) {
       const range = document.createRange();
       range.selectNodeContents(walk.currentNode);
       for (const box of range.getClientRects())
-        if (box.width && box.right > right - strip && shownTo(row, walk.currentNode, box.right) > right - strip)
-          end = Math.max(end, box.bottom - top);
+        if (box.width && box.right > from && shownTo(row, walk.currentNode, box.right) > from)
+          end = Math.max(end, (box.bottom - top) / scale);
     }
     return end;
   };
-  /** The height that a button can use, from the row's top: the row's own, and in a flex box also the box's part under it. */
+  /** The height that a button can use, from the row's top: the row's own, and in a flex box also the box's part under
+   *  it, without the box's border. */
   const heightOf = ({ row, flow }: HistoryRow) => {
-    const { top, height } = row.getBoundingClientRect(), box = row.parentElement!;
-    return flow ? Math.max(height, box.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(box).borderBottomWidth) || 0) - top) : height;
+    const { top, height } = row.getBoundingClientRect(), box = row.parentElement!, scale = scaleOf(row);
+    if (!flow) return height / scale;
+    const border = parseFloat(getComputedStyle(box).borderBottomWidth) || 0;
+    return Math.max(height / scale, (box.getBoundingClientRect().bottom - top) / scale - border);
   };
   const isNarrow = (m: Made) => !!m.found.under && innerWidth < NARROW;
   /** What the room and the place depend on: a change of it calls for a new fit. */
@@ -239,10 +262,12 @@ export function historyButtons(d: HistoryData, page: AnyPageCode, by: HistoryToo
       }
       if (below) {
         if (under) pad(m, under, "padding-right", room);
-        // A row with height to spare (a `min-height`) gives that up first, and grows by less than its padding: look again.
+        // A row with height to spare (a `min-height`) gives that up first, and grows by less than its padding: look
+        // again.
         for (let again = 0; again < 3; again++) {
           const missing = (under ? TIGHT : SIZE) - (heightOf(m.found) - textsEnd(row, strip));
-          if (missing > 0) pad(m, row, "padding-bottom", missing);
+          if (missing <= 0) break;
+          pad(m, row, "padding-bottom", missing);
         }
       }
     }
@@ -254,16 +279,16 @@ export function historyButtons(d: HistoryData, page: AnyPageCode, by: HistoryToo
   const placeOf = (m: Made) => {
     const { found: { row, flow }, right, from } = m;
     if (flow) {
-      const now = m.host.getBoundingClientRect(), box = row.getBoundingClientRect();
+      const now = m.host.getBoundingClientRect(), box = row.getBoundingClientRect(), scale = scaleOf(row);
+      const height = from ? heightOf(m.found) : box.height / scale; // with no text over it, in the middle of the row
       // How far the button is off. The browser rounds a place, so less than half a pixel is no move.
-      const height = from ? heightOf(m.found) : box.height; // with no text over it, in the middle of the row
-      const x = box.right - right - now.left, y = box.top + (from + height - SIZE) / 2 - now.top;
+      const x = (box.right - now.left) / scale - right, y = (box.top - now.top) / scale + (from + height - SIZE) / 2;
       if (Math.abs(x) > 0.5) m.x += x;
       if (Math.abs(y) > 0.5) m.y += y;
       return `${base(m.found)}; left: ${m.x}px; top: ${m.y}px`;
     }
     const left = row.offsetLeft + row.offsetWidth - right;
-    const top = row.offsetTop + (from + row.getBoundingClientRect().height - SIZE) / 2;
+    const top = row.offsetTop + (from + heightOf(m.found) - SIZE) / 2;
     return `${FLOATS}; left: ${left}px; top: ${top}px`;
   };
   const drop = (row: HTMLElement, m: Made) => { made.delete(row); m.host.remove(); unfit(m); };
@@ -320,5 +345,5 @@ export function historyText<P extends PageCode<P>>(site: BookmarkletSite<P>, cli
   const data: HistoryData = { name: site.name, tag: `${site.id}-history`, label: site.toolName, icon: site.icon(36), click, waitMs: WAIT_MS,
                               late: lateText(site.name, click) };
   return `{ data: ${JSON.stringify(data)}, `
-    + `run: (d, page, by) => (${historyButtons})(d, page, by, ${waitForGame}, ${gameOpener}, ${pageCodeText}) }`;
+    + `run: (d, page, by) => (${historyButtons})(d, page, by, ${waitForGame}, ${waitInTab}, ${gameOpener}, ${pageCodeText}) }`;
 }

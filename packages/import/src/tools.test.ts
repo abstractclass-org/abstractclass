@@ -179,3 +179,22 @@ test("the button and its notes take a shadow root: elements named by the id, wit
   // Hedge School's element keeps its name, and Cyanotype's id takes the "-tool".
   assert.deepEqual(["hedge-school", "cyanotype"].map(hostTag), ["hedge-school", "cyanotype-tool"]);
 });
+
+test("the button joins the page's element on a game's page alone: another page keeps that element as it is", () => {
+  /** Where the userscript puts the button on this page of play.example, which has the place's element. */
+  const buttonIn = (pathname: string, path?: string) => {
+    const joined: string[] = [], node = (name: string) => ({ style: {}, addEventListener() {}, append: () => void joined.push(name) });
+    const document = {
+      createElement: () => ({ ...node("a host"), attachShadow() { return Object.assign(this, { shadowRoot: { querySelector: () => node("a shadow") } }).shadowRoot; } }),
+      querySelector: (selector: string) => (selector === ".bar" ? node(".bar") : null), body: node("the body"),
+    };
+    const site = { ...SITE, places: { "play.example": { css: "display: block", into: ".bar", path } } };
+    new Function("document", "location", "sessionStorage", "GM_registerMenuCommand", "setInterval",
+                 userscriptSource(site, ORIGIN, "1", "abc"))(
+      document, { hostname: "play.example", pathname }, { getItem: () => null }, () => {}, () => 0);
+    return joined;
+  };
+  assert.deepEqual(buttonIn("/g/game/7", "/g/game/"), ["the body", ".bar"]); // the notes, then the button
+  assert.deepEqual(buttonIn("/g/sandbox", "/g/game/"), ["the body", "the body"]);
+  assert.deepEqual(buttonIn("/g/sandbox"), ["the body", ".bar"], "a place with no path is on each page");
+});

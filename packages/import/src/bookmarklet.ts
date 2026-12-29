@@ -62,17 +62,18 @@ function load(origin: string, version: number, name: string, tell: typeof say) {
 }
 
 /** Runs on the game's page, from the script that the bookmark loads. Self-contained: the script carries its source,
- *  and that of the functions it gets (`page` and `opener`, pageCode.ts, and `list`, historyButtons.ts). The site's address and the
- *  bookmark's version come from the script's own address, so that the game goes back to the site that the bookmark came
- *  from. */
+ *  and that of the functions it gets (`page` and `opener`, pageCode.ts, and `list`, historyButtons.ts). The site's
+ *  address and the bookmark's version come from the script's own address, so that the game goes back to the site that
+ *  the bookmark came from. */
 function grab(name: string, click: string, page: AnyPageCode, tell: typeof say, opener: typeof gameOpener, list: HistoryPart) {
   const src = new URL((document.currentScript as HTMLScriptElement).src);
   const origin = src.origin, version = src.searchParams.get("bookmark") ?? "";
   // A slow load can end the click's right to open a tab: then this tab goes to the import page.
   const open = opener(name, "bookmarklet", origin, version, tell, url => { if (!window.open(url, "_blank")) location.assign(url); });
   // On a history list, the click is for the buttons. A wait says nothing: the browser's own box would stop the page.
-  if (list?.run(list.data, page, { tool: "bookmarklet", origin, v: version, open, tell, waiting: () => () => {},
-                                   talk: `{ tell: ${tell}, waiting: () => () => {} }` })) return;
+  const waiting = () => () => {};
+  if (list?.run(list.data, page, { tool: "bookmarklet", origin, v: version, open, tell, waiting,
+                                   talk: `{ tell: ${tell}, waiting: ${waiting} }` })) return;
   const found = page.read(page, "bookmarklet", click, origin);
   if ("say" in found) {
     tell(found.say);

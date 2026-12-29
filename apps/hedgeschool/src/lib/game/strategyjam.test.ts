@@ -82,6 +82,7 @@ test("a game from another start is refused, and the ends of an edge have no orde
   for (const initial of [
     { ...START, segments: [second, first] }, { ...START, segments: [first, moved] }, { ...START, segments: [[...first, ...moved], second] },
     { ...START, segments: [first, []] }, { ...START, turn: 1 }, { ...START, actionsLeft: 2 }, { n: 0 }, {}, null, undefined,
+    { ...START, segments: [null, null] }, { ...START, segments: [[null], [null]] }, // parts that the tool cannot read
   ])
     assert.throws(() => jamRecord(game(games.whole, { initial })),
                   { message: "this game starts from another position. Hedge School reviews only games from the standard start." });

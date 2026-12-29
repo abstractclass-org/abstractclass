@@ -435,6 +435,15 @@ test("a row with a link: its game's page opens in a new tab, waits there for tha
   assert.equal(state.opened.length, 1);
 });
 
+test("a row that the page takes for another game: a press at once opens the game that the row shows", () => {
+  state.link = true;
+  state.tab = blank();
+  start();
+  state.list.children[0].title = "zinnia"; // no new element, so the watch has not looked yet
+  press();
+  assert.deepEqual(state.opened, ["https://play.example/game/zinnia?from=list"]);
+});
+
 test("a new tab that the browser blocks: the message shows on the list", () => {
   state.link = true;
   start();

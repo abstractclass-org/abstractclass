@@ -21,7 +21,8 @@ declare function GM_registerMenuCommand(name: string, run: () => void): void;
 /** A place for the button: the CSS of its box, `into`, the page's element at whose end it sits in the page's own
  *  layout, and `shows`, the page's element that shows a game: the button hides while the page lacks it. A place with
  *  no `into` is fixed in the window, and so is the button when the page lacks that element (FIXED_PLACE). `path`: the
- *  start of the path of the site's game pages. On its other pages, such as its history list, the button hides. */
+ *  start of the path of the site's game pages. On its other pages, such as its history list, the button hides, and is
+ *  in no element of the page's: a hidden button keeps its room (strategyjam.org's sandbox has the same `into`). */
 export interface ButtonPlace { css: string; into?: string; shows?: string; path?: string }
 
 /** The button fixed in the window's lower right corner. */
@@ -59,10 +60,10 @@ interface Data {
   places: Record<string, ButtonPlace>; fixed: string; waitMs: number; late: string;
 }
 
-/** The script's messages: a note in a shadow root, as the button, and above it, or in the window's corner while the page
- *  has no button (the new tab of a game from a history list, before Tampermonkey starts the script there). Gives what
- *  shows a message (`tell`), and what shows that the tool waits for a game (`waiting`, HistoryTool). `tag` is the name
- *  of the script's elements. Self-contained: the script carries its source. */
+/** The script's messages: a note in a shadow root, as the button, and above it, or in the window's corner while the
+ *  page has no button (the new tab of a game from a history list, before Tampermonkey starts the script there). Gives
+ *  what shows a message (`tell`), and what shows that the tool waits for a game (`waiting`, historyButtons.ts's Talk).
+ *  `tag` is the name of the script's elements. Self-contained: the script carries its source. */
 function notes(name: string, tag: string) {
   const host = document.createElement(tag);
   host.style.cssText = "all: initial";
@@ -111,13 +112,13 @@ function main(d: Data, page: AnyPageCode, talk: typeof notes, opener: typeof gam
   // The button at the end of its place's element, or fixed in the window when the page has none. A hidden button keeps
   // its box, so that a note can show above it.
   const keepPlace = () => {
-    const into = (place.into && document.querySelector(place.into)) || null, parent = into ?? document.body;
+    const here = !place.path || location.pathname.startsWith(place.path); // on a game's page
+    const into = (here && place.into && document.querySelector(place.into)) || null, parent = into ?? document.body;
     if (buttonHost.parentElement !== parent) {
       buttonHost.style.cssText = `all: initial; ${into ? place.css : d.fixed}`;
       parent.append(buttonHost);
     }
-    const shows = (!place.path || location.pathname.startsWith(place.path)) && (!place.shows || document.querySelector(place.shows));
-    buttonHost.style.visibility = shows ? "" : "hidden";
+    buttonHost.style.visibility = here && (!place.shows || document.querySelector(place.shows)) ? "" : "hidden";
   };
 
   const { tell: show, waiting } = talk(d.name, d.tag);

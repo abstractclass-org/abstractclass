@@ -52,7 +52,7 @@ const gamePage = (game: Game, { late = 300, status, turn = 0 }: GamePage) => {
  *  box (`said`), the tabs that the list opened, and `start`, which runs the tool again. */
 async function openList(page: Page, tool: ToolName, { pages = {}, css = "", address = LIST }:
                         { pages?: Record<string, GamePage>; css?: string; address?: string } = {}) {
-  const base = test.info().project.use.baseURL!, said: string[] = [], tabs: Page[] = [];
+  const base = test.info().project.use.baseURL!, said = boxes(page), tabs: Page[] = [];
   let run: string;
   if (tool === "userscript") {
     run = await (await page.request.get("/hedge-school.user.js")).text();
@@ -81,7 +81,6 @@ async function openList(page: Page, tool: ToolName, { pages = {}, css = "", addr
     }
     await route.fulfill({ contentType: "text/html", headers: how.headers, body });
   });
-  page.on("dialog", async dialog => { said.push(dialog.message()); await dialog.dismiss(); });
   page.on("popup", tab => tabs.push(tab));
   await page.goto(address);
   const start = () => page.addScriptTag({ content: run });
@@ -103,7 +102,7 @@ async function showsGame(tab: Page, game: Game) {
   await expect(tab.getByRole("heading", { level: 1 })).toHaveText("A game from strategyjam.org", { timeout: 60_000 });
   await expect(tab.getByText(`${game.first} against ${game.second}, ${LENGTH} edges.`)).toBeVisible();
 }
-/** The messages of a tab: the texts of the browser's own boxes there, from when the tab opened. */
+/** The messages of a tab: the texts of the browser's own boxes there, from this call on. */
 function boxes(tab: Page) {
   const said: string[] = [];
   tab.on("dialog", async dialog => { said.push(dialog.message()); await dialog.dismiss(); });
@@ -307,11 +306,25 @@ test("userscript: outside the list it shows nothing on the page, and Tampermonke
   await expect(page.getByRole("button", { name: OPEN }), "the button for a game's page").toHaveCount(0);
 });
 
+test("userscript: on the sandbox, which has the move list's legend too, the page stays as it is", async ({ page }) => {
+  await openList(page, "userscript"); // the script's stubs and the routes
+  await page.context().route(`${PAGE}sandbox`, route => route.fulfill({ contentType: "text/html", body: gameHtml }));
+  const script = await (await page.request.get("/hedge-school.user.js")).text();
+  await page.goto(`${PAGE}sandbox`);
+  const legend = () => page.locator(".enc-legend").evaluate(el => [el.children.length, el.getBoundingClientRect().height]);
+  const before = await legend();
+  await page.addScriptTag({ content: script });
+  await expect(page.locator("hedge-school")).toHaveCount(2); // the notes and the button, in the page's body
+  await page.waitForTimeout(600); // a look of the script's timer
+  expect(await legend()).toEqual(before);
+  await expect(page.getByRole("button", { name: OPEN })).toHaveCount(0);
+});
+
 test("the list scrolls in its own box, and each button stays with its row", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 500 });
   await openList(page, "userscript");
   await expect(hosts(page)).toHaveCount(49);
-  /** How far each button's middle is from its row's, and its right edge from the row's, in the frame after the scroll. */
+  /** How far each button's middle is from its row's, and its right edge from the row's, one frame after the scroll. */
   const off = (top: number) => page.locator(".lobby").evaluate(async (box, top) => {
     box.scrollTop = top;
     await new Promise(drawn => requestAnimationFrame(drawn));
@@ -328,6 +341,51 @@ test("the list scrolls in its own box, and each button stays with its row", asyn
   const opened = page.waitForEvent("popup");
   await last.getByRole("button").click();
   await expect((await opened).getByText(name!.replace(`${NAME}: `, "").replace(" vs ", " against "))).toBeVisible({ timeout: 60_000 });
+});
+
+test("a row that the page gives another game, with no new element: a press at once opens the game that the row shows", async ({ page }) => {
+  await openList(page, "userscript");
+  const [before, now] = [GAMES[0], GAMES[4]], opened = page.waitForEvent("popup");
+  await expect(buttonOf(page, before)).toBeVisible();
+  await page.evaluate(({ id, first, second }) => {
+    const link = document.querySelector<HTMLAnchorElement>("a.game-pick")!, names = link.querySelectorAll(".name");
+    link.href = `/enclosure/game/${id}`;
+    names[0].firstChild!.nodeValue = first;
+    names[1].firstChild!.nodeValue = second;
+    document.querySelector("hedge-school-history")!.shadowRoot!.querySelector("button")!.click(); // before the next look
+  }, now);
+  await showsGame(await opened, now);
+});
+
+test("a list that the page shows larger or smaller, or that grows as it comes: each button comes to rest at its place", async ({ page }) => {
+  await openList(page, "userscript");
+  await expect(hosts(page)).toHaveCount(49);
+  /** Each button's right edge and middle from its row's, in the pixels of the row's layout, and the row's own style. */
+  const places = () => hosts(page).evaluateAll(all => [...new Set(all.map(h => {
+    const b = h.shadowRoot!.querySelector("button")!.getBoundingClientRect(), row = h.previousElementSibling as HTMLElement;
+    const r = row.getBoundingClientRect(), scale = r.width / row.offsetWidth;
+    return [(r.right - b.right) / scale, (b.top + b.bottom - r.top - r.bottom) / 2 / scale].map(x => Math.abs(Math.round(x))).join(" ")
+      + ` ${row.style.cssText}`;
+  }))]);
+  const rest = ["0 0 padding-right: 44px !important;"], column = page.locator(".lobby-column");
+  expect(await places()).toEqual(rest);
+  for (const css of ["zoom: 0.8", "zoom: 2", "transform: scale(2.5)", "transform: scale(1.5) translateX(10%)"]) {
+    await column.evaluate((el, css) => { el.style.cssText = css; }, css);
+    // A look comes twice a second. Two in a row that see the same place: the button neither moves on nor back.
+    for (let look = 0; look < 3; look++) {
+      await page.waitForTimeout(600);
+      expect(await places(), `${css}, look ${look + 1}`).toEqual(rest);
+    }
+  }
+  await column.evaluate(async el => { // 50 new rows, which the tool first measures in the motion
+    el.style.cssText = "";
+    const motion = el.animate([{ transform: "scale(0.5) rotate(3deg)" }, { transform: "none" }], 1200);
+    el.querySelector<HTMLElement>(":scope > button")!.click();
+    await motion.finished;
+  });
+  await expect(hosts(page)).toHaveCount(98);
+  await page.waitForTimeout(600);
+  expect(await places(), "after the motion").toEqual(rest);
 });
 
 // The font decides how much of a name shows, and whether the second line wraps. Linux's is a wide one, and Verdana is

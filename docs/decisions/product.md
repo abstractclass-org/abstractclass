@@ -17594,8 +17594,8 @@ game's own page in a new tab, and the same tab goes on to the import page. The l
 - **In a narrow window, the button needs 40 pixels of free height, not 44.** The picture is 36 pixels high. So the row
   of 77 pixels does not grow for the button.
 - **Hedge School refuses a game with another first position.** It took each game as one from the standard start. The
-  start is the same in all the saved copies of the site's rules module, version 1. No record of a real finished game
-  was at hand to compare.
+  start is the same in all the saved copies of the site's rules module, version 1. Two real finished games passed the
+  check on the site.
 
 What was measured, in headless Chromium 153, on made-up pages and with no request to strategyjam.org:
 
@@ -17610,6 +17610,21 @@ What was measured, in headless Chromium 153, on made-up pages and with no reques
   look closed to the list, so the wait ends there. With no such header, the wait goes on in the tab after the list
   closes.
 
-Not known: the live list's own paddings and how its second line behaves when it is too long, so the row's height with
-the button is measured on the stand-in alone. Also not known: how Tampermonkey asks for the wider match, and how
-Firefox, Safari and a real popup blocker behave.
+What a try on the live list showed, with the bookmarklet, in Chrome on Windows and with the site's test account:
+
+- **The press:** two finished games, one of 120 moves and one that ended by a resignation, each opened on the import
+  page with one click and in one new tab. The list stayed where it was.
+- **The place:** 50 rows had 50 buttons, each inside its row, and no row grew. After a scroll, a button was 0.5 pixels
+  off at most. After "Show more", 100 rows had 98 buttons, as two games had no moves. At 390 pixels, a row grew by 0.5
+  pixels, and the names lost nothing.
+
+What the review found, each in the same browser on the stand-in, and mended:
+
+- **A row that takes another game with no new element** (a text, an address): a press within half a second opened the
+  row's earlier game. A press now looks at the row first.
+- **A list shown at another scale:** at a scale of 2, the button moved to and fro twice a second. At 2.5, each look put
+  it farther away. After a view that grows as it comes, it stayed 16 pixels off.
+- **The sandbox** (`/enclosure/sandbox`), which the wider match covers: the hidden round button made the row of the move
+  list's legend 36 pixels high in place of 16.
+
+Not known: how Tampermonkey asks for the wider match, and how Firefox, Safari and a real popup blocker behave.

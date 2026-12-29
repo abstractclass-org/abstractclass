@@ -329,8 +329,10 @@ playtak's pages").
   strategyjam.org (`https://strategyjam.org/enclosure/*`), in the page's own context (`@sandbox raw`: neither
   site sends a content security policy). It shows a round button with the school's collie near the page's lower
   right corner while a game shows, and adds "Open this game in Hedge School" to Tampermonkey's menu. Its note
-  shows above the button. strategyjam.org's match also covers the page with the lobby and the history list. No round
-  button shows there (`path` in `BUTTON_PLACES`), and the list has buttons of its own (the next section).
+  shows above the button. strategyjam.org's match also covers the site's other pages of Enclosure: the one with the
+  lobby and the history list, and the sandbox. No round button shows there (`path` in `BUTTON_PLACES`), and none takes
+  room there: the sandbox has the legend that holds the button on a game's page. The list has buttons of its own (the
+  next section).
   - **The button's place** (`BUTTON_PLACES` in `src/lib/game/tools.ts`, one entry for each site). On meaf.us: fixed in
     the window's lower right corner. strategyjam.org's page fills the window, and its move list holds the lower right
     corner. In a narrow window the panel under the board scrolls, and in a wide one the board can fill the height
@@ -457,14 +459,18 @@ folder holds outside Git, and from the styles of its public page. No one looked 
      - **strategyjam.org's list scrolls in a box of its own,** so such a button would stay behind. There, the button
        stands in the row's own `<li>`, in the flow and with no size, at an offset from that place (`flow`). So the
        browser moves it with its row. A negative margin takes back the gap that the `<li>` puts between its parts.
+     - **The page can show the list larger or smaller than it lays it out,** by a transform (a view that grows as it
+       comes) or by a CSS zoom. The tool divides what it measures on the screen by that scale. Without this, the button
+       moves on, or to and fro, at each look.
 
      The button has a shadow root, as the tool's button has, so the page's styles do not reach it. When
      the buttons go, the row's own style comes back as it was.
    - **The rows change:** the tool watches the list. It adds a button to a new row and removes the button of a row that
-     is gone. A row has one button for each site's tool: a second click of the bookmarklet, or the userscript and the
-     bookmarklet together, add no second one. The buttons of two sites' tools stand side by side. The tool whose button
-     is the first after the row keeps the room for both, and no tool insists on the place right after the row: two that
-     do would move their buttons without end, and the page would stop.
+     is gone. The page can also give a row another game with no new element. A press looks at the row first, so it opens
+     the game that the row shows. A row has one button for each site's tool: a second click of the bookmarklet, or the
+     userscript and the bookmarklet together, add no second one. The buttons of two sites' tools stand side by side. The
+     tool whose button is the first after the row keeps the room for both, and no tool insists on the place right after
+     the row: two that do would move their buttons without end, and the page would stop.
    - The tool's usual round button, for a game's page, does not show on a list.
 4. **Which rows get a button:**
    - **On strategyjam.org,** a row with a link to a game of the tool's own kind (`/enclosure/game/ID` for Hedge School,
@@ -547,7 +553,10 @@ the game on its own site first, as you do by hand, and then here."
 - A list's page opened a game's page of its own site, started code there and closed. The new tab still went on to
   another site's import page. With `Cross-Origin-Opener-Policy: same-origin` on the game's page alone, the list saw the
   tab as closed, and the tab stayed on the game's page.
-- Not measured: Firefox, Safari, a popup blocker, and either live site with the tools.
+- **On strategyjam.org's live list,** with the bookmarklet, in Chrome on Windows: two finished games opened, each with
+  one click and in one new tab. Each of the 50 rows had its button inside it, and no row grew by a pixel, in a wide
+  window and at 390 pixels.
+- Not measured: Firefox, Safari, a popup blocker, meaf.us's live list, and the userscript in the real Tampermonkey.
 
 **The tests.** The unit tests of the shared part are in `packages/import/src/historyButtons.test.ts`, and those of
 strategyjam.org's rows in `jamRows.test.ts` there. Two browser tests run both tools on stand-ins of the lists, written

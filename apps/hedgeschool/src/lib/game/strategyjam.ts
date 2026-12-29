@@ -22,14 +22,15 @@ export function jamRecord(g: JamGame): string {
   if (g.rules !== "enclosure") throw new Error(`this page shows a game of ${g.rules}, not of Enclosure`);
   if (g.version !== 1) throw new Error(`this game uses version ${g.version} of the strategyjam.org rules, which the engine does not know`);
   if (!g.history.length) throw new Error("this game has no moves yet");
-  // The standard start of the rules' version 1: First has a10-d10 and Second p10-s10 (points from 0, column then row), and
-  // First's first turn has one edge. The record has no other start.
-  type Start = { turn?: number; actionsLeft?: number; segments?: { from: number[]; to: number[] }[][] };
-  const start = (g.initial ?? {}) as Start;
-  const drawn = Array.isArray(start.segments)
-    ? start.segments.map(own => own.map(e => [`${e.from}`, `${e.to}`].sort().join("-")).join(" ")) : [];
-  if (start.turn !== 0 || start.actionsLeft !== 1 || drawn.join(" / ") !== "0,9-3,9 / 15,9-18,9")
-    throw new Error("this game starts from another position. Hedge School reviews only games from the standard start.");
+  // The standard start of the rules' version 1: First has a10-d10 and Second p10-s10 (points from 0, column then row),
+  // and First's first turn has one edge. The record has no other start.
+  const start = g.initial as { turn: number; actionsLeft: number; segments: { from: number[]; to: number[] }[][] };
+  let standard = false;
+  try {
+    const drawn = start.segments.map(own => own.map(e => [`${e.from}`, `${e.to}`].sort().join("-")).join(" "));
+    standard = start.turn === 0 && start.actionsLeft === 1 && drawn.join(" / ") === "0,9-3,9 / 15,9-18,9";
+  } catch { /* a position with other parts */ }
+  if (!standard) throw new Error("this game starts from another position. Hedge School reviews only games from the standard start.");
   const siteColumns = "abcdefghijklmnopqrs", columns = "ABCDEFGHJKLMNOPQRST"; // the notation's have no I
   const edge = (move: string, ply: number) => {
     const m = /^([a-s])(1[0-9]|[1-9])-([a-s])(1[0-9]|[1-9])$/.exec(move);
