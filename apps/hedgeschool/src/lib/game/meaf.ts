@@ -33,7 +33,8 @@ export function meafRecord(g: MeafGame): string {
     const v = (g as unknown as Record<string, unknown>)[k];
     if (v !== undefined && v !== online[k]) throw new Error(`this game uses another rule variant (${k}: ${String(v)}), which the engine does not know`);
   }
-  if (!Array.isArray(g.moveHistory) || !g.moveHistory.length) throw new Error("this game has no moves yet");
+  if (!Array.isArray(g.moveHistory) || !g.moveHistory.length)
+    throw new Error(g.phase === "done" ? "this game ended before its first move. It has no moves to review." : "this game has no moves yet");
   const cols = "ABCDEFGHJKLMNOPQRST";
   const point = (p: [number, number]) => `${cols[p[0]]}${p[1] + 1}`;
   const edge = (a: [number, number], b: [number, number]) =>

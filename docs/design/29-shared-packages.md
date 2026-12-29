@@ -57,8 +57,9 @@ edit in the same commit), so their changes still apply.
    and the Analysis board's view, with the view's game interface (item 9). The site's general controls that the view
    uses (the icons, the toast, the settings' parts, the players' colours and their swatch) and the page's scroll moved
    into `@abstractclass/site` with it. A seventh, `@abstractclass/import` (`packages/import`), holds the import's
-   frame: the tools for a game site's pages, the hash that they send and the import's events, with each site's parts
-   as parameters (item 10). An eighth, `@abstractclass/practice` (`packages/practice`), holds the practice's part that
+   frame: the tools for a game site's pages, their buttons in a history list, the hash that they send and the import's
+   events, with each site's parts as parameters (item 10). An eighth,
+   `@abstractclass/practice` (`packages/practice`), holds the practice's part that
    is not Enclosure's: the bot's settings, the kept game and the choices under each site's key, the GTP helpers, the
    takeback, the results, the settings card, the game's frame, and the bot's page side, its forms and its worker.
    Design 33 moved it out of Hedge School's `src/lib/practice/`, whose Enclosure's part is now `hedgefund.ts`. The
@@ -719,7 +720,9 @@ edit in the same commit), so their changes still apply.
   (the site's script and `release-check.mjs`) differs between that commit and the checkout (`checkoutDiffers`). When it
   differs, the lines that come from the checkout say `(from this checkout)`.
 - `packages/import/` (`@abstractclass/import`, item 10): `bookmarklet.ts`, `userscript.ts` and `pageCode.ts` (the
-  tools' frame), `importHash.ts` (the hash after the `#`, which it reads with the site package's `hashParams`) and
+  tools' frame), `historyButtons.ts` (the buttons beside the games of a site's history list, which both tools carry when
+  the site's page code finds the rows: design 11, "Buttons in the history lists"),
+  `importHash.ts` (the hash after the `#`, which it reads with the site package's `hashParams`) and
   `importEvents.ts` (the import's events), `userscriptVersions.ts` (the userscript's two versions, for each site's
   `vite.config.ts`, which gives its folder and its files of page code), with tests on a
   test site whose games are words. `ToolChoice.svelte`: the import page's choice for a tool's game, between the review

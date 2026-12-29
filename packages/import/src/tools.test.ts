@@ -55,7 +55,7 @@ function click(game: WordGame | null, opens = true) {
     alert: pageAlert,
     window: { open: (url: string) => { done.opened.push(url); return opens ? {} : null; } },
   });
-  new Function(bookmarkletScript({ name: "Words", toolName: "Words", page: CODE }))();
+  new Function(bookmarkletScript({ ...SITE, toolName: "Words" }))();
   assert.equal(frames.frames.size, 0); // the frame of a message goes once the player closes it
   return done;
 }
@@ -150,7 +150,7 @@ test("on a page in a sandbox, whose script cannot reach the frame's window, the 
     alert: (text: string) => said.push(text),
     window: { open: () => assert.fail("a tab") },
   });
-  new Function(bookmarkletScript({ name: "Words", toolName: "Words", page: CODE }))();
+  new Function(bookmarkletScript({ ...SITE, toolName: "Words" }))();
   assert.deepEqual([said, inPage], [[`Words: no game here. Click the Words bookmark on a game. The tools are on ${ORIGIN}/tools.`], 0]);
 });
 

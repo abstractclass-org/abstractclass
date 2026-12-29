@@ -8,6 +8,8 @@
 // 3. the bookmarklet opens the site's import page with the record and the position after the `#`, which the browser
 //    never sends to a server, and says which tool sent it and from which site (importHash.ts), so that the page can
 //    tell a player whose bookmark is an old one.
+// On a site's history list, a click puts a button beside each game instead, until the player leaves the page
+// (historyButtons.ts), when the page code finds the list's rows.
 // It depends on the game sites' pages: a change there can break the page code, and then it says that it found no game.
 // The loader also depends on each game site sending no content security policy that blocks other sites' scripts.
 //
@@ -16,6 +18,7 @@
 // message asks for a second click: the bookmarklet cannot go on after the page reloads. The userscript can
 // (userscript.ts). Each message shows in the browser's own box (`say`), which stays until the player closes it: the
 // page reloads only then.
+import { historyText, type HistoryPart } from "./historyButtons.ts";
 import { pageCodeText, type AnyPageCode, type PageCode } from "./pageCode.ts";
 
 /** The loader's version, sent with each game: a new loader takes the next number, and the import page then asks the
@@ -23,8 +26,12 @@ import { pageCodeText, type AnyPageCode, type PageCode } from "./pageCode.ts";
 export const BOOKMARK_VERSION = 1;
 
 /** What the bookmarklet takes of a site: its name, which starts each message, the tools' own name, which is the
- *  bookmark's, and its page code. A site's UserscriptSite (userscript.ts) has them all. */
-export interface BookmarkletSite<P extends PageCode<P>> { name: string; toolName: string; page: P }
+ *  bookmark's, its page code, and the name of its elements and its picture, for the buttons in a history list. A site's
+ *  UserscriptSite (userscript.ts) has them all. */
+export interface BookmarkletSite<P extends PageCode<P>> {
+  name: string; toolName: string; page: P; id: string;
+  icon(size: number): string;
+}
 
 /** Shows a message of the bookmarklet in the browser's own box. Not with the page's `alert`: a game site's page can
  *  replace it with a function of its own, and the message is then lost. playtak.com's page declares `alert(type, msg)`,
@@ -55,23 +62,28 @@ function load(origin: string, version: number, name: string, tell: typeof say) {
 }
 
 /** Runs on the game's page, from the script that the bookmark loads. Self-contained: the script carries its source,
- *  and that of the functions it gets (`page`, pageCode.ts). The site's address and the bookmark's version come from the
+ *  and that of the functions it gets (`page`, pageCode.ts, and `list`, historyButtons.ts). The site's address and the bookmark's version come from the
  *  script's own address, so that the game goes back to the site that the bookmark came from. */
-function grab(name: string, click: string, page: AnyPageCode, tell: typeof say) {
+function grab(name: string, click: string, page: AnyPageCode, tell: typeof say, list: HistoryPart) {
   const src = new URL((document.currentScript as HTMLScriptElement).src);
   const origin = src.origin, version = src.searchParams.get("bookmark") ?? "";
   const site = location.hostname;
+  const open = (record: () => string, at: string) => {
+    let text: string;
+    try { text = record(); } catch (e) { tell(`${name}: ` + (e as Error).message); return; }
+    const url = origin + "/import#" + new URLSearchParams({ tool: "bookmarklet", v: version, site, at, record: text });
+    // A slow load can end the click's right to open a tab: then this tab goes to the import page.
+    if (!window.open(url, "_blank")) location.assign(url);
+  };
+  // On a history list, the click is for the buttons. A wait says nothing: the browser's own box would stop the page.
+  if (list?.run(list.data, page, { tool: "bookmarklet", origin, open, tell, waiting() {} })) return;
   const found = page.read(page, "bookmarklet", click, origin);
   if ("say" in found) {
     tell(found.say);
     if (found.reload) location.assign(found.reload.url);
     return;
   }
-  let text: string;
-  try { text = found.record(); } catch (e) { tell(`${name}: ` + (e as Error).message); return; }
-  const url = origin + "/import#" + new URLSearchParams({ tool: "bookmarklet", v: version, site, at: found.at, record: text });
-  // A slow load can end the click's right to open a tab: then this tab goes to the import page.
-  if (!window.open(url, "_blank")) location.assign(url);
+  open(found.record, found.at);
 }
 
 /** The bookmarklet's address, for a site served from `origin`: the loader. `name` is the site's name. */
@@ -82,5 +94,6 @@ export function bookmarkletHref(origin: string, name: string): string {
 /** The script that the loader adds to the game's page, served at /bookmarklet.js. */
 export function bookmarkletScript<P extends PageCode<P>>(site: BookmarkletSite<P>): string {
   const click = `the ${site.toolName} bookmark`; // what the player clicks, as the messages name it
-  return `(${grab})(${JSON.stringify(site.name)}, ${JSON.stringify(click)}, ${pageCodeText(site.page)}, ${say});\n`;
+  return `(${grab})(${JSON.stringify(site.name)}, ${JSON.stringify(click)}, ${pageCodeText(site.page)}, ${say}, `
+    + `${historyText(site, click)});\n`;
 }

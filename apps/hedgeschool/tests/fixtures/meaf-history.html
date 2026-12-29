@@ -1,0 +1,112 @@
+<!doctype html>
+<!-- A stand-in of meaf.us's page with its history list ("Game history"), written by hand for the tests of the buttons
+     beside its games (tests/history-buttons.spec.ts), from design 11, "Buttons in the history lists". The list is a view
+     of the one page: a button in .history-list for each game, with the two players, the winner and the number of moves,
+     a search, and pages of four games. A click on a row shows the game in the same document: the address becomes
+     ?game=ID&spectate=1, the board has no game at first, then a game without its moves, and then the moves, for which
+     the page asks its server (/sst1/api/game?id=ID, which the test answers from the games below). "History" goes back
+     to the same page of the list. As React does, the page keeps the element of a row that stays, and holds the game in
+     the props of the component that draws the board. The players, the ids and the games are made up: each game is the
+     start of the site's sample game (src/lib/mock/review.json). The names that the tools look for are meaf.us's, and a
+     row is laid out as there (design 11): the players, which wrap, at its left end, and the moves and the date at its
+     right end, in a narrow window too. The rest is this file's own, its colors too. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Game history on meaf.us, by hand</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #10141f; color: #e8e8ea; font: 15px/1.4 system-ui, sans-serif; }
+  .made-up { margin: 0; padding: 8px 16px; background: #ffd34d; color: #111; font-weight: 600; }
+  main { width: min(1100px, 100% - 14px); margin: 0 auto; padding: 20px 0; }
+  input, button { padding: 9px 14px; border: 1px solid #3a3f49; border-radius: 6px; background: #252a33; color: inherit; font: inherit; }
+  form { display: flex; gap: 8px; margin-bottom: 14px; }
+  form input { flex: 1; min-width: 0; }
+  .history-list { display: grid; gap: 8px; }
+  .history-list > button { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 10px 12px;
+    border-radius: 9px; background: #18203a; }
+  .history-matchup { display: flex; flex-wrap: wrap; gap: 7px; }
+  .history-meta { display: grid; gap: 3px; justify-items: end; text-align: right; }
+  .winner-trophy { margin-left: 4px; font-style: normal; }
+  .pagination { display: flex; gap: 12px; align-items: center; justify-content: center; margin-top: 14px; }
+  .board { display: block; width: min(100%, 420px); aspect-ratio: 1; margin: 14px 0; background: #435; }
+</style>
+</head>
+<body>
+<p class="made-up">Made-up page</p>
+<main></main>
+<script type="application/json" id="games">[
+  { "gameID": "made-01", "blue": "alder_test", "red": "birch_test", "winner": "birch_test", "winReason": "resignation", "historyLength": 5 },
+  { "gameID": "made-02", "blue": "cedar_test", "red": "<b>dogwood</b>_test", "winner": "cedar_test", "winReason": "resignation", "historyLength": 4 },
+  { "gameID": "made-03", "blue": "elm_with_a_long_name_too", "red": "a_player_with_a_long_name", "winner": null, "winReason": "agreement", "historyLength": 3 },
+  { "gameID": "made-04", "blue": "alder_test", "red": "fir_test", "winner": "fir_test", "winReason": "abandoned", "historyLength": 0 },
+  { "gameID": "made-05", "blue": "gorse_test", "red": "hazel_test", "winner": "gorse_test", "winReason": "resignation", "historyLength": 5 },
+  { "gameID": "made-06", "blue": "ivy_test", "red": "alder_test", "winner": "ivy_test", "winReason": "resignation", "historyLength": 5, "tempo": "1-1-1" }
+]</script>
+<script>
+  const games = JSON.parse(document.querySelector("#games").textContent), PAGE = 4;
+  const main = document.querySelector("main");
+  const asked = []; // each address that this page's own code asked its server for
+  let search = "", at = 1, list = null;
+
+  /** An element with its class and its parts, each a text or an element. */
+  const el = (tag, className, ...parts) => {
+    const made = document.createElement(tag);
+    if (className) made.className = className;
+    made.append(...parts);
+    return made;
+  };
+  const press = (words, run) => { const b = el("button", "", words); b.type = "button"; b.onclick = run; return b; };
+
+  function row(game) {
+    const player = color => el("strong", `history-player ${color}`, game[color],
+      ...(game.winner === game[color] ? [el("i", "winner-trophy", "🏆")] : []));
+    const made = el("button", "", el("span", "history-matchup", player("blue"), el("em", "", "vs"), player("red")),
+      el("span", "history-meta", ...(game.winner ? [] : [el("b", "", "Draw")]), el("small", "", `${game.historyLength} moves · 12/20/2026, 8:14:02 PM`)));
+    made.onclick = () => showGame(game);
+    return made;
+  }
+  /** Draws the page of the list in place: a row whose game stays keeps its element. */
+  function drawList() {
+    const found = games.filter(g => [g.blue, g.red, g.gameID].some(text => text.includes(search)));
+    const pages = Math.max(1, Math.ceil(found.length / PAGE)), shown = found.slice((at - 1) * PAGE, at * PAGE);
+    for (const [id, drawn] of list.rows) if (!shown.some(g => g.gameID === id)) { drawn.remove(); list.rows.delete(id); }
+    let before = null;
+    for (const game of shown.toReversed()) {
+      if (!list.rows.has(game.gameID)) { list.rows.set(game.gameID, row(game)); list.box.insertBefore(list.rows.get(game.gameID), before); }
+      before = list.rows.get(game.gameID);
+    }
+    list.none.hidden = shown.length > 0;
+    list.count.textContent = `${at} / ${pages}`;
+  }
+  function showList() {
+    history.replaceState(null, "", location.pathname);
+    list = { rows: new Map(), box: el("div", "history-list"), none: el("p", "", "No completed games found."), count: el("span", "") };
+    list.box.append(list.none);
+    const input = el("input", ""), form = el("form", "history-search", input, el("button", "", "Search"));
+    input.placeholder = "Player or game ID";
+    input.value = search;
+    form.onsubmit = event => { event.preventDefault(); search = input.value; at = 1; drawList(); };
+    main.replaceChildren(el("h1", "", "Game history"), form, list.box, el("div", "pagination",
+      press("Previous", () => { at--; drawList(); }), list.count, press("Next", () => { at++; drawList(); })));
+    drawList();
+  }
+  async function showGame(game) {
+    history.replaceState(null, "", `${location.pathname}?game=${game.gameID}&spectate=1`);
+    const board = document.createElementNS("http://www.w3.org/2000/svg", "svg"), props = { game: null };
+    board.setAttribute("class", "board");
+    // React's own mark on the element that it drew: the fiber, under the component that takes the game in its props.
+    board["__reactFiber$test"] = { return: { return: null, alternate: null, memoizedProps: props }, alternate: null, memoizedProps: {} };
+    main.replaceChildren(press("History", showList), el("p", "", `${game.blue} against ${game.red}`), board);
+    await new Promise(done => setTimeout(done, 50));
+    props.game = { ...game, phase: "done", moveHistory: [] };
+    const url = `/sst1/api/game?id=${game.gameID}`;
+    asked.push(new URL(url, location.href).href);
+    const answer = await fetch(url, { credentials: "include" }).catch(() => null);
+    if (answer?.ok) props.game = await answer.json();
+  }
+  showList();
+</script>
+</body>
+</html>

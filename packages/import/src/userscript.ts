@@ -4,6 +4,7 @@
 // It shows a button with the site's picture near the page's lower right corner while a game shows (ButtonPlace), and
 // adds an entry to Tampermonkey's menu. Either opens the game in the site's import page, in a new tab, with the record
 // and the position that the page shows after the `#`.
+// On a site's history list, it puts a button beside each game (historyButtons.ts), when the page code finds the rows.
 // Tampermonkey opens the tab (GM_openInTab), so no popup blocker stops it: when the page lacks the game's moves and the
 // page code names an address that has them (Hedge School's meaf.us watcher's view), the page reloads there, and the
 // script then opens the game by itself once the moves come. Tampermonkey checks the site for updates (`@updateURL`, a
@@ -11,7 +12,8 @@
 // change of a game site's page needs no new install. The script says its code's version with each game
 // (importHash.ts), so that the import page can tell a player whose Tampermonkey has not yet taken a change. The site
 // serves the files at /<id>.user.js and /<id>.meta.js (UserscriptSite's `id`).
-import { pageCodeText, type AnyPageCode, type PageCode } from "./pageCode.ts";
+import { historyText, type HistoryPart } from "./historyButtons.ts";
+import { lateText, pageCodeText, WAIT_MS, type AnyPageCode, type PageCode } from "./pageCode.ts";
 
 declare function GM_openInTab(url: string, options?: { active?: boolean }): void;
 declare function GM_registerMenuCommand(name: string, run: () => void): void;
@@ -49,18 +51,18 @@ export interface UserscriptSite<P extends PageCode<P>> {
 export const hostTag = (id: string) => (id.includes("-") ? id : `${id}-tool`);
 
 /** What the script's code takes of the site, as data: the site's address (`origin`), the version of the script's code
- *  (`code`), the site's texts and picture, and the button's places. */
+ *  (`code`), the site's texts and picture, the button's places, and how long a wait for a game's moves is, with its
+ *  message (`late`). */
 interface Data {
   origin: string; code: string; name: string; id: string; tag: string; click: string; open: string; icon: string;
-  places: Record<string, ButtonPlace>; fixed: string;
+  places: Record<string, ButtonPlace>; fixed: string; waitMs: number; late: string;
 }
 
 /** Runs on the game's page. Self-contained: the script carries its source, and that of the functions it gets (`page`,
- *  pageCode.ts). */
-function main(d: Data, page: AnyPageCode) {
+ *  pageCode.ts, and `list`, historyButtons.ts). */
+function main(d: Data, page: AnyPageCode, list: HistoryPart) {
   const site = location.hostname, place = d.places[site] ?? { css: d.fixed };
   const PENDING = `${d.id}:review-after-load`; // this tab's game that opens once its moves come
-  const WAIT_MS = 30000; // how long the reloaded page may take to load them
 
   // The button, and its notes above it, fixed in the window: each in a shadow root, which the page's styles do not
   // reach, of an element whose name the page's styles do not know.
@@ -105,6 +107,7 @@ function main(d: Data, page: AnyPageCode) {
   };
   note.addEventListener("click", () => (note.hidden = true));
 
+  const waiting = () => show(`${d.name}: waiting for the game's moves. Then ${d.name} opens the game.`);
   const open = (record: () => string, at: string) => {
     let text: string;
     try { text = record(); } catch (e) { show(`${d.name}: ` + (e as Error).message); return; }
@@ -129,15 +132,15 @@ function main(d: Data, page: AnyPageCode) {
   // position: the player has moved no slider yet, and meaf.us's slider takes the game's end only after it draws the
   // moves, so a read can come between and give the moves before them. Without a position, the board opens at the
   // game's end.
-  if (sessionStorage.getItem(PENDING)) show(`${d.name}: waiting for the game's moves. Then ${d.name} opens the game.`);
+  if (sessionStorage.getItem(PENDING)) waiting();
   setInterval(() => {
     keepPlace();
     const pending = sessionStorage.getItem(PENDING);
     if (!pending) return;
     const [id, at] = pending.split(" ");
-    if (Date.now() - Number(at) > WAIT_MS) {
+    if (Date.now() - Number(at) > d.waitMs) {
       sessionStorage.removeItem(PENDING);
-      show(`${d.name}: the page did not get the game's moves. Click ${d.click} to try again.`);
+      show(d.late);
       return;
     }
     const found = page.read(page, "userscript", d.click, d.origin);
@@ -146,6 +149,9 @@ function main(d: Data, page: AnyPageCode) {
       open(found.record, "");
     }
   }, 500);
+  // The note of the wait goes when the game opens: the game's tab hides it, and the player can come back at once.
+  list?.run(list.data, page, { tool: "userscript", origin: d.origin, tell: show, waiting,
+                               open: (record, at) => { note.hidden = true; open(record, at); } });
 }
 
 /** The userscript's header for Tampermonkey, alone: the file that Tampermonkey checks for updates. `origin` is the
@@ -177,8 +183,10 @@ export function userscriptHeader<P extends PageCode<P>>(site: UserscriptSite<P>,
  *  gives the button's label and the entry in Tampermonkey's menu (`open`). */
 export function userscriptSource<P extends PageCode<P>>(site: UserscriptSite<P>, origin: string, version: string,
                                                         code: string): string {
-  const data: Data = { origin, code, name: site.name, id: site.id, tag: hostTag(site.id),
-                       click: `the ${site.name} button`, open: `Open this game in ${site.name}`, icon: site.icon(44),
-                       places: site.places, fixed: FIXED_PLACE };
-  return userscriptHeader(site, origin, version) + "\n" + `(${main})(${JSON.stringify(data)}, ${pageCodeText(site.page)});\n`;
+  const click = `the ${site.name} button`;
+  const data: Data = { origin, code, name: site.name, id: site.id, tag: hostTag(site.id), click,
+                       open: `Open this game in ${site.name}`, icon: site.icon(44),
+                       places: site.places, fixed: FIXED_PLACE, waitMs: WAIT_MS, late: lateText(site.name, click) };
+  return userscriptHeader(site, origin, version) + "\n"
+    + `(${main})(${JSON.stringify(data)}, ${pageCodeText(site.page)}, ${historyText(site, click)});\n`;
 }

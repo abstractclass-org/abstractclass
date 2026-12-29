@@ -1,6 +1,7 @@
 // What the bookmarklet and the userscript (tools.ts) run in the player's own meaf.us page, and their messages, which
 // serve on strategyjam.org too (strategyjamPage.ts). Each function is self-contained (no imports, nothing from outside
 // its own body): the two carry their source as text.
+import type { HistoryRow } from "@abstractclass/import/pageCode.ts";
 import type { MeafGame } from "./meaf.ts";
 
 /** The meaf.us game that the page's board holds, or null: React keeps it as the board component's `game` prop, the way
@@ -43,6 +44,27 @@ export function watcherUrl(): string {
   const url = new URL(location.href);
   url.searchParams.set("spectate", "1");
   return url.href;
+}
+
+/** The games of meaf.us's history list ("Game history"), a view of its one page: each is a button of `.history-list`,
+ *  with the two players, then the number of moves and the date. The row does not say the game's id: a press opens the
+ *  game in the same document, as a watcher's view, and the address then names it (`?game=ID&spectate=1`). A row whose
+ *  parts are others, or whose game has no move, is left out. The site wraps the names, so our button stands at the row's
+ *  right end in each window (no `under`). */
+export function meafRows(): HistoryRow[] {
+  const rows: HistoryRow[] = [];
+  for (const row of document.querySelectorAll<HTMLElement>(".history-list > button")) {
+    // A name is the text of its element, beside the winner's mark, an element of its own.
+    const players = [...row.querySelectorAll(".history-matchup > .history-player")]
+      .map(p => [...p.childNodes].filter(n => n.nodeType === 3).map(n => n.nodeValue).join("").trim());
+    const moves = /^(\d+) moves? /.exec(row.querySelector(".history-meta small")?.textContent ?? "");
+    if (players.length !== 2 || !players.every(Boolean) || !moves || !Number(moves[1])) continue;
+    rows.push({ row, players, press: () => {
+      row.click();
+      return new URLSearchParams(location.search).get("game") ?? "";
+    } });
+  }
+  return rows;
 }
 
 /** What to tell the player when the page gives no game to review. `click` names what they click again: "the Review in

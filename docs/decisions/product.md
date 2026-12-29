@@ -17527,3 +17527,35 @@ history lists": the two tools of Hedge School and of Cyanotype put a button besi
 lists of meaf.us and strategyjam.org, and one click brings the game to the import page. The recommended form sends no
 request of ours, so the promise on the Tools pages stays true. The alternative, one request with the player's login,
 would make it untrue. The elements of strategyjam.org's list are not known, and the build starts with a look at them.
+
+## Buttons in meaf.us's history list (2026-12-29)
+
+Hedge School's two tools put a button beside each game of meaf.us's history list, in the form that sends no request of
+ours: the button presses the site's own row, and the site's page loads the game. The picture is the collie alone, with
+the words as its title. The design is in [design 11](../design/11-early-access.md), "Buttons in the history lists". The
+shared part is `packages/import/src/historyButtons.ts`. strategyjam.org's lists and Cyanotype's tools come later.
+
+Three points differ from the proposal:
+
+- **A narrow window:** the place of the button is the site's word. meaf.us wraps the names, so the button stays at the
+  row's right end. strategyjam.org cuts them, so there the button is to stand under the names. A text that still reaches
+  under the button sends it below that text.
+- **The bookmarklet says nothing while it waits.** Its message is the browser's own box, which stops the page that has
+  to load the moves.
+- **A game with no moves** has no button. A click of the tool on its own page now says that the game ended before its
+  first move, not that it has no moves yet.
+
+What was measured, in headless Chromium 153, on a made-up list and with no request to meaf.us:
+
+- The browser counted a click as fresh for 5.2 seconds. With the moves later than that, the bookmarklet's own tab went
+  to the import page.
+- In both tools, one press made one request for a game, and the page's own code sent it. No code read a cookie. The
+  userscript read one key of the browser's storage, its own.
+- From 320 to 1,100 pixels, in steps of 20, on rows laid out as the site's styles say: the button covered no text, and
+  no text left its row. The names stood in one, two and three lines. A row grew by less than 32 pixels, and from 700
+  pixels up by none. At 320 pixels, the button stood under the texts of the row with two long names.
+- Two faults that this showed, both corrected: the button's room made a row with a long name wider than the page at 320
+  pixels, and a row was measured while another row's old room still held the list wide.
+
+Not known: how the live list looks to a player who is logged in, and how Firefox, Safari and a real popup blocker
+behave.

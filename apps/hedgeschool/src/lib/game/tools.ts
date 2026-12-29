@@ -10,21 +10,23 @@
 // go on after the page reloads. The userscript can: it opens the game once the moves come. During a game the page code
 // only says to click again when the game is over: a watcher's view would take the board from the player. A
 // strategyjam.org page holds every move, while the game goes on too.
+//
+// In meaf.us's history list, both tools put a button beside each game (@abstractclass/import's historyButtons.ts).
 import { HEAD_COAT, HEAD_SILHOUETTE, HEAD_VIEWBOX } from "#lib/collie.ts";
 import { bookmarkletHref as href, bookmarkletScript as script } from "@abstractclass/import/bookmarklet.ts";
 import type { Tool } from "@abstractclass/import/importHash.ts";
-import type { Found } from "@abstractclass/import/pageCode.ts";
+import type { Found, HistoryRow } from "@abstractclass/import/pageCode.ts";
 import { FIXED_PLACE, userscriptHeader as header, userscriptSource as source, type ButtonPlace,
          type UserscriptSite } from "@abstractclass/import/userscript.ts";
 import { COPYRIGHT_HOLDER } from "@abstractclass/site/copyright.ts";
 import { meafRecord } from "./meaf.ts";
-import { explain, findGame, missingMoves, shownMove, watcherUrl } from "./meafPage.ts";
+import { explain, findGame, meafRows, missingMoves, shownMove, watcherUrl } from "./meafPage.ts";
 import type { ImportSource } from "./sources.ts";
 import { jamRecord } from "./strategyjam.ts";
 import { findJamGame, jamShownMove } from "./strategyjamPage.ts";
 
-/** The functions that `read` reaches through its page: each self-contained. */
-const PAGE = { findGame, missingMoves, explain, watcherUrl, shownMove, meafRecord, findJamGame, jamShownMove, jamRecord };
+/** The functions that `read` and `rows` reach through their page: each self-contained. */
+const PAGE = { findGame, missingMoves, explain, watcherUrl, shownMove, meafRecord, meafRows, findJamGame, jamShownMove, jamRecord };
 
 /** Reads the player's page on a click (@abstractclass/import's pageCode.ts): a strategyjam.org game, or a meaf.us
  *  game, or why it has none. Self-contained: it reaches the other functions through `page`. */
@@ -48,8 +50,14 @@ function read(page: typeof PAGE, tool: Tool, click: string, origin: string): Fou
   return { id: String(game.gameID), record: () => page.meafRecord(game), at: page.shownMove() };
 }
 
+/** The games of the history list that the page shows, for the buttons (@abstractclass/import's pageCode.ts): meaf.us's.
+ *  Self-contained, as `read`. */
+function rows(page: typeof PAGE): HistoryRow[] {
+  return location.hostname === "meaf.us" ? page.meafRows() : [];
+}
+
 /** The page code that the tools carry. */
-const PAGE_CODE = { read, ...PAGE };
+const PAGE_CODE = { read, rows, ...PAGE };
 
 /** The userscript's own name, in Tampermonkey's lists, and the bookmark's. */
 export const USERSCRIPT_NAME = "Review in Hedge School";
