@@ -4,9 +4,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { center, hexAt, sameHex, TOUCHING, type Hex } from "./hex.ts";
-import { DISC, discAt, HEX_ROOM, inMark, LABEL, LARGE_RANKS, labelAndRankMarks, MARK_MIN, markPlaces, numberMarks, RANK_R, stackY,
-         type MarkPlace, type Sight } from "./stack.ts";
-import { toArea, toPlane } from "./view.ts";
+import { coversMark, DISC, discAt, HEX_ROOM, inMark, LABEL, LARGE_RANKS, labelAndRankMarks, MARK_MIN, markPlaces, notePlace,
+         numberMarks, RANK_R, stackY, type MarkPlace, type ScreenMark, type Sight } from "./stack.ts";
+import { toArea, toPlane, type Rect } from "./view.ts";
 
 const same = (a: string, b: string) => a === b;
 const heights = (places: string, way: "down" | "up") => [...places].map((_, i) => stackY([...places], i, same, 10, 2, way));
@@ -311,4 +311,43 @@ test("a press on the whole of a mark finds it: a rank's corners, and no more tha
     assert(!inMark(label, at, 3 + dx, -2 + dy));
   }
   assert(inMark(label, at, 4.45, -2) && !inMark(rank, at, 4.55, -2));
+});
+
+/** A phone's field, a note of a usual size, and the room that a place has at each side of it. */
+const FIELD = { field: { width: 343, height: 409 }, over: [] as Rect[] }, NOTE = { width: 90, height: 23 };
+const mark = (x: number, y: number, r = 7): ScreenMark => ({ x, y, r, square: true });
+const noteRect = ([x, y]: readonly [number, number]) => ({ x, y, ...NOTE });
+
+test("a candidate's note stands above its mark, or below it where there is no room", () => {
+  assert.deepEqual(notePlace(mark(170, 200), [], NOTE, FIELD), [125, 200 - 7 - 3 - 23]);
+  assert.deepEqual(notePlace(mark(170, 20), [], NOTE, FIELD), [125, 20 + 7 + 3]);
+  const panel = { x: 100, y: 150, width: 200, height: 40 }; // what lies over the field takes the room above
+  assert.deepEqual(notePlace(mark(170, 200), [], NOTE, { ...FIELD, over: [panel] }), [125, 210]);
+});
+
+test("a candidate's note is held inside the field's width, and never covers its own mark", () => {
+  for (const x of [0, 7, 40, 300, 336, 343]) for (const y of [7, 25, 200, 400]) {
+    const at = noteRect(notePlace(mark(x, y), [], NOTE, FIELD));
+    assert(at.x >= 0 && at.x + at.width <= 343 && at.y >= 0 && at.y + at.height <= 409, `${x}, ${y}: ${JSON.stringify(at)}`);
+    assert(!coversMark(at, mark(x, y)), `${x}, ${y}`);
+  }
+});
+
+test("a candidate's note covers no other mark where a place above or below is free of them", () => {
+  const own = mark(170, 200), covers = (others: ScreenMark[]) => {
+    const at = noteRect(notePlace(own, others, NOTE, FIELD));
+    assert(!coversMark(at, own));
+    return { at, n: others.filter(o => coversMark(at, o)).length };
+  };
+  const aside = covers([mark(135, 180)]); // a little to the right, still above
+  assert.equal(aside.n, 0);
+  assert(aside.at.y < 200 && aside.at.x > 125 && aside.at.x <= 170);
+  const below = covers([mark(140, 180), mark(170, 180), mark(200, 180)]);
+  assert.equal(below.n, 0);
+  assert.equal(below.at.y, 210);
+  const farther = covers([140, 170, 200].flatMap(x => [mark(x, 185), mark(x, 215)])); // over the first row of marks
+  assert.equal(farther.n, 0);
+  // No place is free: the one that covers the fewest, and still not its own mark
+  const full = Array.from({ length: 200 }, (_, i) => mark(8 + 17 * (i % 20), 8 + 17 * Math.floor(i / 20) + 100)).filter(m => Math.hypot(m.x - 170, m.y - 200) > 14);
+  assert(covers(full).n > 0);
 });

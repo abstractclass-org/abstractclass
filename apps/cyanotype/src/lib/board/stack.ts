@@ -189,3 +189,35 @@ export function labelAndRankMarks<R extends { hex: Hex; rank: number; active: bo
             ...others.filter(c => !c.active).map(c => mark(c, true))],
   };
 }
+
+/** A mark on the screen: its middle and its half width, in the field's pixels. */
+export interface ScreenMark { x: number; y: number; r: number; square?: boolean }
+/** The pixels between a candidate's note and its mark, the step to a place farther off, and the least from the field's side. */
+const NOTE_GAP = 3, NOTE_STEP = 5, NOTE_INSET = 2;
+/** Whether a rectangle of the field covers a part of a mark. */
+export function coversMark(b: Rect, { x, y, r, square }: ScreenMark): boolean {
+  const dx = Math.abs(x - clamp(x, b.x, b.x + b.width)), dy = Math.abs(y - clamp(y, b.y, b.y + b.height));
+  return square ? Math.max(dx, dy) < r : Math.hypot(dx, dy) < r;
+}
+/** The place of a candidate's note of the size `note` (design 33, "The board's numbers"): its upper left corner, in the
+ *  field's pixels. It stands right above its mark `own`, or else right below it, inside the field's width and never on the
+ *  mark: over the mark's middle, or as little to a side as keeps it off the `others`, but never past that middle. Where
+ *  neither is free, it goes farther off, by less than its height. Where no place is free, it takes the first one that
+ *  covers the fewest marks, then not `dot`, the mark's own dot on its hex. A place under what lies over the field (`over`),
+ *  or past the field's top or foot, comes last. */
+export function notePlace(own: ScreenMark, others: readonly ScreenMark[], note: Size, { field, over }: Pick<Sight, "field" | "over">,
+                          dot: ScreenMark | null = null): Point {
+  const { width, height } = note, most = Math.max(NOTE_INSET, field.width - NOTE_INSET - width);
+  let best: Point = [0, 0], least = Infinity;
+  for (let gap = NOTE_GAP; gap <= Math.max(NOTE_GAP, height); gap += NOTE_STEP)
+    for (const y of [own.y - own.r - gap - height, own.y + own.r + gap])
+      for (let d = 0; d <= width / 2; d += 2) for (const side of d ? [1, -1] : [1]) {
+        const x = clamp(own.x + side * d - width / 2, NOTE_INSET, most), at = { x, y, width, height };
+        const hidden = y < 0 || y + height > field.height
+          || over.some(o => x < o.x + o.width && o.x < x + width && y < o.y + o.height && o.y < y + height);
+        const cost = (hidden ? 1e6 : 0) + 2 * others.filter(o => coversMark(at, o)).length + (dot && coversMark(at, dot) ? 1 : 0);
+        if (cost < least) { least = cost; best = [x, y]; }
+        if (!cost) return best;
+      }
+  return best;
+}
