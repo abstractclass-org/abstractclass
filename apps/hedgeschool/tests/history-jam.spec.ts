@@ -383,7 +383,7 @@ test("a list that the page shows larger or smaller, or that grows as it comes: e
     el.querySelector<HTMLElement>(":scope > button")!.click();
     await motion.finished;
   });
-  await expect(hosts(page)).toHaveCount(98);
+  await expect(hosts(page)).toHaveCount(99); // of 100 rows, one game has no move
   await page.waitForTimeout(600);
   expect(await places(), "after the motion").toEqual(rest);
 });
