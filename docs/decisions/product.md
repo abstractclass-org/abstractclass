@@ -17636,12 +17636,14 @@ abscls-fk68x, in Node.
 
 - **The cut number:** the fit holds the position's cells and its legal anchor hexes, but not a line's later hexes. After
   move 59 of the seed 12 game, the second hex of the third candidate's line is outside the field. The number stood right
-  beside that hex, and the edge cut it. In 1,644 lines (822 at each width), 117 numbers were cut in part, and 3 are
-  now. The 1,434 lines whose numbers all showed whole keep every place.
+  beside that hex, and the edge cut it. In 1,644 lines (822 at each width), 117 numbers were cut in part, and 5 are
+  now, all at 1,376. The 1,434 lines whose numbers all showed whole keep every place.
 - **Why the fit does not hold the line:** the pointer on a candidate draws its line. The board would then move under the
   pointer, and the numbers would move while the line is drawn.
-- **Not mended:** a number that is wholly outside, as its hex's middle is, stays outside. The 3 numbers still cut are
-  right beside the zoom buttons.
+- **Not mended:** a number that is wholly outside, as its hex's middle is, stays outside. Of the 5 numbers still cut,
+  3 are right beside the zoom buttons. The other 2 stand in large hexes, where a number has no short line, and their
+  hexes' middles are outside. Inside, each would stand on another hex and read as that hex's number. After a zoom of
+  1.3 to 2.5 times, 68 numbers of 4,932 lines would have read so.
 - **The note of the win chance:** the candidates whose note covers another mark, of 1,501 at each width:
 
   | Width | Beside the hex or the rank | Above or below, at most its height off | Clear of its own move too |

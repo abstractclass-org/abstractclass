@@ -65,7 +65,7 @@ export interface Sight { view: View; field: Size; over: readonly Rect[] }
 /** A mark of the field: the hex that it belongs to, its usual half width `r` in the plane's units, and the middle of its
  *  usual place where its half width is the one given. A square's sides are straight, and any other mark is a disc. A
  *  `small` mark keeps its usual place and width in every view. `together`: how many of the marks, from the first, come at
- *  once with this one. Beside its hex, it keeps clear of all their hexes. `held`: the field's edge never cuts the mark. */
+ *  once with this one. Beside its hex, it keeps clear of all their hexes. `held`: the mark comes inside where the field's edge would cut it. */
 export interface Mark {
   hex: Hex; r: number; at: (r: number) => Point; square?: boolean; small?: boolean; together?: number; held?: boolean;
 }
@@ -91,8 +91,8 @@ const reachOf = (square = false) => (square ? 1.22 : 1);
  *  stands beside its hex, at the nearest place that is clear of the marks and the short lines before it, and of the hexes
  *  of the marks up to its own and of those that come together with it. A mark whose hex shows stands where it shows whole.
  *  A hex shows when its whole dot does: a mark across the panel from a part of a dot would not read as that hex's. A `held`
- *  mark that the field's edge would cut comes inside, also where its hex is outside: the fit holds the position's cells and
- *  not a line's. No mark after `together` moves the ones before it. */
+ *  mark that the field's edge would cut comes inside, also where its hex is outside (`inField`): the fit holds the
+ *  position's cells and not a line's. No mark after `together` moves the ones before it. */
 export function markPlaces(marks: readonly (Mark | null)[], { view, field, over }: Sight, least = MARK_MIN): (MarkPlace | null)[] {
   const room = ROOM / view.scale, out: (MarkPlace | null)[] = [];
   /** Whether a mark of the half width `by` shows whole: inside the field, and under nothing that lies over it. */
@@ -115,22 +115,26 @@ export function markPlaces(marks: readonly (Mark | null)[], { view, field, over 
     /** The place, or for a held mark that the field's edge cuts there, the nearest place inside at that edge that is clear
      *  of the marks before it. Once a mark has come inside, a held mark that touches one before it moves too, along either
      *  axis. With no such place near, the mark stays where it is. So does one that is wholly outside, as its hex's middle
-     *  is: inside, it would read as another hex's. */
+     *  is: inside, it would read as another hex's. And one in its usual place, whose hex's middle is outside, comes inside
+     *  only onto its own hex: it has no short line that shows, and on another hex it would read as that one's. */
     const inField = (p: MarkPlace): MarkPlace => {
       const [px, py] = toArea(view, field, p.x, p.y), pr = p.r * view.scale;
       const ix = clamp(px, pr, field.width - pr), iy = clamp(py, pr, field.height - pr);
       const cutX = ix !== px, cutY = iy !== py, cut = cutX || cutY;
       if (!m.held || (!cut && (!cameInside || apart(p.x, p.y, 0)))) return p;
       const [hx, hy] = toArea(view, field, ...middle), near = Math.max(Math.abs(px - ix), Math.abs(py - iy)) < 2 * pr;
-      if (!near && (hx < 0 || hy < 0 || hx > field.width || hy > field.height)) return p;
+      const hexOut = hx < 0 || hy < 0 || hx > field.width || hy > field.height;
+      if (!near && hexOut) return p;
       for (let d = 0; d <= HELD_WITHIN * pr; d += pr / 4)
         for (const [ax, ay] of [[0, d], [0, -d], [d, 0], [-d, 0]]) {
           // Along the edge that cuts it, and in a corner along both
           if (cut && ((ax && !cutY) || (ay && !cutX))) continue;
           const [x, y] = toPlane(view, field, ix + ax, iy + ay);
           if (!shows(x, y, p.r - 1e-9) || !apart(x, y, p.from ? room : outlineAt(r))) continue;
+          const onOwn = sameHex(hexAt(x, y), m.hex);
+          if (hexOut && !p.from && !onOwn) continue;
           cameInside = true;
-          return { x, y, r: p.r, from: p.from ?? (sameHex(hexAt(x, y), m.hex) ? null : middle) };
+          return { x, y, r: p.r, from: p.from ?? (onOwn ? null : middle) };
         }
       return p;
     };

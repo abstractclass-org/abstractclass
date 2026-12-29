@@ -211,6 +211,22 @@ test("a number that the field's edge would cut is held inside, beside a hex that
   assert(toArea(phone.view, phone.field, far[0].x, far[0].y)[0] < -MARK_MIN / 2);
 });
 
+test("in large hexes, a number whose hex is outside comes inside onto its own hex, and never onto another", () => {
+  // The line of the stampduty game after move 14, rank 1, on a wide page: the fifth move's hex is 7 pixels outside
+  const line: (Hex | null)[] = [[-1, -14], null, [-4, -12], [-5, -14], [-7, -11], [-6, -7], [-9, -9], null, [-11, -12]];
+  const sight: Sight = { view: { cx: 2.16506, cy: -14.59201, scale: 14.0389 }, field: { width: 655, height: 688 },
+                         over: [{ x: 323, y: 6, width: 326, height: 230 }, zoomButtons] };
+  const fifth = numberPlaces(line, sight)[4]!, [x] = toArea(sight.view, sight.field, fifth.x, fifth.y);
+  assert(toArea(sight.view, sight.field, ...center(line[4]!))[0] < 0 && x > 0 && x < MARK_MIN / 2, "the edge cuts it, as its hex");
+  assert(sameHex(hexAt(fifth.x, fifth.y), line[4]!), JSON.stringify(fifth));
+  // A hex whose middle is outside, and which holds a whole number inside: the number comes inside onto it
+  const large = bare(40), [left] = toPlane(large.view, large.field, 0, 0), q = Math.ceil(left / Math.sqrt(3));
+  const near = { ...large, view: { ...large.view, cx: large.view.cx + center([q, 0])[0] - left + 0.25 } };
+  const [own] = shown(numberPlaces([[q, 0]], near)), [ox] = toArea(near.view, near.field, own.x, own.y);
+  assert(toArea(near.view, near.field, ...center([q, 0]))[0] < 0 && ox >= own.r * 40 - 1e-6, JSON.stringify([ox, own]));
+  assert(sameHex(hexAt(own.x, own.y), [q, 0]) && own.from === null);
+});
+
 test("a long line finds a place for each number, and a full field makes them small", () => {
   // Made up: 120 placements, the most that a game has, in the field of a phone
   const phone: Sight = { view: { cx: 0, cy: 0, scale: PHONE }, field: { width: 343, height: 409 }, over: [] };
