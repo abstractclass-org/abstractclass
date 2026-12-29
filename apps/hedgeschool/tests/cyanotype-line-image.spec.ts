@@ -451,7 +451,7 @@ for (const [width, height, game, move] of [[1376, 952, "seed16", 50], [390, 844,
   test(`a candidate's note stands still while its line is drawn, in ${game} after move ${move}, ${width} wide`, async ({ page }) => {
     test.setTimeout(180_000);
     const stored = OTHER_STORED.find(o => o.game === `stampduty-${game}.txt`)!;
-    await openRanks(page, width, height, move, 2, () => openStored(page, stored.file, stored.game, move, true));
+    await openRanks(page, width, height, move, 1, () => openStored(page, stored.file, stored.game, move, true));
     const rank = (await marksOnField(page)).find(m => m.name === "1")!;
     await page.mouse.move(rank.x, rank.y);
     const places: string[] = []; // the note's place, by how many numbers show

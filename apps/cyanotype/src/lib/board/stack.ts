@@ -223,16 +223,20 @@ export function notePlace(own: ScreenMark, others: readonly ScreenMark[], cells:
   const top = own.y - own.r, foot = own.y + own.r;
   const above = height + Math.max(0, ...cells.map(c => top - (c.y - c.r)));
   const below = height + Math.max(0, ...cells.map(c => c.y + c.r - foot));
+  const xs = new Set<number>(); // each once: near the field's side, most of them are the same
+  for (let d = 0; d <= width / 2; d += 2) for (const side of [1, -1]) xs.add(clamp(own.x + side * d - width / 2, NOTE_INSET, most));
   const covered = (at: Rect, marks: readonly ScreenMark[]) => marks.filter(m => coversMark(at, m)).length;
   let best: Point = [0, 0], least = Infinity;
   for (let gap = NOTE_GAP; gap <= Math.max(above, below); gap += NOTE_STEP)
     for (const [y, reach] of [[top - gap - height, above], [foot + gap, below]]) {
       if (gap > reach) continue;
-      for (let d = 0; d <= width / 2; d += 2) for (const side of d ? [1, -1] : [1]) {
-        const x = clamp(own.x + side * d - width / 2, NOTE_INSET, most), at = { x, y, width, height };
-        const hidden = y < 0 || y + height > field.height
+      // The marks at the note's height alone: a pan places the note again at each of its frames
+      const beside = (marks: readonly ScreenMark[]) => marks.filter(m => m.y + m.r > y && m.y - m.r < y + height);
+      const near = beside(others), nearCells = beside(cells);
+      for (const x of xs) {
+        const at = { x, y, width, height }, hidden = y < 0 || y + height > field.height
           || over.some(o => x < o.x + o.width && o.x < x + width && y < o.y + o.height && o.y < y + height);
-        const cost = (hidden ? 1e6 : 0) + 1000 * covered(at, others) + covered(at, cells);
+        const cost = (hidden ? 1e6 : 0) + 1000 * covered(at, near) + covered(at, nearCells);
         if (cost < least) { least = cost; best = [x, y]; }
         if (!cost) return best;
       }
