@@ -9,7 +9,7 @@ import type { Tool } from "./importHash.ts";
  *  - a game: an `id` that names it, its record (`record`, which throws an Error whose message tells the player what is
  *    wrong), and the position that the page shows (`at`), as the game's moves before it, or "" when the page does not
  *    say. `empty`: the page holds no move of the game, because it has none, or because they have not come yet and the
- *    page does not say so. After a press in a history list, whose games have moves, the tool then waits on;
+ *    page does not say so. A tool that waits for a game that has moves then waits on;
  *  - else what to tell the player (`say`). When the page lacks the game's moves and another address of the game has
  *    them (`reload`: Hedge School's meaf.us watcher's view), the tool then loads that address, and the userscript opens
  *    the game once its moves come. */

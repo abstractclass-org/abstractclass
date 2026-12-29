@@ -17520,15 +17520,15 @@ The issues abscls-o1zd and abscls-xg5r. Tests and documents alone.
 - **One watch of the book's loads,** `bookLoads` in `tests/book-loads.ts`, serves `book-review.spec.ts` and
   `review-snapshot.spec.ts`. Each keeps its own quiet time, half a second and a second.
 
-## A proposal: buttons in the history lists (2026-12-29)
+### A proposal: buttons in the history lists (2026-12-29)
 
-Nothing is built or decided. The proposal is in [design 11](../design/11-early-access.md), "Proposal: buttons in the
+Nothing is built or decided. The proposal is in [design 11](../design/11-early-access.md), "Buttons in the
 history lists": the two tools of Hedge School and of Cyanotype put a button beside each finished game in the history
 lists of meaf.us and strategyjam.org, and one click brings the game to the import page. The recommended form sends no
 request of ours, so the promise on the Tools pages stays true. The alternative, one request with the player's login,
 would make it untrue. The elements of strategyjam.org's list are not known, and the build starts with a look at them.
 
-## Buttons in meaf.us's history list (2026-12-29)
+### Buttons in meaf.us's history list (2026-12-29)
 
 Hedge School's two tools put a button beside each game of meaf.us's history list, in the form that sends no request of
 ours: the button presses the site's own row, and the site's page loads the game. The picture is the collie alone, with
@@ -17566,7 +17566,7 @@ A review then found these faults, each seen first in the same browser and then c
   both buttons, side by side.
 - **A finished game that the page shows with no move and with 0 as their number** ended the wait with the message of a
   game with no moves. meaf.us's own code can show it so, when its socket gives an empty history before the page's
-  request brings the moves. Whether its server does that is not known.
+  request brings the moves. Whether its server does that is not known. The wait after a reload had the same fault.
 - **A page that animates its rows** (`transition: all`) gave the button a place under the texts, and a row that changed
   its height.
 - **The row's own style** did not come back whole: an `!important` was lost, and so was a padding by a variable.

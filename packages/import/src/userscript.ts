@@ -144,7 +144,7 @@ function main(d: Data, page: AnyPageCode, list: HistoryPart) {
       return;
     }
     const found = page.read(page, "userscript", d.click, d.origin);
-    if (!("say" in found) && found.id === id) {
+    if (!("say" in found) && !found.empty && found.id === id) {
       sessionStorage.removeItem(PENDING);
       open(found.record, "");
     }

@@ -411,10 +411,10 @@ folder holds outside Git, and from the styles of its public page. No one looked 
    make up such a mark, and one click brings one game. The same address opened by a link brings nothing.
    - The wait checks the id: only the game of the clicked row goes on. It ends after 30 seconds, as the wait after the
      reload on meaf.us does (`WAIT_MS` in `pageCode.ts`). On meaf.us, it also ends when the player goes back to the list
-     or on to another game, and its note goes with it. A second press ends the wait of the first, and a press ends the
-     wait after a reload.
+     or on to another game, and its note goes with it. A second press ends the wait of the first, and a press that opens
+     a game ends the wait after a reload.
    - The page can show the game with no move, and with no word that the moves are to come. The tool then waits on, as a
-     game with a button has moves.
+     game with a button has moves. The wait after a reload does the same.
    - When the player closes the list before the game's page has loaded, the new tab stays on the game's page. The tool's
      usual button is there. After the load, the wait no longer needs the list.
    - **If strategyjam.org sends a `Cross-Origin-Opener-Policy` header one day,** the list loses its hold on the new
@@ -458,13 +458,14 @@ folder holds outside Git, and from the styles of its public page. No one looked 
    - A list does not say that a game has other rules or a set-up start. Such a game gets a button, and the message comes
      on the game's page.
 5. **The messages.** They show on the game's page, as the tool's messages do on a game: the userscript's in its note,
-   the bookmarklet's in the browser's own box. The two messages marked "to come" belong to strategyjam.org's list.
+   the bookmarklet's in the browser's own box. The three messages marked "to come" belong to strategyjam.org's list.
 
    | When | The message |
    |---|---|
    | The game's page has no moves yet | The userscript's note: the tool waits for the moves, and then opens the game. |
    | No moves after 30 seconds | The page did not get the moves. Click the tool to try again. |
-   | The player is not logged in | Log in (`explain`), when the press opens no game. |
+   | The press opens no game | The message of a page with no game (`explain`). |
+   | The player is not logged in (to come) | Log in (`explain`), when the press opens no game. |
    | Other rules, or another version of the rules | The record's message (`meaf.ts`, `strategyjam.ts`). |
    | A game that ended with no moves | "this game ended before its first move. It has no moves to review." |
    | A set-up start (to come) | "This game starts from another position. Hedge School reviews only games from the standard start." |

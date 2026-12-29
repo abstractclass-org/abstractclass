@@ -110,7 +110,8 @@ export function historyButtons(d: HistoryData, page: AnyPageCode, by: HistoryToo
     button.addEventListener("click", () => press(m.found));
     return m;
   };
-  /** The tools' buttons of a row, in their order: ours, and another site's. Each is after the row, before the next. */
+  /** The tools' buttons of a row, in their order: ours, and another site's. Each is after the row, before the next. The
+   *  tools know each other by the end of the elements' name, "-history" (historyText). */
   const beside = (row: HTMLElement) => {
     const hosts: Element[] = [];
     for (let el = row.nextElementSibling; el && el.localName !== row.localName; el = el.nextElementSibling)
@@ -122,9 +123,9 @@ export function historyButtons(d: HistoryData, page: AnyPageCode, by: HistoryToo
   const settle = (el: HTMLElement) => {
     for (const a of el.getAnimations()) if (a instanceof CSSTransition && a.transitionProperty.startsWith("padding")) a.finish();
   };
-  const pad = (m: Made, el: HTMLElement, side: "padding-right" | "padding-bottom", by: number) => {
+  const pad = (m: Made, el: HTMLElement, side: "padding-right" | "padding-bottom", extra: number) => {
     const { style } = el, all = style.cssText, own = style.getPropertyValue(side), priority = style.getPropertyPriority(side);
-    style.setProperty(side, `${parseFloat(getComputedStyle(el).getPropertyValue(side)) + by}px`, "important");
+    style.setProperty(side, `${parseFloat(getComputedStyle(el).getPropertyValue(side)) + extra}px`, "important");
     const ours = style.cssText;
     settle(el);
     // The element's own style comes back as it was. Where the page changed it meanwhile, our one padding goes.

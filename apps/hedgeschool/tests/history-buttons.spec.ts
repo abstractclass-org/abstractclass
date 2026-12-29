@@ -308,6 +308,13 @@ test("userscript: a press in the list ends the wait after a reload, so one tab o
   expect(await openedTabs(page), "one tab").toHaveLength(1);
 });
 
+test("userscript: after a reload, the wait goes on while the page shows the game with no move", async ({ page }) => {
+  await page.addInitScript(id => sessionStorage.setItem("hedge-school:review-after-load", `${id} ${Date.now()}`), GAMES[0].gameID);
+  await openList(page, "userscript", async () => { await new Promise(done => setTimeout(done, 1500)); return true; });
+  await page.locator(".history-list > button").first().click(); // the page's own row, which shows the game
+  expect(sentGame(await userscriptTab(page)).id).toBe(GAMES[0].gameID);
+});
+
 /** For each row with a button: its style, its tools' elements in their order, and the edges of their buttons from the row's
  *  right and top edge, in whole pixels. */
 const places = (page: Page) => page.evaluate(() => [...document.querySelectorAll(".history-list > button")].slice(0, 3).map(row => {
