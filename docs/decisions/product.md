@@ -17636,8 +17636,8 @@ abscls-fk68x, in Node.
 
 - **The cut number:** the fit holds the position's cells and its legal anchor hexes, but not a line's later hexes. After
   move 59 of the seed 12 game, the second hex of the third candidate's line is outside the field. The number stood right
-  beside that hex, and the edge cut it. In 2,360 lines (1,180 at each width), 117 numbers were cut in part, and 3 are
-  now. The 2,150 lines whose numbers all showed whole keep every place.
+  beside that hex, and the edge cut it. In 1,644 lines (822 at each width), 117 numbers were cut in part, and 3 are
+  now. The 1,434 lines whose numbers all showed whole keep every place.
 - **Why the fit does not hold the line:** the pointer on a candidate draws its line. The board would then move under the
   pointer, and the numbers would move while the line is drawn.
 - **Not mended:** a number that is wholly outside, as its hex's middle is, stays outside. The 3 numbers still cut are
@@ -17646,22 +17646,22 @@ abscls-fk68x, in Node.
 
   | Width | Beside the hex or the rank | Above or below, less than its height off | Clear of its own move too |
   | --- | --- | --- | --- |
-  | 1,376 | 248 | 8 | 0 |
-  | 390 | 406 | 24 | 11 |
+  | 1,376 | 316 | 13 | 0 |
+  | 390 | 534 | 32 | 15 |
 
-  Right above or below alone, with no place farther off, the numbers are 18 and 77.
+  Right above or below alone, with no place farther off, the numbers are 34 and 108.
 - **The note and its own move:** a number stands at the upper right of its hex, so that a note right below it lay on the
   move that the player points at. The candidates whose note covers the middle of the move's anchor hex, and those whose
   note covers a part of any cell of the move:
 
   | Width | Beside the hex or the rank | Above or below, less than its height off | Clear of its own move too |
   | --- | --- | --- | --- |
-  | 1,376 | 61 and 1,055 | 12 and 323 | 0 and 1 |
-  | 390 | 60 and 1,111 | 45 and 298 | 2 and 9 |
+  | 1,376 | 111 and 1,000 | 61 and 552 | 1 and 2 |
+  | 390 | 132 and 1,033 | 92 and 416 | 2 and 11 |
 
 - **How far the note goes:** less than its own height past the edge of its move. With the move's edge itself as the
-  limit, or the note's height where that is more, it covered a cell at 53 and 51 candidates and another mark at 7 and
-  22. With half its height more, the numbers are 3 and 15, and 9 and 21. The note is at most 103 pixels from its mark on
+  limit, or the note's height where that is more, it covered a cell at 70 and 58 candidates and another mark at 9 and
+  29. With half its height more, the numbers are 5 and 18, and 10 and 30. The note is at most 98 pixels from its mark on
   the wide page and 68 on the phone. It is then right beside the edge of the move.
 - **The labels' short lines:** the contrast against the halo, which has the board's colour. The disc's fill was the
   line's colour before:
