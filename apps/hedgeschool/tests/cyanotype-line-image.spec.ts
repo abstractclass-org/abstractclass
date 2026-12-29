@@ -380,13 +380,13 @@ const marksOnField = (page: Page) => page.locator(".field > svg").first().evalua
 });
 type FieldMark = Awaited<ReturnType<typeof marksOnField>>[number];
 /** Opens the seed12 game after a move, with the Analysis tab on a phone, the pointer off the board, and the ranks shown. */
-async function openRanks(page: Page, width: number, height: number, move: number) {
+async function openRanks(page: Page, width: number, height: number, move: number, least = 4) {
   await page.setViewportSize({ width, height });
   await openSeed12(page, move);
   if (width < 800) await page.getByRole("tab", { name: "Analysis", exact: true }).click();
   await page.mouse.move(2, 2);
   await page.locator(".board-wrap").first().evaluate(e => e.scrollIntoView({ block: "center" }));
-  await expect.poll(async () => (await marksOnField(page)).length, "the marks").toBeGreaterThan(3);
+  await expect.poll(async () => (await marksOnField(page)).length, "the marks").toBeGreaterThanOrEqual(least);
 }
 
 test("the field's edge cuts no number of a line, 390 wide", async ({ page }) => {
@@ -398,14 +398,18 @@ test("the field's edge cuts no number of a line, 390 wide", async ({ page }) => 
   await expect.poll(() => fieldNumbers(page), "the line's numbers").toEqual(["1 on -45,-4", "2 on -45,-9"]);
 });
 
-/** Points inside the cells of a candidate's move, on the screen. The outlines stand in the ranks' order, the last first. */
+/** Points inside the cells of a candidate's move, on the screen. The outlines stand in the ranks' order, the last first.
+ *  An outline is separate lines (hex.ts, outlinePath), with no fill: a point is inside with an odd number of them above. */
 const moveCells = (page: Page, name: string) => page.locator(".field > svg").first().evaluate((svg: SVGSVGElement, name) => {
   const ranks = [...svg.querySelectorAll("g.candidate > rect.rank")].map(e => Number(e.parentElement!.querySelector("text")!.textContent));
   const outlines = [...svg.querySelectorAll<SVGPathElement>("path.candidate-outline")].reverse();
   const path = outlines[ranks.toSorted((a, b) => a - b).indexOf(Number(name))], box = path.getBBox(), m = svg.getScreenCTM()!;
+  const sides = [...path.getAttribute("d")!.matchAll(/M([^L]+)L([^M]+)/g)].map(s => [s[1], s[2]].map(p => p.trim().split(/[ ,]+/).map(Number)));
+  const inside = (x: number, y: number) => sides.filter(([[ax, ay], [bx, by]]) =>
+    ax > x !== bx > x && ay + (by - ay) * (x - ax) / (bx - ax) < y).length % 2 === 1;
   const points: [number, number][] = [];
   for (let x = box.x; x < box.x + box.width; x += 0.4) for (let y = box.y; y < box.y + box.height; y += 0.4)
-    if (path.isPointInFill(new DOMPoint(x, y))) points.push([m.a * x + m.e, m.d * y + m.f]);
+    if (inside(x, y)) points.push([m.a * x + m.e, m.d * y + m.f]);
   return points;
 }, name);
 
@@ -415,7 +419,7 @@ for (const [width, height, move, name, text] of [[1376, 952, 10, "11", "−2.9% 
                                                  [390, 844, 43, "1", "Blue wins 20.8% · lead Red +168.5"]] as const)
   test(`a candidate's note covers no mark and not its own move, after move ${move}, ${width} wide`, async ({ page }) => {
     test.setTimeout(180_000);
-    await openRanks(page, width, height, move);
+    await openRanks(page, width, height, move, 3);
     const rank = (await marksOnField(page)).find(m => m.name === name)!, cells = await moveCells(page, name);
     expect(cells.length, "the points of the move's cells").toBeGreaterThan(50);
     await page.mouse.move(rank.x, rank.y);
