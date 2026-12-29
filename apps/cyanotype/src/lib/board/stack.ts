@@ -3,7 +3,7 @@
 // And where the field's marks stand when its hexes are small, each beside its hex (`markPlaces`): a line's numbers, or the
 // candidates' ranks and the quality labels. Geometry only.
 import { center, hexAt, sameHex, type Hex } from "./hex.ts";
-import { clamp, toArea, type Rect, type Size, type View } from "./view.ts";
+import { clamp, toArea, toPlane, type Rect, type Size, type View } from "./view.ts";
 
 /** The height of the mark `i` of `ats`, the marks' places, where a mark alone on its place stands at the height `y`. The
  *  marks of one place (`same`) are `step` apart. The stack goes down from `y`, where its first mark stands, or up from
@@ -45,6 +45,8 @@ export const LARGE_RANKS = 3;
 const ON_HEX = 0.65;
 /** The pixels kept free between a mark beside its hex and the other marks. */
 const ROOM = 1.5;
+/** How far along the field's edge a held mark looks for a free place, as a part of its half width. */
+const HELD_WITHIN = 6;
 /** How far a mark beside its hex keeps its edge from the middle of a hex that has a mark, in the plane's units: a hex's
  *  edges are 0.87 from its middle. */
 export const HEX_ROOM = 0.9;
@@ -62,8 +64,10 @@ export interface Sight { view: View; field: Size; over: readonly Rect[] }
 /** A mark of the field: the hex that it belongs to, its usual half width `r` in the plane's units, and the middle of its
  *  usual place where its half width is the one given. A square's sides are straight, and any other mark is a disc. A
  *  `small` mark keeps its usual place and width in every view. `together`: how many of the marks, from the first, come at
- *  once with this one. Beside its hex, it keeps clear of all their hexes. */
-export interface Mark { hex: Hex; r: number; at: (r: number) => Point; square?: boolean; small?: boolean; together?: number }
+ *  once with this one. Beside its hex, it keeps clear of all their hexes. `held`: the field's edge never cuts the mark. */
+export interface Mark {
+  hex: Hex; r: number; at: (r: number) => Point; square?: boolean; small?: boolean; together?: number; held?: boolean;
+}
 /** A mark's place, in the plane's units: its middle and its half width. A mark beside its hex has the hex's middle too
  *  (`from`), where its short line starts. */
 export interface MarkPlace { x: number; y: number; r: number; from: Point | null }
@@ -85,8 +89,9 @@ const reachOf = (square = false) => (square ? 1.22 : 1);
  *  least `least` pixels wide in the view. Where the hexes are large enough, each stands in its usual place. Else a mark
  *  stands beside its hex, at the nearest place that is clear of the marks and the short lines before it, and of the hexes
  *  of the marks up to its own and of those that come together with it. A mark whose hex shows stands where it shows whole.
- *  A hex shows when its whole dot does: a mark across the panel from a part of a dot would not read as that hex's. No mark
- *  after `together` moves the ones before it. */
+ *  A hex shows when its whole dot does: a mark across the panel from a part of a dot would not read as that hex's. A `held`
+ *  mark that the field's edge would cut comes inside, also where its hex is outside: the fit holds the position's cells and
+ *  not a line's. No mark after `together` moves the ones before it. */
 export function markPlaces(marks: readonly (Mark | null)[], { view, field, over }: Sight, least = MARK_MIN): (MarkPlace | null)[] {
   const room = ROOM / view.scale, out: (MarkPlace | null)[] = [];
   /** Whether a mark of the half width `by` shows whole: inside the field, and under nothing that lies over it. */
@@ -97,6 +102,7 @@ export function markPlaces(marks: readonly (Mark | null)[], { view, field, over 
       return off > 0 && off >= pr;
     });
   };
+  let cameInside = false; // the field's edge has moved a mark
   const farthest = Math.hypot(field.width, field.height) / view.scale; // the farthest place in the field
   marks.forEach((m, i) => {
     if (!m) { out.push(null); return; }
@@ -105,9 +111,30 @@ export function markPlaces(marks: readonly (Mark | null)[], { view, field, over 
     const apart = (x: number, y: number, gap: number) => out.every((o, j) =>
       !o || fromMark(o.x - x, o.y - y, m.square || marks[j]!.square) >= o.r + r + gap - 1e-9);
     const good = (x: number, y: number, gap = room) => (!seen || shows(x, y, r)) && apart(x, y, gap);
+    /** The place, or for a held mark that the field's edge cuts there, the nearest place inside at that edge that is clear
+     *  of the marks before it. So too for one that would touch a mark that came inside before it. A mark that is wholly
+     *  outside, as its hex's middle is, stays there: inside, it would read as another hex's. */
+    const inField = (p: MarkPlace): MarkPlace => {
+      const [px, py] = toArea(view, field, p.x, p.y), pr = p.r * view.scale;
+      const ix = clamp(px, pr, field.width - pr), iy = clamp(py, pr, field.height - pr);
+      const cutX = ix !== px, cutY = iy !== py, cut = cutX || cutY;
+      if (!m.held || (!cut && (!cameInside || apart(p.x, p.y, 0)))) return p;
+      const [hx, hy] = toArea(view, field, ...middle), near = Math.max(Math.abs(px - ix), Math.abs(py - iy)) < 2 * pr;
+      if (!near && (hx < 0 || hy < 0 || hx > field.width || hy > field.height)) return p;
+      for (let d = 0; d <= HELD_WITHIN * pr; d += pr / 4)
+        for (const [ax, ay] of [[0, d], [0, -d], [d, 0], [-d, 0]]) {
+          // Along the edge that cuts it, and in a corner along both
+          if (cut && ((ax && !cutY) || (ay && !cutX))) continue;
+          const [x, y] = toPlane(view, field, ix + ax, iy + ay);
+          if (!shows(x, y, p.r - 1e-9) || !apart(x, y, p.from ? room : outlineAt(r))) continue;
+          cameInside = true;
+          return { x, y, r: p.r, from: p.from ?? (sameHex(hexAt(x, y), m.hex) ? null : middle) };
+        }
+      return p;
+    };
     const onHex = 2 * r <= ON_HEX * Math.sqrt(3) && sameHex(hexAt(ux, uy), m.hex) && good(ux, uy, outlineAt(r));
     if (r === m.r || onHex) {
-      out.push({ x: ux, y: uy, r, from: null });
+      out.push(inField({ x: ux, y: uy, r, from: null }));
       return;
     }
     /** Whether a mark at the point is off each short line before it, and its own line off each mark before it. A mark
@@ -130,9 +157,9 @@ export function markPlaces(marks: readonly (Mark | null)[], { view, field, over 
       return null;
     };
     const [sx, sy] = m.at(m.r);
-    out.push(beside((x, y) => offLines([x, y]) && offHexes(x, y))
+    out.push(inField(beside((x, y) => offLines([x, y]) && offHexes(x, y))
       // No such place: the nearest one that is clear of the marks alone. In a full field, small in the usual place
-      ?? beside(() => true) ?? { x: sx, y: sy, r: m.r, from: null });
+      ?? beside(() => true) ?? { x: sx, y: sy, r: m.r, from: null }));
   });
   return out;
 }
@@ -140,7 +167,7 @@ export function markPlaces(marks: readonly (Mark | null)[], { view, field, over 
 /** The marks of a line's numbers, one for each of its moves (`discAt`): each knows the ones before it alone, so none moves
  *  while more of the line is drawn. */
 export const numberMarks = (anchors: readonly (Hex | null)[]): (Mark | null)[] =>
-  anchors.map((hex, i) => hex && { hex, r: DISC.r, at: r => discAt(anchors, i, r)! });
+  anchors.map((hex, i) => hex && { hex, r: DISC.r, held: true, at: r => discAt(anchors, i, r)! });
 
 /** A quality label's radius, and its place from its hex's middle, at the upper right corner. */
 export const LABEL = { r: 0.62, dx: 0.75, dy: -0.55 } as const;

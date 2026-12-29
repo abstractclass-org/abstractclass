@@ -93,8 +93,8 @@ function assertReadable(places: (MarkPlace | null)[], scale: number, lines = tru
 
 test("a number that is wide enough in its usual place stays there, to the pixel", () => {
   const line = [...STORED, null, [0, 0], [0, 0], [0, 0]] as (Hex | null)[], scale = MARK_MIN / 2 / DISC.r;
-  // Also under the panel, and in a view that cuts it
-  for (const sight of [bare(scale), bare(40), wide(scale), wide(30, 9, 9)])
+  // Also under the panel
+  for (const sight of [bare(scale), bare(40), wide(scale), wide(30, 0, 9)])
     assert.deepEqual(numberPlaces(line, sight), line.map((_, i) => {
       const at = discAt(line, i);
       return at && { x: at[0], y: at[1], r: DISC.r, from: null };
@@ -177,6 +177,38 @@ test("a hex of which only a part of the dot shows at the panel's edge gets no nu
     assert(far(strip(py, scale)) < 2 * MARK_MIN, `${py} at ${scale}`);
   // The whole dot shows: the number shows whole too, on the panel's other side
   assert(far(strip(3, PAGE)) > 160);
+});
+
+test("a number that the field's edge would cut is held inside, beside a hex that is outside too", () => {
+  /** The stored line of seed 12 after move 59, rank 3. The fit holds the position's cells, not the line's second hex. */
+  const line: Hex[] = [[-45, -4], [-45, -9]], phone = { ...both(-24.6817, -6, 5.48974, 2.87478, [6, 452])[1] };
+  const inside = (p: MarkPlace, { view, field }: Sight) => {
+    const [x, y] = toArea(view, field, p.x, p.y), r = p.r * view.scale - 1e-6;
+    return x >= r && y >= r && x <= field.width - r && y <= field.height - r;
+  };
+  for (const sight of [phone, both(-24.6817, -6, 5.48974, 2.87478, [6, 452])[0]]) {
+    const places = shown(numberPlaces(line, sight));
+    assert(toArea(sight.view, sight.field, ...center(line[1]))[0] < 0, "the second move's hex is outside the field");
+    assert(places.every(p => inside(p, sight)), JSON.stringify(places));
+    assertReadable(places, sight.view.scale);
+    assert.deepEqual(numberPlaces(line.slice(0, 1), sight), places.slice(0, 1), "the first number keeps its place");
+    assert.deepEqual(places[1].from, center(line[1]), "its short line leads to its hex");
+  }
+  // Each hex whose middle is in the field, at its edges and its corners too, alone and with two numbers
+  for (const scale of [PHONE, PAGE, 12.5, 20, 40]) {
+    const sight = bare(scale), [x0, y0] = toPlane(sight.view, sight.field, 0, 0), reach = Math.ceil(-y0 / 1.5);
+    for (let r = -reach; r <= reach; r++) for (const side of [-1, 1]) {
+      const q = Math.trunc((side * -x0) / Math.sqrt(3) - r / 2), hex: Hex = [q, r], [hx, hy] = toArea(sight.view, sight.field, ...center(hex));
+      if (hx < 0 || hy < 0 || hx > 655 || hy > 688) continue;
+      const two = shown(numberPlaces([hex, hex], sight));
+      assert(two.every(p => inside(p, sight)), `${hex} at ${scale}: ${JSON.stringify(two)}`);
+      assert(Math.hypot(two[0].x - two[1].x, two[0].y - two[1].y) >= two[0].r + two[1].r, `${hex} at ${scale}: the two touch`);
+      assert.deepEqual(numberPlaces([hex], sight), two.slice(0, 1));
+    }
+  }
+  // A number whose whole disc is outside stays outside: held inside, it would read as another hex's
+  const far = shown(numberPlaces([[-60, -9]], phone));
+  assert(toArea(phone.view, phone.field, far[0].x, far[0].y)[0] < -MARK_MIN / 2);
 });
 
 test("a long line finds a place for each number, and a full field makes them small", () => {
