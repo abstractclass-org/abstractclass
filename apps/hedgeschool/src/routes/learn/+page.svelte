@@ -117,10 +117,11 @@
           <div><h2 class="text-lg font-bold">{stage.title}</h2><p class="mt-0.5 text-sm text-muted">{stage.about}</p></div>
           {#if !stage.ready}<span class="ml-auto px-2 py-0.5 text-xs text-muted border border-line rounded-full whitespace-nowrap">Coming later</span>{/if}
         </div>
+        <!-- Each button keeps its lines at its top (content-start), for the reason at the home page's list. -->
         <div class="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-2 mt-3">
           {#each stage.lessons as l (l.id)}
             {@const d = done[l.id] ?? 0}
-            <button class="grid gap-1 px-3 py-2.5 text-left bg-panel-2" disabled={!stage.ready} onclick={() => openLesson(l)}>
+            <button class="grid gap-1 content-start px-3 py-2.5 text-left bg-panel-2" disabled={!stage.ready} onclick={() => openLesson(l)}>
               <strong>{l.title}</strong>
               {#if stage.ready}
                 <span class="flex gap-1">{#each l.steps as _, i (i)}<span class={["size-2.5 rounded-full", i < d ? "bg-best" : "bg-line"]}></span>{/each}</span>

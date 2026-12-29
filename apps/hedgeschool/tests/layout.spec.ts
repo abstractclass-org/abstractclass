@@ -53,6 +53,7 @@ import { expectNoSearch as expectNoMistakSearch, openMistakReview, threatNote, t
 import { REFUSED, SPREAD_BOARD, STORED, expectNoSearch, loadStoredFile, noReview, reviewStoredFile, storeReview,
          testRecord, toolLink, wholeReview } from "./cyanotype-review.ts";
 import { analysisAt, drawEach } from "./cyanotype-notes.ts";
+import { openPuzzlesPage } from "./learn-page.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { toMove } from "./move-header.ts";
@@ -302,34 +303,50 @@ for (const [name, path] of [["home page", "/"], ["Notices page", "/notices"],
   });
 }
 
-// The home page's list of ways in, in columns: in each item the text starts right under its title. The item is a grid,
-// stretched to its row's height, and without content-start it shared the rest of that height between its lines: the
-// text of a shorter item then started 10 to 20 pixels lower than its neighbours'. The distance is from the title's last
-// line, because a title can take two lines. Mistak's list has the same class and no case here.
-for (const [site, home] of [["Hedge School", "/"], ["Cyanotype", CYANOTYPE]] as const) {
-  test(`each text of ${site}'s home list starts right under its title`, async ({ page }) => {
-    test.skip(!home, NO_PREVIEW[site]);
-    await page.setViewportSize({ width: 768, height: 900 });
-    await page.goto(home!);
-    const items = page.getByRole("region", { name: "Or start from a game of your own" }).getByRole("listitem");
+// The home page's list of ways in, in columns, and the cards of Puzzles' themes: in each item, each text starts right
+// under the one above it. The item is a grid, stretched to its row's height, and without content-start it shared the
+// rest of that height between its lines: the text of a shorter item then started lower than its neighbours', by 10 to
+// 20 pixels in the home lists. The distance is from the last line of the text above, because a title can take two lines.
+// Mistak's list has the same class and no case here.
+const homeList = (home: string) => async (page: Page) => {
+  await page.goto(home);
+  return page.getByRole("region", { name: "Or start from a game of your own" }).getByRole("listitem");
+};
+const themeCards = async (page: Page) => {
+  await openPuzzlesPage(page);
+  await page.getByRole("button", { name: "Themes", exact: true }).click();
+  const themes = page.locator("section", { has: page.getByRole("heading", { name: "Puzzle themes" }) });
+  return themes.getByRole("button");
+};
+for (const { list, open, widths } of [
+  { list: "Hedge School's home list", open: homeList("/"), widths: [768, 800, 900, 1024, 1280] },
+  { list: "Cyanotype's home list", open: CYANOTYPE ? homeList(CYANOTYPE) : null, widths: [768, 800, 900, 1024, 1280] },
+  { list: "Puzzles' theme cards", open: themeCards, widths: [900, 1024, 1100, 1280, 1920] },
+]) {
+  test(`each text of ${list} starts right under its title`, async ({ page }) => {
+    test.skip(!open, NO_PREVIEW["Cyanotype"]);
+    await page.setViewportSize({ width: widths[0], height: 900 });
+    const items = await open!(page);
     await expect(items.first()).toBeVisible();
     await page.evaluate(() => document.fonts.ready.then(() => {}));
     let mostSpare = 0;
-    for (const width of [768, 800, 900, 1024, 1280]) {
+    for (const width of widths) {
       await page.setViewportSize({ width, height: 900 });
       const read = await items.evaluateAll(all => all.map(item => {
-        const [title, text] = [item.querySelector("a")!, item.querySelector("p")!].map(e => {
+        const texts = [...item.children].map(e => {
           const range = document.createRange();
           range.selectNodeContents(e);
           return [...range.getClientRects()];
         });
-        return { top: item.getBoundingClientRect().top, under: text[0].top - title.at(-1)!.bottom,
-                 spare: item.getBoundingClientRect().bottom - text.at(-1)!.bottom };
+        const box = item.getBoundingClientRect(), style = getComputedStyle(item);
+        const inside = box.bottom - parseFloat(style.borderBottomWidth) - parseFloat(style.paddingBottom);
+        return { top: box.top, under: texts.slice(1).map((text, k) => text[0].top - texts[k].at(-1)!.bottom),
+                 spare: inside - texts.at(-1)!.at(-1)!.bottom };
       }));
       expect(new Set(read.map(r => r.top)).size, `${width} px: the rows of the list`).toBeLessThan(read.length);
-      const least = Math.min(...read.map(r => r.under));
-      const low = read.map(r => Math.round(r.under - least));
-      expect(low, `${width} px: how far each text stands too low`).toEqual(read.map(() => 0));
+      const least = read[0].under.map((_, k) => Math.min(...read.map(r => r.under[k])));
+      const low = read.map(r => r.under.map((under, k) => Math.round(under - least[k])));
+      expect(low, `${width} px: how far each text stands too low`).toEqual(read.map(r => r.under.map(() => 0)));
       mostSpare = Math.max(mostSpare, ...read.map(r => r.spare));
     }
     // An item shorter than its row by a line or more: with items of equal heights, the case would check nothing

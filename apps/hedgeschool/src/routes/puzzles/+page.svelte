@@ -134,10 +134,11 @@
       <h1 class="mb-1 text-[1.4rem] font-bold">Puzzle themes</h1>
       <p class="mb-4 text-xs text-muted">Mock puzzles from one bot game. Motif themes (enclose, cut, double threat) come when the engine
         gives the rules.</p>
+      <!-- Each card keeps its lines at its top (content-start), for the reason at the home page's list. -->
       <div class="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-2.5">
         {#each Object.entries(THEME_TEXT) as [key, t] (key)}
           {@const n = ALL.filter(p => p.themes.includes(key as Theme)).length}
-          <button class="grid gap-1 px-3 py-2.75 text-left bg-panel" disabled={!n} onclick={() => open("puzzles", key as Theme)}>
+          <button class="grid gap-1 content-start px-3 py-2.75 text-left bg-panel" disabled={!n} onclick={() => open("puzzles", key as Theme)}>
             <strong>{t.name}</strong> <span class="ml-1 text-muted">{n}</span>
             <span class="text-sm text-muted">{t.about}</span>
           </button>

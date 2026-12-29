@@ -17487,3 +17487,15 @@ The issues abscls-zz7o and abscls-a0uz9. Hedge School and Cyanotype review only 
   ended when the game was missing. The time that the wait adds was not measured.
 - **Mistak did not change:** its review reads a game from a set-up start (`apps/mistak/src/lib/review/recordCheck.ts`),
   and its code does not call the refusal.
+
+### The texts of Puzzles' theme cards start under their titles (2026-12-29)
+
+- **The fault:** in Puzzles' Themes view, a card is a grid, stretched to its row's height, and it shared the spare
+  height between its lines. The description of a shorter card stood 13.3 pixels too low, and its number 6.7. Measured
+  in Playwright's Chromium 153, headless, in Segoe UI, at 900, 1,024, 1,100, 1,280 and 1,920 pixels of width.
+- **The cure:** `content-start` on each card, as on the home list. No card changes its place or size at these widths.
+- **Learn's lesson buttons** are the same form of card, so they have the class too. No shift showed there with today's
+  lessons, but a longer title would bring it.
+- **Who sees it:** only the full edition shows the two pages. The early edition sends their addresses to the home page.
+- **The test:** the case of the home lists in `tests/layout.spec.ts` checks the theme cards too. It opens Puzzles by a
+  link in the page, as Learn's tests open Learn, so that it runs on a build of the early edition.
