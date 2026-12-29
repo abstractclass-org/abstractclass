@@ -326,10 +326,11 @@ playtak's pages").
     timeout passes too. The check did not load a real finished game, because such a game needs a player's login.
 - **A userscript, a second way, for Tampermonkey.** It runs the bookmarklet's code (`meafPage.ts`, `meaf.ts`,
   `strategyjamPage.ts`, `strategyjam.ts`) on the game pages of meaf.us (`https://meaf.us/sst1/*`) and
-  strategyjam.org (`https://strategyjam.org/enclosure/game/*`), in the page's own context (`@sandbox raw`: neither
+  strategyjam.org (`https://strategyjam.org/enclosure/*`), in the page's own context (`@sandbox raw`: neither
   site sends a content security policy). It shows a round button with the school's collie near the page's lower
   right corner while a game shows, and adds "Open this game in Hedge School" to Tampermonkey's menu. Its note
-  shows above the button.
+  shows above the button. strategyjam.org's match also covers the page with the lobby and the history list. No round
+  button shows there (`path` in `BUTTON_PLACES`), and the list has buttons of its own (the next section).
   - **The button's place** (`BUTTON_PLACES` in `src/lib/game/tools.ts`, one entry for each site). On meaf.us: fixed in
     the window's lower right corner. strategyjam.org's page fills the window, and its move list holds the lower right
     corner. In a narrow window the panel under the board scrolls, and in a wide one the board can fill the height
@@ -362,18 +363,18 @@ playtak's pages").
     players. So the test does not show that the sites' own pages still have these parts. Its browser resolves no
     address of the two sites. The test does not check the reload as a watcher's view on meaf.us.
 
-### Buttons in the history lists (meaf.us, and strategyjam.org to come)
+### Buttons in the history lists
 
-In meaf.us's history list, Hedge School's two tools put a button beside each game. One click on it opens that game on
-the import page (`/import`). Without it, a player opens a game from the list first, and clicks the tool on the game's
-page second. The userscript draws the buttons by itself. The bookmarklet draws them after a click on the history page,
-and they stay until the player leaves the page.
+In the history lists of meaf.us and of strategyjam.org's Enclosure, Hedge School's two tools put a button beside each
+game. One click on it opens that game on the import page (`/import`). Without it, a player opens a game from the list
+first, and clicks the tool on the game's page second. The userscript draws the buttons by itself. The bookmarklet draws
+them after a click on the history page, and they stay until the player leaves the page.
 
-**To come:** the same buttons in strategyjam.org's lists, in Hedge School's and in Cyanotype's tools. No tool has them
-yet. What this section says of strategyjam.org is the design of that work.
+**To come:** the same buttons in strategyjam.org's list of Blueprints, in Cyanotype's tools, and the sentence on both
+Tools pages. What this section says of Cyanotype is the design of that work.
 
 **What the lists are.** The facts on meaf.us come from a saved copy of the site's code, which the engine repository's
-folder holds outside Git, and from the styles of its public page. No one looked at the live list, which needs a login.
+folder holds outside Git, and from the styles of its public page. No one looked at its live list, which needs a login.
 
 - **meaf.us** (`games/enclosure/tools/.site_cache/index-SqsmQbu0.js`):
   - The history is a view of the one page, with no address of its own. Each row is a `<button>` in `.history-list`. It
@@ -390,9 +391,12 @@ folder holds outside Git, and from the styles of its public page. No one looked 
   - Each game has its own list, at `/enclosure/#history` and `/blueprints/#history`. A game's page is
     `/enclosure/game/ID` or `/blueprints/game/ID`. The list and the game are two pages with a script each, so a step
     from one to the other in the same tab is a full load, which ends the bookmarklet's code.
-  - A look at the live list, signed in with the site's test account, gave the rest. Each row is an `<li>` that holds one
-    link to its game (`a.game-pick`), with the players, the time and a second line. "Show more" adds rows, and a filter
-    changes them. The list holds the games of all players.
+  - A look at the live list, signed in with the site's test account, gave the rest. The list is in a box that scrolls by
+    itself (`div.lobby`). Each row is an `<li>` (`li.game-row`), a flex box 77 pixels high, that holds one link to its
+    game (`a.game-pick`), with the players, the time and a second line (`.game-how`: the ending, the number of moves,
+    the minutes). The site cuts a name that is too long. "Show more" adds 50 rows. A filter changes the rows in place
+    and goes into the address (`#history?result=draw&player=NAME`). The list holds the games of all players.
+  - A game's page has no `Cross-Origin-Opener-Policy` header.
 
 **The design:**
 
@@ -404,17 +408,20 @@ folder holds outside Git, and from the styles of its public page. No one looked 
      too old for a new tab, this tab goes to the import page. The page's own "History" button leads back to the list.
    - **On strategyjam.org, our button opens the game's page in a new tab,** and the list stays. A page can reach a tab
      that it opened on its own site. So the list's page waits until the game's page has loaded, and then starts our page
-     code there. That code waits for the game, and the same tab goes on to the import page. One click opens one tab.
+     code there, in the tab's own `eval`. That code waits for the game, and the same tab goes on to the import page. One
+     click opens one tab. Two clicks on two games open two tabs, and each has its own wait.
    - One click is enough for both tools on both sites.
    - The import page opens the game at its end (an empty `at`), as after the reload on meaf.us.
 2. **No mark tells the game's page to go on.** The code that got the click starts the wait itself. So no other page can
    make up such a mark, and one click brings one game. The same address opened by a link brings nothing.
    - The wait checks the id: only the game of the clicked row goes on. It ends after 30 seconds, as the wait after the
-     reload on meaf.us does (`WAIT_MS` in `pageCode.ts`). On meaf.us, it also ends when the player goes back to the list
-     or on to another game, and its note goes with it. A second press ends the wait of the first, and a press that opens
-     a game ends the wait after a reload.
+     reload on meaf.us does (`WAIT_MS` in `pageCode.ts`). In a new tab, the 30 seconds for the moves start when the
+     game's page has loaded, and the list waits up to 30 seconds for that. On meaf.us, it also ends when the player
+     goes back to the list or on to another game, and its note goes with it. A second press ends the wait of the first,
+     and a press that opens a game ends the wait after a reload.
    - The page can show the game with no move, and with no word that the moves are to come. The tool then waits on, as a
-     game with a button has moves. The wait after a reload does the same.
+     game with a button has moves. The wait after a reload does the same. When strategyjam.org's page says that the
+     player is not logged in, no game will come, and the wait ends at once with the message.
    - When the player closes the list before the game's page has loaded, the new tab stays on the game's page. The tool's
      usual button is there. After the load, the wait no longer needs the list.
    - **If strategyjam.org sends a `Cross-Origin-Opener-Policy` header one day,** the list loses its hold on the new
@@ -431,25 +438,34 @@ folder holds outside Git, and from the styles of its public page. No one looked 
      as the sites treat a long name in two ways:
      - **meaf.us wraps the names.** The button stands at the row's right end in each window. The names wrap a little
        earlier, and lose no letter. This is the place that makes the row grow least.
-     - **strategyjam.org cuts the names** (to come). In a look at its list, a button beside the names cut a short name
-       to one letter at 390 pixels, and cut none at 600. So in a window under 600 pixels, the button stands under the
-       names, and the line there gives it its room (`under`).
+     - **strategyjam.org cuts the names.** In a look at its list, a button beside the names cut a short name to one
+       letter at 390 pixels, and cut none at 600. So in a window under 600 pixels, the button stands under the names,
+       and the line there gives it its room (`under`). The names keep their whole width. The picture needs 40 pixels of
+       height there, with 2 free pixels above and below it. The row has them, so it keeps its height. In a wider window,
+       the link gives the room, and each of the two names gives up 22 pixels.
      - A name that is too long to wrap can still reach under the button, or make the row wider than the page. The button
        then stands under the texts at the right end, and the row grows by what is missing.
    - **The pointer and the focus** each show as a light ring and a dark one, so that they show on a light page and on a
      dark page.
    - **The keyboard:** the button is a stop of its own after its row, with a ring that shows the focus. Enter and Space
      press it. A press of our button does not press the row.
-   - **Its place in the page:** meaf.us's row is a `<button>`, which cannot hold another. So our button is a sibling
-     after the row, placed over a strip that a padding of the row keeps free. No row is moved or wrapped, as React
-     would lose it. The button has a shadow root, as the tool's button has, so the page's styles do not reach it. When
+   - **Its place in the page:** meaf.us's row is a `<button>`, and strategyjam.org's a link. Neither can hold a button.
+     So ours is a sibling after it, placed over a strip that a padding of the row keeps free. No row is moved or
+     wrapped, as React would lose it.
+     - **On meaf.us,** the button is out of the page's flow, at an offset in the box that holds the list. This rests on
+       one thing: no box that scrolls by itself is between the row and that box.
+     - **strategyjam.org's list scrolls in a box of its own,** so such a button would stay behind. There, the button
+       stands in the row's own `<li>`, in the flow and with no size, at an offset from that place (`flow`). So the
+       browser moves it with its row. A negative margin takes back the gap that the `<li>` puts between its parts.
+
+     The button has a shadow root, as the tool's button has, so the page's styles do not reach it. When
      the buttons go, the row's own style comes back as it was.
    - **The rows change:** the tool watches the list. It adds a button to a new row and removes the button of a row that
      is gone. A row has one button for each site's tool: a second click of the bookmarklet, or the userscript and the
      bookmarklet together, add no second one. The buttons of two sites' tools stand side by side. The tool whose button
      is the first after the row keeps the room for both, and no tool insists on the place right after the row: two that
      do would move their buttons without end, and the page would stop.
-   - The round button in the window's corner does not show on a list.
+   - The tool's usual round button, for a game's page, does not show on a list.
 4. **Which rows get a button:**
    - **On strategyjam.org,** a row with a link to a game of the tool's own kind (`/enclosure/game/ID` for Hedge School,
      `/blueprints/game/ID` for Cyanotype). A game of another kind gets none.
@@ -458,18 +474,18 @@ folder holds outside Git, and from the styles of its public page. No one looked 
    - A list does not say that a game has other rules or a set-up start. Such a game gets a button, and the message comes
      on the game's page.
 5. **The messages.** They show on the game's page, as the tool's messages do on a game: the userscript's in its note,
-   the bookmarklet's in the browser's own box. The three messages marked "to come" belong to strategyjam.org's list.
+   the bookmarklet's in the browser's own box. On strategyjam.org, the game's page is the new tab.
 
    | When | The message |
    |---|---|
    | The game's page has no moves yet | The userscript's note: the tool waits for the moves, and then opens the game. |
    | No moves after 30 seconds | The page did not get the moves. Click the tool to try again. |
    | The press opens no game | The message of a page with no game (`explain`). |
-   | The player is not logged in (to come) | Log in (`explain`), when the press opens no game. |
+   | The player is not logged in | Log in (`explain`). On meaf.us, when the press opens no game. |
    | Other rules, or another version of the rules | The record's message (`meaf.ts`, `strategyjam.ts`). |
    | A game that ended with no moves | "this game ended before its first move. It has no moves to review." |
-   | A set-up start (to come) | "This game starts from another position. Hedge School reviews only games from the standard start." |
-   | The browser blocks the new tab (to come) | "The browser blocked the new tab. Allow pop-ups for strategyjam.org. Then click the button again." |
+   | A set-up start | "this game starts from another position. Hedge School reviews only games from the standard start." |
+   | The browser blocks the new tab | "the browser blocked the new tab. Allow pop-ups for strategyjam.org. Then click the button again." |
 
    - **The bookmarklet says nothing while it waits.** Its message is the browser's own box, which stops the page until
      the player closes it, and the page has to load the moves.
@@ -478,27 +494,32 @@ folder holds outside Git, and from the styles of its public page. No one looked 
    - On meaf.us, a set-up start gets the message of another rule variant.
    - The message on the blocked tab shows on the list, because no other tab is open.
    - **An aborted game with moves** opens, with the result `*`, as from its own page today.
-   - **A set-up start on strategyjam.org:** Hedge School's reader does not check the first position today
-     (`strategyjam.ts`), and Cyanotype's does. The work on strategyjam.org's list adds the check to Hedge School's.
+   - **A set-up start on strategyjam.org:** Hedge School's reader compares the game's first position with the standard
+     start of the site's rules, version 1 (`strategyjam.ts`): each player's one edge, the player to move and the one
+     edge of the first turn. A game with another start, or with none that the tool can read, is refused.
+   - **When the list has no hold on the new tab,** no message shows. The tab stays on the game's page, with the tool's
+     usual button.
 6. **A changed page stays as it is.** The tool looks for the exact parts of the list. When it does not find them, it
    draws nothing, moves nothing and shows no error. An error in our code ends in our code, and takes away the buttons
    and their room. The userscript then does nothing on the list. A click of the bookmarklet gives the answer for a page
    with no game, because a click needs an answer.
-7. **The userscript runs on more pages** (to come). strategyjam.org's list is outside today's `@match`. The part after
-   `#` does not count there, so the header takes `https://strategyjam.org/enclosure/*` and Cyanotype's `/blueprints/*`.
-   The script shows nothing on the other tabs of these pages. **Not known:** whether Tampermonkey asks each player to
-   accept the wider match at the update.
+7. **The userscript runs on more pages.** The part after `#` does not count in a `@match`, so the header takes
+   `https://strategyjam.org/enclosure/*`, and Cyanotype's is to take `/blueprints/*`. The script shows nothing on the
+   other tabs of that page, such as the lobby, but Tampermonkey's menu has its entry there. **Not known:** whether
+   Tampermonkey asks each player to accept the wider match at the update.
 8. **The code is shared** (design 29, items 10 and 11). `packages/import/src/historyButtons.ts` holds the watch of the
    list, the button, its place, the press and the wait. Both tools carry it as text, when the site's page code has the
    function that finds the rows (`rows`, `pageCode.ts`). A site gives its names, its picture and that function. For each
-   row it gives the row's element, the players, the press, and the element under the names when the site cuts them.
-   - The button's place is an offset in the box that holds the row. It rests on this: no box that scrolls by itself is
-     between the two. strategyjam.org's list scrolls in a box of its own, so that work starts with a measurement there.
-   - **To come:** a row with a link in place of a press, for strategyjam.org's new tab. Cyanotype gets the same buttons.
-     Both sites read strategyjam.org's list with one function in `packages/import`, which takes the game's part of the
-     path.
+   row (`HistoryRow`) it gives the row's element, the players, the element under the names when the site cuts them, and
+   one of two ways to the game:
+   - `press`: it presses the site's own row and gives the game's id. The game shows in the same document.
+   - `url` and `id`: the address of the game's own page, for a new tab, and the id that the page code's `read` gives
+     there.
+
+   Both ways go on with one wait (`waitForGame`), which runs in the page that shows the game. `jamRows.ts` finds the
+   rows of a strategyjam.org list. It takes the game's part of the path, so Cyanotype uses it with `blueprints`.
 9. **Mistak:** playtak.com's list of past games is another page with its own rows, and buttons there are work of their
-   own on the same shared parts.
+   own on the same shared parts. Its rows have links, so they fit the second way.
 
 **The alternative: one request of ours.** The button asks the game's site for the record itself, with the player's
 login (`/sst1/api/game?id=ID` on meaf.us, `/api/games/ID/record` on strategyjam.org), and opens the import page at once.
@@ -526,22 +547,22 @@ the game on its own site first, as you do by hand, and then here."
 - A list's page opened a game's page of its own site, started code there and closed. The new tab still went on to
   another site's import page. With `Cross-Origin-Opener-Policy: same-origin` on the game's page alone, the list saw the
   tab as closed, and the tab stayed on the game's page.
-- Not measured: Firefox, Safari, a popup blocker, and either live site.
+- Not measured: Firefox, Safari, a popup blocker, and either live site with the tools.
 
-**The tests.** The unit tests of the shared part are in `packages/import/src/historyButtons.test.ts`. The browser test
-`tests/history-buttons.spec.ts` runs both tools on a stand-in of meaf.us's list (`tests/fixtures/meaf-history.html`,
-written by hand, with made-up players). It does not show that the live page has these parts. One case shows the promise:
-it notes each request to meaf.us, each socket, and each use of the cookies and of the browser's stores. Only the page's
-own code asks for a game.
+**The tests.** The unit tests of the shared part are in `packages/import/src/historyButtons.test.ts`, and those of
+strategyjam.org's rows in `jamRows.test.ts` there. Two browser tests run both tools on stand-ins of the lists, written
+by hand, with made-up players: `tests/history-buttons.spec.ts` on meaf.us's (`tests/fixtures/meaf-history.html`), and
+`tests/history-jam.spec.ts` on strategyjam.org's (`strategyjam-history.html`, with `strategyjam-enclosure.html` for a
+game's page). They do not show that the live pages have these parts. In each, one case shows the promise: it notes each
+request to the game's site, each socket, and each use of the cookies and of the browser's stores. Only the page's own
+code asks for a game.
 
 **The work to come,** one ticket for each step:
 
-1. **strategyjam.org in Hedge School's two tools:** the rows, the new tab, the wait there, the wider `@match`, the
-   check of the first position. Browser tests: one tab, the list still there, a blocked tab, a game of another kind, a
-   closed list, no button on the other tabs of the page.
-2. **Cyanotype's two tools** on Blueprints' list, with the same browser tests. The texts of abscls-9kjdp (a start other
-   than the standard one, in Cyanotype's and Mistak's tools) go with it, so that each userscript changes once.
-3. **The words:** the sentence on both Tools pages, and this section rewritten as the design in force for both sites.
+1. **Cyanotype's two tools** on Blueprints' list, with the same browser tests as Hedge School's. The
+   texts of abscls-9kjdp (a start other than the standard one, in Cyanotype's and Mistak's tools) go with it, so that
+   each userscript changes once.
+2. **The words:** the sentence on both Tools pages, and this section rewritten as the design in force for both sites.
 
 The buttons of both sites go live in one release. Each change of the tools' code marks every installed userscript as out
 of date until it updates itself.

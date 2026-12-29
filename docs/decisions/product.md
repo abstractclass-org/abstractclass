@@ -17582,3 +17582,34 @@ What the review measured, in the same browser:
   for each look, and each step of a change of the window's width takes 230 milliseconds.
 - **meaf.us's own page code,** from the saved copy, with a made-up server: after 60 fast steps through the pages, the
   games and back, each row stood once, with its own button. The page reported no error.
+
+### Buttons in strategyjam.org's history list (2026-12-30)
+
+Hedge School's two tools put a button beside each game of strategyjam.org's list of Enclosure. One click opens the
+game's own page in a new tab, and the same tab goes on to the import page. The list stays as it is. The design is in
+[design 11](../design/11-early-access.md), "Buttons in the history lists". Three choices came with the code:
+
+- **The button is in the row's own flex box, with no size there.** The list scrolls in a box of its own, so a button
+  at an offset outside that box would stay behind. In the flow, the browser moves it with its row.
+- **In a narrow window, the button needs 40 pixels of free height, not 44.** The picture is 36 pixels high. So the row
+  of 77 pixels does not grow for the button.
+- **Hedge School refuses a game with another first position.** It took each game as one from the standard start. The
+  start is the same in all the saved copies of the site's rules module, version 1. No record of a real finished game
+  was at hand to compare.
+
+What was measured, in headless Chromium 153, on made-up pages and with no request to strategyjam.org:
+
+- **A list that React 19 draws,** in its strict mode: 300 changes at random (other games, another order, no list, one
+  more element in each row) with the userscript on the page. After each, each game had one row, and each game with a
+  move one button with its own names. The page reported no error.
+- **The cost in the lobby:** 4,000 changes of the page's elements took 11 to 13 milliseconds of the script's time, 3
+  microseconds each. A look, two a second, took about 0.1 milliseconds.
+- **The cost of the list:** 50 rows take 26 milliseconds once and 0.7 for each later look, and 120 rows take 46 and
+  1.1.
+- **The hold on the new tab:** a game's page with the header `Cross-Origin-Opener-Policy: same-origin` makes the tab
+  look closed to the list, so the wait ends there. With no such header, the wait goes on in the tab after the list
+  closes.
+
+Not known: the live list's own paddings and how its second line behaves when it is too long, so the row's height with
+the button is measured on the stand-in alone. Also not known: how Tampermonkey asks for the wider match, and how
+Firefox, Safari and a real popup blocker behave.

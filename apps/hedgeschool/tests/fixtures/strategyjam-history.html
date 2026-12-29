@@ -1,0 +1,158 @@
+<!doctype html>
+<!-- A stand-in of strategyjam.org's page of Enclosure (/enclosure/), written by hand for the tests of the buttons beside
+     the games of its history list (tests/history-jam.spec.ts), from design 11, "Buttons in the history lists". The part
+     of the address after the "#" says which of its views shows: the lobby (#play), the list (#history, also with its
+     filters: #history?result=draw&player=NAME) and the players (#players). Each view is drawn in div.lobby, a box that
+     scrolls by itself. In the list, each day has a heading and a ul.rows, and each game an li.game-row, a flex box with
+     one link to the game's page. "Show more" adds rows, and a filter changes the rows in place. As React does, the page
+     keeps the element of a row that stays, puts and takes only its own elements, and has an error when one of them is
+     not where it put it. The link's columns, the row's height (77 pixels) and the cut names are as there. The players,
+     the ids and the games are made up. The rest is this file's own: its colors, its paddings and the lobby's lines. -->
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Enclosure on strategyjam.org, by hand</title>
+<style>
+  :root { --page: #14161b; --ink: #e8e8ea; --muted: #9a9ea8; --line: #2c3038; color-scheme: dark; }
+  :root[data-theme="light"] { --page: #faf9f6; --ink: #1c1e22; --muted: #666a72; --line: #dcdad4; color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { display: flex; flex-direction: column; height: 100vh; margin: 0; background: var(--page); color: var(--ink);
+         font: 15px/22px system-ui, sans-serif; }
+  .made-up { margin: 0; padding: 6px 16px; background: #ffd34d; color: #111; font-weight: 600; }
+  nav { display: flex; gap: 16px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  a { color: inherit; }
+  .lobby { flex: 1; min-height: 0; overflow-y: auto; }
+  .lobby-column { max-width: 624px; margin: 0 auto; padding: 12px; }
+  .filters { display: flex; gap: 8px; margin-bottom: 8px; }
+  input, select, button { min-width: 0; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: none;
+                          color: inherit; font: inherit; }
+  h2 { margin: 14px 0 4px; font-size: 14px; color: var(--muted); }
+  .rows { margin: 0; padding: 0; list-style: none; }
+  .game-row { display: flex; gap: 10px; border-bottom: 1px solid var(--line); }
+  .game-pick { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr) 56px;
+               gap: 2px 8px; padding: 13px 0 17px; text-decoration: none; }
+  .game-player { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .seat-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #d9583b; }
+  .seat-dot.second { background: #3b7dd9; }
+  .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .change { flex: none; font-size: 13px; }
+  .muted, .game-verb, .game-time, .game-how { color: var(--muted); }
+  .game-verb, .game-time { text-align: center; white-space: nowrap; }
+  .game-time { text-align: right; }
+  .game-how { grid-column: 1 / -1; font-size: 13px; }
+  @media (max-width: 599px) {
+    .game-pick { grid-template-columns: minmax(0, 1fr) 56px minmax(0, 1fr) 48px; }
+    .game-verb, .game-time { font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<p class="made-up">Made-up page</p>
+<nav><a href="#play">Play</a><a href="#history">History</a><a href="#players">Players</a></nav>
+<div class="lobby"><div class="lobby-column"></div></div>
+<script type="application/json" id="games">[
+  { "id": "made01", "first": "alder_test", "verb": "beat", "second": "birch_test", "change": "+8", "end": "Higher score", "moves": 9, "minutes": 21 },
+  { "id": "made02", "first": "<b>dogwood</b>_test", "verb": "lost to", "second": "cedar_test", "change": "-12", "end": "Resignation", "moves": 1, "minutes": 1 },
+  { "id": "made03", "first": "elm_with_a_long_name_that_the_page_cuts", "verb": "drew with", "second": "a_player_with_a_long_name_that_the_page_cuts", "change": "+1", "end": "Equal scores", "moves": 120, "minutes": 48 },
+  { "id": "made04", "first": "alder_test", "verb": "beat", "second": "fir_test", "end": "Tournament-start adjudication", "moves": 0, "minutes": 0 },
+  { "id": "made05", "first": "gorse_test", "verb": "beat", "second": "hazel_test", "change": "+10", "end": "Resignation", "moves": 34, "minutes": 9 }
+]</script>
+<script>
+  const PAGE = 50, DAY = 20; // how many rows "Show more" adds, and how many games a day has
+  const games = JSON.parse(document.querySelector("#games").textContent);
+  const trees = ["alder", "birch", "cedar", "fir", "gorse", "hazel", "ivy"];
+  for (let n = games.length + 1; n <= 120; n++)
+    games.push({ id: `made${String(n).padStart(2, "0")}`, first: `${trees[n % 7]}_test`, verb: n % 6 ? "beat" : "drew with",
+                 second: `${trees[(n + 3) % 7]}_test`, end: n % 6 ? "Higher score" : "Equal scores", moves: n, minutes: n % 40 + 1 });
+  const column = document.querySelector(".lobby-column");
+  let shown = PAGE, list = null;
+
+  /** An element with its class and its parts, each a text or an element. */
+  const el = (tag, className, ...parts) => {
+    const made = document.createElement(tag);
+    if (className) made.className = className;
+    made.append(...parts);
+    return made;
+  };
+
+  function row(game) {
+    const player = (name, second, change) => el("span", "game-player", el("span", `seat-dot${second ? " second" : ""}`),
+      el("span", "name", name), ...(change ? [el("span", "muted change", change)] : []));
+    const link = el("a", "row-pick game-pick", player(game.first, false, game.change), el("span", "game-verb", game.verb),
+      player(game.second, true), el("span", "game-time", "14:02"),
+      el("span", "game-how", `${game.end} · ${game.moves} ${game.moves === 1 ? "move" : "moves"} · ${game.minutes} min · Casual`));
+    link.href = `/enclosure/game/${game.id}`;
+    return el("li", "row game-row", link);
+  }
+  /** Puts these elements in the parent in their order, before the element `end`, with as few moves as React makes, and by
+   *  its two calls alone: an element that is not in the parent is an error, as there. */
+  function place(parent, old, wanted, end = null) {
+    for (const node of old) if (!wanted.includes(node)) parent.removeChild(node);
+    let before = end;
+    for (const node of wanted.toReversed()) {
+      if (node.parentNode !== parent || node.nextSibling !== before) parent.insertBefore(node, before);
+      before = node;
+    }
+  }
+  const filters = () => new URLSearchParams(location.hash.split("?")[1] ?? "");
+  function drawList() {
+    const result = filters().get("result"), player = filters().get("player") ?? "";
+    const found = games.filter(g => (!result || (result === "draw") === (g.verb === "drew with"))
+      && [g.first, g.second].some(name => name.includes(player)));
+    const days = [];
+    for (const game of found.slice(0, shown)) {
+      const day = Math.floor(games.indexOf(game) / DAY);
+      if (days.at(-1)?.day !== day) days.push({ day, games: [] });
+      days.at(-1).games.push(game);
+    }
+    const sections = days.map(({ day, games }) => {
+      if (!list.days.has(day)) list.days.set(day, { rows: new Map(), box: el("ul", "rows") });
+      const own = list.days.get(day), old = [...own.rows.values()];
+      own.section ??= el("section", "history-day", el("h2", "", `${29 - day} December`), own.box);
+      const rows = games.map(g => { if (!own.rows.has(g.id)) own.rows.set(g.id, row(g)); return own.rows.get(g.id); });
+      for (const [id, drawn] of own.rows) if (!rows.includes(drawn)) own.rows.delete(id);
+      place(own.box, old, rows);
+      return own.section;
+    });
+    place(list.box, list.sections, sections);
+    for (const day of [...list.days.keys()]) if (!days.some(d => d.day === day)) list.days.delete(day);
+    list.sections = sections;
+    list.more.hidden = found.length <= shown;
+  }
+  function showList() {
+    list = { days: new Map(), sections: [], box: el("div", ""), more: el("button", "", "Show more") };
+    const player = el("input", ""), result = el("select", "", new Option("Every result", ""), new Option("Draws", "draw"));
+    player.placeholder = "Player";
+    player.value = filters().get("player") ?? "";
+    result.value = filters().get("result") ?? "";
+    const filter = () => {
+      const now = new URLSearchParams([["result", result.value], ["player", player.value]].filter(([, value]) => value));
+      history.replaceState(null, "", `#history${now.size ? `?${now}` : ""}`);
+      shown = PAGE;
+      drawList();
+    };
+    result.onchange = filter;
+    player.onchange = filter;
+    list.more.onclick = () => { shown += PAGE; drawList(); };
+    column.replaceChildren(el("div", "filters", player, result), list.box, list.more);
+    drawList();
+  }
+  /** The lobby: open games that come and go, and the chat, for the measure of what the script costs there. */
+  function showLobby() {
+    const rows = el("ul", "rows"), chat = el("ol", "chat"), form = el("form", "", el("input", ""));
+    form.onsubmit = event => { event.preventDefault(); chat.append(el("li", "", form.firstChild.value)); form.firstChild.value = ""; };
+    column.replaceChildren(el("h2", "", "Open games"), rows, el("h2", "", "Chat"), chat, form);
+  }
+  function show() {
+    const view = location.hash.slice(1).split("?")[0];
+    list = null;
+    if (view === "history") showList();
+    else if (view === "players") column.replaceChildren(el("h2", "", "Players"), el("ul", "rows", ...trees.map(t => el("li", "row", `${t}_test`))));
+    else showLobby();
+  }
+  addEventListener("hashchange", show);
+  show();
+</script>
+</body>
+</html>

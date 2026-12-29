@@ -721,7 +721,8 @@ edit in the same commit), so their changes still apply.
   differs, the lines that come from the checkout say `(from this checkout)`.
 - `packages/import/` (`@abstractclass/import`, item 10): `bookmarklet.ts`, `userscript.ts` and `pageCode.ts` (the
   tools' frame), `historyButtons.ts` (the buttons beside the games of a site's history list, which both tools carry when
-  the site's page code finds the rows: design 11, "Buttons in the history lists"),
+  the site's page code finds the rows: design 11, "Buttons in the history lists"), `jamRows.ts` (the rows of a
+  strategyjam.org list, for each site whose tools read a game of that site),
   `importHash.ts` (the hash after the `#`, which it reads with the site package's `hashParams`) and
   `importEvents.ts` (the import's events), `userscriptVersions.ts` (the userscript's two versions, for each site's
   `vite.config.ts`, which gives its folder and its files of page code), with tests on a

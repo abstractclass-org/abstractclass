@@ -213,6 +213,11 @@ export function historyButtons(d: HistoryData, page: AnyPageCode, by: HistoryToo
     }
     return end;
   };
+  /** The height that a button can use, from the row's top: the row's own, and in a flex box also the box's part under it. */
+  const heightOf = ({ row, flow }: HistoryRow) => {
+    const { top, height } = row.getBoundingClientRect(), box = row.parentElement!;
+    return flow ? Math.max(height, box.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(box).borderBottomWidth) || 0) - top) : height;
+  };
   const isNarrow = (m: Made) => !!m.found.under && innerWidth < NARROW;
   /** What the room and the place depend on: a change of it calls for a new fit. */
   const stateOf = (m: Made) => {
@@ -236,7 +241,7 @@ export function historyButtons(d: HistoryData, page: AnyPageCode, by: HistoryToo
         if (under) pad(m, under, "padding-right", room);
         // A row with height to spare (a `min-height`) gives that up first, and grows by less than its padding: look again.
         for (let again = 0; again < 3; again++) {
-          const missing = (under ? TIGHT : SIZE) - (row.getBoundingClientRect().height - textsEnd(row, strip));
+          const missing = (under ? TIGHT : SIZE) - (heightOf(m.found) - textsEnd(row, strip));
           if (missing > 0) pad(m, row, "padding-bottom", missing);
         }
       }
@@ -251,7 +256,8 @@ export function historyButtons(d: HistoryData, page: AnyPageCode, by: HistoryToo
     if (flow) {
       const now = m.host.getBoundingClientRect(), box = row.getBoundingClientRect();
       // How far the button is off. The browser rounds a place, so less than half a pixel is no move.
-      const x = box.right - right - now.left, y = box.top + (from + box.height - SIZE) / 2 - now.top;
+      const height = from ? heightOf(m.found) : box.height; // with no text over it, in the middle of the row
+      const x = box.right - right - now.left, y = box.top + (from + height - SIZE) / 2 - now.top;
       if (Math.abs(x) > 0.5) m.x += x;
       if (Math.abs(y) > 0.5) m.y += y;
       return `${base(m.found)}; left: ${m.x}px; top: ${m.y}px`;
