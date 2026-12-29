@@ -189,9 +189,11 @@ look at a past review pays it each time, and the earlier results are still in th
   `packages/review/src/ReviewView.svelte` (the bar, the controls off), `packages/analysis/src/cache.ts`
   (`snapshotSearch`, the read by keys: `warmCache`), `packages/analysis/src/analysis.svelte.ts` (`fromStore`, and
   `takeFrom`, the player's changes on Review again, with `takeFrom.test.ts` and `tests/review-again-moves.spec.ts`),
+  `src/lib/review/storedReview.ts` (`bookStep`, the book's step before the store's results),
   `src/lib/book/reviewBook.ts` (`giveBook`, the book's values),
   `src/lib/game/reviewFile.ts` (`readReviewFile`, the file's search, and `importReview`, the mark kept),
-  `src/lib/game/store.ts` (`reviewAgainWhy`, the mark's `search`: `reviewMark`, `markReviewed`).
+  `src/lib/game/store.ts` (`reviewAgainWhy`, the mark's `search`: `reviewMark`, `markReviewed`). In a browser,
+  `tests/review-snapshot.spec.ts` checks that the review snapshot shows the move list of the review.
 - The removal, which Hedge School and Cyanotype share (design 29, and Cyanotype's design 33, "The player's games",
   item 12): `packages/analysis/src/earlierResults.ts` (`unneededResults`, `readsAt`, `removeUnneeded`), with each site's
   engine and reader of games in its `src/lib/game/earlierResults.ts` (`removeEarlierResults`).

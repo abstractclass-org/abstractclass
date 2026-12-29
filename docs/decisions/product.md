@@ -17499,3 +17499,23 @@ The issues abscls-zz7o and abscls-a0uz9. Hedge School and Cyanotype review only 
 - **Who sees it:** only the full edition shows the two pages. The early edition sends their addresses to the home page.
 - **The test:** the case of the home lists in `tests/layout.spec.ts` checks the theme cards too. It opens Puzzles by a
   link in the page, as Learn's tests open Learn, so that it runs on a build of the early edition.
+
+### The layout test sweeps /analysis in both states of the engine header (2026-12-29)
+
+The issues abscls-o1zd and abscls-xg5r. Tests and documents alone.
+
+- **Hedge School's /analysis** was in the layout test's plain loop of paths, so one sweep met the engine header in the
+  state that it had at that moment. The case now holds the network's files. It sweeps every size while the header says
+  that the network loads, and again once the network has loaded. The engine stays on, as before.
+- **One helper,** `sweepBothStates`, takes these steps for /analysis, /openings, Mistak's Analysis board, and
+  Cyanotype's review and Analysis board. Mistak's review keeps its own steps, as it checks its links between the two
+  sweeps.
+- **The time:** the old case took 34.6 seconds and the new one 1.1 minutes, one run each in the same session, on a
+  development server in Segoe UI.
+- **abscls-wb5y's fault on /analysis** (the words on one line, with no ellipsis), put into the page by a probe in
+  Playwright's Chromium 153, at eight widths from 360 to 1,920 pixels and a height of 700. In DejaVu Sans, only the
+  width 360 breaks a rule: "the page area scrolls sideways: 347 in 345". In Segoe UI none does.
+- **"Review done" does not say that the network has loaded:** the review's results come from its file. The case "layout
+  of a review" shows it, as it waits for these words while it holds the network.
+- **One watch of the book's loads,** `bookLoads` in `tests/book-loads.ts`, serves `book-review.spec.ts` and
+  `review-snapshot.spec.ts`. Each keeps its own quiet time, half a second and a second.

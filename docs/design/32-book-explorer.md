@@ -792,7 +792,9 @@ the test book in `apps/hedgeschool/scripts/test-book.mjs`, and the test book in
 too, with its lab page in `apps/hedgeschool/src/routes/lab/book-table/` ("The table"). The review and the Analysis
 board show it through `place.svelte.ts` ("Where the pages show it"). The book's values in the review are in
 `apps/hedgeschool/src/lib/book/results.ts`, `reviewBook.ts` and `GameAnalysis.useBook` ("A book position's
-values"). Openings is in `apps/hedgeschool/src/routes/openings/`, with its tree in
+values"). `apps/hedgeschool/src/lib/review/storedReview.ts` gives a stored review the book's values before its stored
+results, and `apps/hedgeschool/tests/review-snapshot.spec.ts` checks that a review snapshot shows them.
+Openings is in `apps/hedgeschool/src/routes/openings/`, with its tree in
 `apps/hedgeschool/src/lib/book/tree.ts` and its table in `OpeningsBookTable.svelte` and `openings.svelte.ts`
 ("Openings"). The design's files are in [../ux/book-explorer/](../ux/book-explorer/):
 `context-book-explorer.md`, `stories-book-explorer.md`, `journey-book-explorer.md` and its diagram,

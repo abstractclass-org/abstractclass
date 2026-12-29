@@ -5,7 +5,8 @@
 // The engine is off, so that nothing searches. The test book is served by the dev and preview servers only, and the
 // review shows the book in the early edition only: elsewhere the test is skipped.
 import { readFileSync } from "node:fs";
-import { test, expect, type Locator, type Page, type Request } from "./page-log.ts";
+import { test, expect, type Locator, type Page } from "./page-log.ts";
+import { bookLoads } from "./book-loads.ts";
 import { loadReviewFile, type ReviewFileInput } from "./review-file.ts";
 import { toMove } from "./move-header.ts";
 import { keepBefore } from "./keep-before.ts";
@@ -28,21 +29,6 @@ test.beforeEach(async ({ page }) => {
 async function open(page: Page, fixture: string | ReviewFileInput) {
   await loadReviewFile(page, typeof fixture === "string" ? `tests/fixtures/${fixture}` : fixture);
   await page.getByText("Accuracy").first().waitFor({ timeout: 60_000 });
-}
-
-/** Watches the test book's loads from now on. The marks show once the book's index and the game's path load, and the
- *  review takes the book's values a little later, once their parts load too (reviewBook.ts, giveBook). A test that
- *  reads the marks' values before that reads the review file's own. The function that it gives is true once no load of
- *  the book is open and none started or ended for half a second. */
-function bookLoads(page: Page): () => boolean {
-  let open = 0, last = Date.now();
-  const count = (step: number) => (r: Request) => {
-    if (r.url().includes("/test-book/")) { open += step; last = Date.now(); }
-  };
-  page.on("request", count(1));
-  page.on("requestfinished", count(-1));
-  page.on("requestfailed", count(-1));
-  return () => open === 0 && Date.now() - last >= 500;
 }
 
 /** Sets the review's display settings that the browser keeps (review/display.ts) to `d` before the page loads. */

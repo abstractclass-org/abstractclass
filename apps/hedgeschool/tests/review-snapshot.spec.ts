@@ -1,5 +1,5 @@
 // The review snapshot (design 20): a game whose last review ran with an earlier engine opens as that review was, from
-// the stored results alone (src/routes/review/+page.svelte, openSnapshot, with startWithBook of
+// the stored results alone (src/routes/review/+page.svelte, openSnapshot, with bookStep of
 // src/lib/review/storedReview.ts). The game is the layout test's (tests/fixtures/hedgefund-review.json). The test gives
 // its review file a CPU module that no site ships, and its results a search that is not the site's. The import
 // then keeps the file's review as an earlier engine's (src/lib/game/reviewFile.ts, importReview). The review snapshot
@@ -14,6 +14,7 @@
 // The engine is off, so that nothing searches. Run: npm run test:layout (the site running first).
 import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "./page-log.ts";
+import { bookLoads } from "./book-loads.ts";
 import { keepAll } from "./keep-before.ts";
 import { EARLIER_REVIEWED, earlierReview, loadReviewFile, type ReviewFileInput } from "./review-file.ts";
 import { CONSENT_KEY, DISPLAY_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
@@ -48,22 +49,16 @@ async function openTab(page: Page, judge: string) {
  *  list once it holds still: each button's text and title, the moves' and the turns' own (by turn, a turn's quality
  *  label is on its own button). */
 async function open(page: Page, file: ReviewFileInput) {
-  let books = 0, last = Date.now(); // the test book's loads (its index and parts) that are open, and the last change
-  const count = (step: number) => (r: { url(): string }) => {
-    if (r.url().includes("/test-book/")) { books += step; last = Date.now(); }
-  };
-  page.on("request", count(1));
-  page.on("requestfinished", count(-1));
-  page.on("requestfailed", count(-1));
+  const loaded = bookLoads(page, 1_000);
   await loadReviewFile(page, file);
   await page.getByText("Accuracy").first().waitFor({ timeout: 60_000 });
   // The review takes the book's values once the book's parts load (src/lib/book/reviewBook.ts, giveBook): the list
-  // holds still once no load of the book is open, and nothing changed for a second
+  // holds still once no load of the book is open, and none started or ended for a second
   let list = "";
   await expect.poll(async () => {
     const now = JSON.stringify(await page.locator("button[data-path]").evaluateAll(buttons =>
       buttons.map(b => `${b.textContent?.trim()} | ${b.getAttribute("title") ?? ""}`)));
-    const still = now === list && books === 0 && Date.now() - last >= 1_000;
+    const still = now === list && loaded();
     list = now;
     return still;
   }, { intervals: [1_000], timeout: 60_000 }).toBe(true);
