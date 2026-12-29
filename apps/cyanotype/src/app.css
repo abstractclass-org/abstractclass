@@ -26,16 +26,19 @@
 
 /* The board's tokens, which the shared style and the view's do not hold: Hedge School's (apps/hedgeschool/src/app.css),
    as the site starts with Hedge School's style. And the review's line of the players' second number (the view's game
-   interface, `second`: the stars), Hedge School's magenta for its area. */
+   interface, `second`: the stars), Hedge School's magenta for its area. --good-line is the short line of the label Good
+   (stack.ts, labelLine): Good's hue, darker on the light board, where its ink is under 3:1. */
 :root, [data-theme="light"] {
   --board-bg: #f3ead7;
   --board-dot: #b9ab8d;
   --area: #a8508f;
+  --good-line: #6b8f56; /* 3.09:1 on the board */
 }
 :root[data-theme="dark"] {
   --board-bg: #3a362e;
   --board-dot: #6d6555;
   --area: #d27fbb;
+  --good-line: var(--good);
 }
 /* The tokens as Tailwind's colours, beside the shared ones (site.css) and the view's (review.css), as Hedge School's. */
 @theme inline {

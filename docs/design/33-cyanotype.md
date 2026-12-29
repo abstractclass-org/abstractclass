@@ -873,6 +873,10 @@ build). The decision log gives the measurements that led to each choice.
      14 pixels too, until its line shows and hides the ranks. Three is a limit on what the marks cover (`LARGE_RANKS`):
      with every rank large, 139 of the 717 cells of the fullest stored position are covered on a phone. With three, no
      stored position has more than 26.
+   - **A label's short line and its dot are 3:1 or more against their halo**, in both themes (`labelLine`, WCAG 1.4.11).
+     They take the label's ink, not the paler fill of its disc. On the light board the inks of Good and Inaccuracy are
+     under 3:1 (2.93 and 2.53). So Inaccuracy's line takes the darker yellow of the signs (`--sign-yellow`), and Good's
+     a darker green of its hue (`--good-line`). The discs keep their colours.
    - **Their order keeps them still.** The labels take their places first, then the first three ranks, then the active
      one. So a rank that the pointer makes large moves no other mark, and a search that renews the ranks moves no
      label. The marks that come at once keep clear of each other's hexes. A label does not know the ranks' hexes, so in

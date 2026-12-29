@@ -50,8 +50,8 @@
     from "@abstractclass/review/notes.ts";
   import { viewHexes } from "../review/blueprintsMap.ts";
   import { Presses } from "./presses.ts";
-  import { dotRadius, inMark, labelAndRankMarks, MARK_MIN, markPlaces, notePlace, numberMarks, outlineAt, RANK_R, type Mark,
-           type MarkPlace } from "./stack.ts";
+  import { dotRadius, inMark, labelAndRankMarks, labelLine, MARK_MIN, markPlaces, notePlace, numberMarks, outlineAt, RANK_R,
+           type Mark, type MarkPlace } from "./stack.ts";
   import { clamp, fit, fitAround, pan, pinch, toArea, toPlane, viewBox, zoomAt, type Rect, type Size, type View } from "./view.ts";
   import { FIELD_GAP, FIRST_PLACE, FIRST_SIZE, fitWithPanel, handleSide, handsOf, HANDS_GAP, PANEL_GRIP, PANEL_PAD, panelRect,
            panelSizeIn, placeAt, resized, UNDER_HAND, ZOOM_BUTTONS, ZOOM_WIDTH,
@@ -905,7 +905,7 @@
              its moves are the line's. In small hexes a label covers cells round its own: the dots and the footprint of the
              player's own move go over it, and the hint's ring too. -->
         {#if !drawn.length}
-          {@render leaders(fieldMarks.labels.map(({ label, at }) => ({ at, colour: `var(--${label}-fill)` })))}
+          {@render leaders(fieldMarks.labels.map(({ label, at }) => ({ at, colour: `var(${labelLine(label)})` })))}
           {#each fieldMarks.labels as { label, note, at: { x, y, r } }, i (i)}
             <g role="img" aria-label={note}><title>{note}</title>
               <circle cx={x} cy={y} {r} style:fill="var(--{label}-fill)" filter="url(#{shadowId})" />
