@@ -16305,6 +16305,22 @@ abscls-4qajt, for four later steps from the review of abscls-xy4mz, and two text
 - **Tests:** cases in `review-error-lines.spec.ts` and `import-dialog-problem.spec.ts`, and `threat-words.spec.ts`, on
   the three sites. Unit tests in `editor.test.ts` and in Hedge School's `check.test.ts`.
 
+### The editor's problem line comes from a new object, and a development warning (2026-12-31)
+
+abscls-qdap6, for four later steps from the review of abscls-4qajt. No page changes.
+
+- **The board editor's field:** `fieldError` in `packages/review/src/editor.svelte.ts` is an object with the reason, a
+  new one for each text that does not read. `EditorPosition.svelte` draws the line in a `{#key}` block on it, so the
+  same reason again is a new line. The wait for the page's update and the count of the texts read are gone: no reason
+  waits, so none can come back over a later text.
+- **The Import's words:** `refusedPart` (`packages/record/src/record.ts`) chooses "this position" or "these moves" for
+  Cyanotype and Mistak.
+- **Svelte's warning `hydration_html_changed`** on the review page of a development server is about the script in the
+  page's head (`packages/review/src/pageMarks.ts`). The script's text is a function's own text, and the server and the
+  browser compile that function apart, so the two texts can differ. By reading Svelte 5.57.2: only a development build
+  compares them. Both builds keep the server's script and put no second one in the page. So a player gets no warning,
+  and the script runs once, as the browser reads the page.
+
 ### One window size gives one layout of the review (2026-12-26)
 
 - **The problem:** the measured height of the row above the board set the board's size, and the board's width sets how

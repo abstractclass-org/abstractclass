@@ -38,7 +38,12 @@
     <button type="button" class="text-sm" onclick={editor.copy}>{editor.copied ? "Copied" : "Copy"}</button>
   </span>
   <p class="text-xs text-muted">Paste a position here to set it up.</p>
-  {#if editor.fieldError}<p class="text-xs error-quote" role="alert"><AlertText line={editor.fieldError} /></p>{/if}
+  <!-- A new line for each text that does not read, also for the same reason: a screen reader says it again -->
+  {#key editor.fieldError}
+    {#if editor.fieldError}
+      <p class="text-xs error-quote" role="alert"><AlertText line={editor.fieldError.reason} /></p>
+    {/if}
+  {/key}
 </div>
 
 <PositionCheckStatus {...status} failure={editor.broken ? engineLine("error", engine) : ""} children={reached} />

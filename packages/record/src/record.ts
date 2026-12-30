@@ -512,6 +512,11 @@ export const aboutBox = (e: Error, box?: ImportBox): Error & { box?: ImportBox }
 /** The box that an engine's refusal is about, from the field of the query that the engine names, if it is one of them. */
 export const refusedBox = ({ field }: { field?: string }): ImportBox | undefined =>
   field === "position" || field === "moves" ? field : undefined;
+/** What an Import with moves cannot open, as its refusal names it: the position, when the player gave one apart
+ *  (`position`, else empty) and the problem is about it, in the words of a position with no moves. Else the moves, also
+ *  for a start in their own tag. */
+export const refusedPart = (position: string, about?: ImportBox): "this position" | "these moves" =>
+  position && about === "position" ? "this position" : "these moves";
 
 /** Tags, comments and numbers alone: the text before the number of a record's first move. */
 const NO_MOVE_YET = /^(?:\s|\d+\.+|\[[^\]]*\]|\{[^}]*\})*$/;

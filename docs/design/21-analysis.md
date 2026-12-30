@@ -233,7 +233,8 @@ engine does by itself.
      and its first edge can be a turn's second, written `3... D10-G12` in the record and "3. …" in the move list.
    - **The Import takes a position and moves apart,** as Lichess's board takes a FEN and a PGN: a position field
      (empty for the standard start) and the moves from it. With both, the record's own `Position` tag must be the same
-     or absent.
+     or absent. When a box changes, the dialog closes or the player leaves the page during the Import's check, that
+     check opens nothing. With both, a problem of the position has the words that it has with no moves.
    - **A start that no game reaches does not open** (protocol 0.5's check, as the board editor's). The board's notice
      goes on after its colon with the words that the three sites share: "cannot import this position: no game can reach
      it." for a position, and "cannot import this record: no game can reach its start." for a record (`unreached` in

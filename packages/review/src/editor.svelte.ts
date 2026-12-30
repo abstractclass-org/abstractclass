@@ -27,7 +27,9 @@ export interface EditorSite<A> {
 
 export class BoardEditor<A> {
   field = $state(""); // the position's field, as the player types it
-  fieldError = $state(""); // why its text did not read
+  /** Why its text did not read, or null. A new object for each text that does not read: EditorPosition draws a new line
+   *  for each, so that a screen reader says the same reason again. */
+  fieldError = $state.raw<{ reason: string } | null>(null);
   copied = $state(false);
   failed = $state(false); // the engine did not start
   /** The engine has not answered on the latest position yet: `answer` is on an earlier one, or null. */
@@ -41,12 +43,11 @@ export class BoardEditor<A> {
   private engine = $state.raw<EngineWorker | null>(null); // once it has started
   private worker: EngineWorker | null = null; // from before its start, so that a page that goes meanwhile ends it
   private left = false;
-  private reads = 0; // the field's texts read, and what took their place: only the latest text's reason shows
   private position = ""; // the latest one that counts, which the browser keeps: Copy and Analyze take it
 
   constructor(private readonly site: EditorSite<A>) {
     onMount(() => this.open()); // before the effects below, which write the field and the browser's copy
-    onDestroy(() => { this.left = true; this.reads++; this.worker?.terminate(); });
+    onDestroy(() => { this.left = true; this.worker?.terminate(); });
     // A link with a position that the player opens in this tab, such as one pasted over the page, changes the `#`
     // alone: the page loads again for it. The shell listens, not EditorPosition: no site shows that when the engine did
     // not start, and Hedge School shows it only after the engine's first answer.
@@ -86,8 +87,7 @@ export class BoardEditor<A> {
     const n = this.site.notation();
     if (n === null) return;
     this.position = this.field = n;
-    this.fieldError = "";
-    this.reads++;
+    this.fieldError = null;
     writeLocal(this.site.key, n);
   }
 
@@ -123,13 +123,11 @@ export class BoardEditor<A> {
     }
   }
 
-  /** Enter in the field, or its change: sets up its position, or shows why it does not read. The page draws the field
-   *  with no reason first, so that a screen reader says the same reason again. It waits for the page's own update
-   *  (tick), with no flushSync: Chromium sends the change also while an update takes an edited field out of the page. */
+  /** Enter in the field, or its change: sets up its position, or shows why it does not read. No flushSync here:
+   *  Chromium sends the change also while an update takes an edited field out of the page. */
   readField = () => {
-    const reason = this.site.read(this.field, "typed"), read = ++this.reads;
-    this.fieldError = "";
-    if (reason) void tick().then(() => { if (read === this.reads) this.fieldError = reason; });
+    const reason = this.site.read(this.field, "typed");
+    this.fieldError = reason ? { reason } : null;
   };
 
   /** A button that sets up a position by `set`. The field shows that position, also when the board holds it already:

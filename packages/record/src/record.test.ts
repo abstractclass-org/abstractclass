@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  gamePage, isKomi, komiKind, komiLimitProblem, komiOf, komiPrefix, komiRange, markMoves, pastedError, quoted, quotedTag, readRecord, RecordError, refusedBox,
+  gamePage, isKomi, komiKind, komiLimitProblem, komiOf, komiPrefix, komiRange, markMoves, pastedError, quoted, quotedTag, readRecord, RecordError, refusedBox, refusedPart,
   refusedWord, setUpRefusal, startTags, withStartTag, withTags,
   readEnding, readResult, writeRecord, writeTags, type Notation, type Ptn,
 } from "./record.ts";
@@ -317,6 +317,13 @@ test("a start given apart becomes the record's Position tag, unless the record h
 test("an engine's refusal is about the box of the field that it names, and of no box for another field", () => {
   assert.deepEqual([{ field: "position" }, { field: "moves" }, { field: "komi" }, {}].map(refusedBox),
                    ["position", "moves", undefined, undefined]);
+});
+
+test("an Import's refusal names the position only for a problem of a position given apart, and else the moves", () => {
+  assert.equal(refusedPart("a start", "position"), "this position");
+  assert.equal(refusedPart("", "position"), "these moves"); // the start in the moves' own tag
+  assert.equal(refusedPart("a start", "moves"), "these moves");
+  assert.equal(refusedPart("a start"), "these moves"); // about no one box
 });
 
 test("a pasted record's problem says where it is in the pasted text, without the start's tag, and is about the moves", () => {

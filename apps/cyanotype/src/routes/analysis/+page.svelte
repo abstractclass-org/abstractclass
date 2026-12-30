@@ -66,7 +66,7 @@
            type EngineSettings } from "#lib/analysis/engineSettings.ts";
   import { startTags, type GameRecord } from "#lib/game/record.ts";
   import { readPasted } from "#lib/game/paste.ts";
-  import { aboutBox } from "@abstractclass/record/record.ts";
+  import { aboutBox, refusedPart } from "@abstractclass/record/record.ts";
   import { setUpStart, STANDARD_START, writePosition } from "#lib/game/position.ts";
   import { boardLink, boardOfRecord, keptKomiProblem, readBoardLink } from "#lib/game/board.ts";
   import { addressNetwork, linkAt } from "@abstractclass/analysis/boardLink.ts";
@@ -332,8 +332,7 @@
     const read = readPasted(pasted, position || null);
     const { problem, about } = await checkRecordMarks(read.record, undefined, position ? "it" : "their start")
       .catch(e => ({ problem: failedCheck(e), about: undefined }));
-    // A problem of the position given apart: its words with no moves
-    const what = position && about === "position" ? "this position" : "these moves";
+    const what = refusedPart(position, about);
     if (problem) throw aboutBox(new Error(`${SITE_NAME} cannot open ${what}: ${errorSentence(problem)}`), about);
     return () => importAddress(new URLSearchParams({ record: read.recordText, ...(position ? { position } : {}),
                                                      via: position ? "pasted_position" : "pasted_record" }));

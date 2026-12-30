@@ -29,7 +29,7 @@ test("the position from the address counts before the browser's, and leaves the 
 test("a position from the address that does not read leaves the browser's", t => {
   const page = open(t, { hash: "#position=no+word", kept: "kept" });
   assert.equal(page.editor.field, "kept");
-  assert.equal(page.editor.fieldError, "", "the player typed nothing that did not read");
+  assert.equal(page.editor.fieldError, null, "the player typed nothing that did not read");
 });
 
 test("a text typed before the page's code ran counts last, and shows why it does not read", async t => {
@@ -38,7 +38,7 @@ test("a text typed before the page's code ran counts last, and shows why it does
   assert.deepEqual([page.word, page.editor.field], ["typed", "typed"]);
   const wrong = open(t, { hash: "#position=brought", typed: "no word" });
   await settle();
-  assert.deepEqual([wrong.word, wrong.editor.field, wrong.editor.fieldError], ["brought", "no word", "not a word: no word"]);
+  assert.deepEqual([wrong.word, wrong.editor.field, wrong.editor.fieldError?.reason], ["brought", "no word", "not a word: no word"]);
 });
 
 test("a link with a position opened over the page loads it again, also when the engine did not start", async t => {
@@ -104,9 +104,9 @@ test("the engine's arrival leaves the field's text and its reason, and the next 
   editor.field = "no word";
   editor.readField();
   await page.started();
-  assert.deepEqual([page.asked, editor.field, editor.fieldError], [["start"], "no word", "not a word: no word"]);
+  assert.deepEqual([page.asked, editor.field, editor.fieldError?.reason], [["start"], "no word", "not a word: no word"]);
   await page.set("one");
-  assert.deepEqual([editor.field, editor.fieldError], ["one", ""]);
+  assert.deepEqual([editor.field, editor.fieldError], ["one", null]);
 });
 
 test("a button's position takes the place of a text that did not read, also when the board holds it already", async t => {
@@ -114,46 +114,41 @@ test("a button's position takes the place of a text that did not read, also when
   await page.started();
   const unread = async () => { editor.field = "no word"; editor.readField(); await settle(); };
   await unread();
-  assert.deepEqual([editor.field, editor.fieldError], ["no word", "not a word: no word"]);
+  assert.deepEqual([editor.field, editor.fieldError?.reason], ["no word", "not a word: no word"]);
   editor.press(() => { page.word = "start"; }); // the position that the board holds
   await settle();
-  assert.deepEqual([editor.field, editor.fieldError, page.asked], ["start", "", ["start"]]);
+  assert.deepEqual([editor.field, editor.fieldError, page.asked], ["start", null, ["start"]]);
   await unread();
   editor.press(() => { page.word = "other"; });
   await settle();
-  assert.deepEqual([editor.field, editor.fieldError, page.stored["test:editor"]], ["other", "", "other"]);
+  assert.deepEqual([editor.field, editor.fieldError, page.stored["test:editor"]], ["other", null, "other"]);
   assert.deepEqual(page.asked, ["start", "other"]);
 });
 
-test("a second text that fails for the same reason takes the reason away first, and then says it again", async t => {
+test("a second text that fails for the same reason gives a new reason, which the page draws as a new line", async t => {
   const page = open(t), { editor } = page, reason = "not a word: no word";
   await settle();
-  const read = (text: string) => { editor.field = text; editor.readField(); };
-  read("no word");
+  const read = (text: string) => { editor.field = text; editor.readField(); return editor.fieldError; };
+  const first = read("no word");
   await settle();
-  assert.equal(editor.fieldError, reason);
-  read("no word");
-  assert.equal(editor.fieldError, "", "the page draws the field with no reason first");
-  await settle();
-  assert.equal(editor.fieldError, reason);
+  assert.deepEqual([first, editor.fieldError === first], [{ reason }, true], "the page's update keeps it");
+  const second = read("no word");
+  assert.deepEqual(second, { reason });
+  assert.notEqual(second, first);
 });
 
-test("a reason that waits for the page's update does not come back over a later text, a button or the page's end", async t => {
+test("a later text that reads, or a button, takes a reason away at once", async t => {
   const page = open(t), { editor } = page;
   await settle();
   const read = (text: string) => { editor.field = text; editor.readField(); };
   read("no word");
   read("start"); // the position that the board holds, so no change of the position clears the reason
   await settle();
-  assert.deepEqual([editor.field, editor.fieldError], ["start", ""], "a later text that reads");
+  assert.deepEqual([editor.field, editor.fieldError], ["start", null], "a later text that reads");
   read("no word");
   editor.press(() => { page.word = "start"; });
   await settle();
-  assert.deepEqual([editor.field, editor.fieldError], ["start", ""], "a button");
-  read("no word");
-  page.leave();
-  await settle();
-  assert.equal(editor.fieldError, "", "a page left");
+  assert.deepEqual([editor.field, editor.fieldError], ["start", null], "a button");
 });
 
 test("Copy and Analyze take the position, not the field's text", async t => {

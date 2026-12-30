@@ -73,7 +73,7 @@
   import { TRAINED_SIZES } from "#lib/game/komi.ts";
   import { PRACTICE_RULES } from "#lib/practice/takumi.ts";
   import { givenStart, readPasted } from "#lib/game/paste.ts";
-  import { aboutBox } from "@abstractclass/record/record.ts";
+  import { aboutBox, refusedPart } from "@abstractclass/record/record.ts";
   import { tpsOf } from "#lib/board/position.ts";
   import { boardLink, boardOfRecord, boardTags, keptBoardProblem, readBoardLink } from "#lib/game/board.ts";
   import { analysisFileName, exportAnalysis, fileKind, openAnalysisFile } from "#lib/game/analysisFile.ts";
@@ -375,9 +375,7 @@
     const read = readPasted(pasted, start || null, boardSize);
     const { problem, about } = await checkRecord(read.record, start ? "it" : "their start")
       .catch(e => { throw failedCheck("these moves", e); });
-    // A problem of the position given apart: its words with no moves
-    const what = start && about === "position" ? "this position" : "these moves";
-    if (problem) throw aboutBox(importRefusal(what, problem), about);
+    if (problem) throw aboutBox(importRefusal(refusedPart(start, about), problem), about);
     return () => importAddress(new URLSearchParams({ record: read.recordText, via: position ? "pasted_position" : "pasted_record" }));
   }
   function importAddress(hash: URLSearchParams) {
