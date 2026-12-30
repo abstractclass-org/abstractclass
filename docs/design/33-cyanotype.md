@@ -2253,4 +2253,9 @@ bar: its switch and its direction" (2026-11-14), "Cyanotype's home board zooms i
 (2026-11-16), "Cyanotype's logo: the contact print" (2026-11-24), and "The Analysis board shows the stored results
 with the engine off" (2026-12-08). The earlier entries name the site by its first
 name, Drawing Board.
+
+This list stops at 2026-12-08. To find the later entries, run this at the repository's root:
+`grep -nE '^### .*(Cyanotype|Blueprints)' docs/decisions/*.md`. An entry for every site can have a title without these
+names.
+
 [decisions/architecture.md](../decisions/architecture.md), "The repository's variables name their site" (2026-11-13).
