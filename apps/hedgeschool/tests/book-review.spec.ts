@@ -138,6 +138,8 @@ test.describe("desktop", () => {
         await expect(page.locator("svg.board line.line-edge")).toHaveCount(0);
         await numberOn(page, edge).locator("rect").click();
         await expect(page.locator(".mv.here")).toHaveAttribute("data-path", edge);
+        // A pointer that rests on the number would draw its line at the start again, which hides the other numbers
+        await page.mouse.move(2, 2);
         await page.keyboard.press("ArrowLeft");
         await expect(numberOn(page, edge)).toBeVisible();
       }
