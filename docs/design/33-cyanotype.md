@@ -1240,8 +1240,9 @@ in "Set up a position".
    engine reads, that a game can reach, and that has moves left. The status and its words are Hedge School's
    (`packages/review/src/PositionCheckStatus.svelte`). A notice of the Analysis board or the Import says what cannot
    open, then why, in one sentence, then each reason in the engine's words: "The Analysis board cannot open this
-   position: no game can reach it.", and "its start" for a record, a link or a file, "their start" for the Import's
-   moves (`unreached` in `packages/engine/src/protocol.ts`, the words that the three sites share).
+   position: no game can reach it.", and "its start" for a record, a link or a file. The Import says "it" for a
+   position given apart, with moves too, and "their start" for moves whose own tag gives the start (`unreached` in
+   `packages/engine/src/protocol.ts`, the words that the three sites share).
 7. **The position in the notation** is a field with a Copy button, as Hedge School's: a position pasted there replaces
    the one being made. The browser keeps the position being made (`cyanotype:editor:1`). The address
    `/editor#position=` brings one, and the position leaves the address at once. The page is prerendered with its

@@ -180,7 +180,7 @@ for (const site of SITES) {
       await send("not a position", "");
       await expect(line).toHaveText(unread);
       await send("not a position", legal);
-      await expect(line).toHaveText(unread);
+      await expect(line, "with moves").toHaveText(unread);
       await marked(["Position"]);
       // The same start in the moves' own tag, with no position given apart: the words of the moves
       await send("", `[${tag} "not a position"]\n\n${legal}`);
@@ -259,7 +259,7 @@ for (const site of SITES) {
       for (const [way, close] of ways) {
         await test.step(way, async () => {
           await endCheck(page, await leave(legal, close));
-          expect(opened).toEqual([]);
+          expect(opened, "after the close").toEqual([]);
           await newMenu(page, /^Import/);
           await expect(boxes.Moves).toHaveValue(legal); // the texts stay for the next Import
         });
@@ -275,7 +275,7 @@ for (const site of SITES) {
         await newMenu(page, /^Import/);
         await expect(button).toBeEnabled(); // no check of this dialog runs
         await endCheck(page, answer);
-        expect(opened).toEqual([]);
+        expect(opened, "in the dialog open again").toEqual([]);
         await button.click();
         await expect.poll(() => opened.length, { timeout: 120_000 }).toBe(1);
       });

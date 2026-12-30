@@ -16295,9 +16295,9 @@ abscls-4qajt, for four later steps from the review of abscls-xy4mz, and two text
   texts stay in the boxes, and a dialog that opens again can send them at once.
 - **The words of a position's problem:** with a position and moves, each site now says of the position what it says
   with no moves, beside the marked box: "Cyanotype cannot open this position: ...", "Hedge School cannot read the
-  position: ..." and "Mistak cannot open this position: ...". On Cyanotype and Mistak this holds also for a position
-  that no game reaches ("no game can reach it"). A start in the moves' own tag, with no position given, keeps the
-  words of the moves.
+  position: ..." and "Mistak cannot open this position: ...". On Cyanotype and Mistak this now holds also for a
+  position that no game reaches ("no game can reach it"), as it did on Hedge School. A start in the moves' own tag,
+  with no position given, keeps the words of the moves.
 - **One type for the boxes:** `ImportDialog.svelte` takes `ImportBox` of `packages/record/src/record.ts`, so
   `packages/review` lists that package.
 - **The threat's words:** the switch's title and its line in the list of keys take `GameWords.opponent`: "the enemy's
