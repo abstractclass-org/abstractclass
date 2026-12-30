@@ -17,6 +17,7 @@ import { bookAnalysis, bookValues } from "./results.ts";
 import { turnRows } from "./rows.ts";
 import { edgeCount, lossTo, moveLabel, moveLoss } from "./sentences.ts";
 import { TEST_BOOK, files, readJson } from "./testing/testBook.ts";
+import { positionAt } from "../review/testing/position.ts";
 
 const book = await openBook(TEST_BOOK, files());
 const VISITS = book.source.visits;
@@ -28,14 +29,14 @@ const resultOf = async (p: BookPosition) => bookAnalysis(p, VISITS, p.moves[0] ?
 /** The review of a line of book positions, with the book's values at each (`end`: a search's result after the line's
  *  last edge, where the line leaves the book). The positions and the moves hold what the review reads of them. */
 async function reviewOf(line: BookPosition[], edges: string[], end?: Analysis) {
-  const at = (p: BookPosition) => ({ player: playerOf(p.mover), scores: [0, 0], over: false, count: edgeCount(p) });
+  const at = (p: BookPosition) => positionAt({ player: playerOf(p.mover), scores: [0, 0], over: false, count: edgeCount(p) });
   const count = edgeCount(line[0]), after = end ? [{ ...at(line.at(-1)!), count: count + edges.length }] : [];
-  const data = {
+  const data: ReviewData = {
     players: { blue: "Blue", red: "Red" }, result: { blue: 0, red: 0 },
-    moves: edges.map((e, k) => ({ player: moverOf(count + k).player, edge: parseEdge(e) })),
+    moves: edges.map((e, k) => ({ player: moverOf(count + k).player, edge: parseEdge(e), cut: null })),
     positions: [...line.map(at), ...after],
     analysis: [...(await Promise.all(line.map(resultOf))), ...(end ? [end] : [])],
-  } as unknown as ReviewData;
+  };
   return review(data, "lead", 256);
 }
 

@@ -7,14 +7,8 @@ import { emptyBoard } from "../game/tps.ts";
 import { withKomi } from "@abstractclass/analysis/game.ts";
 import { review } from "@abstractclass/analysis/model.ts";
 import { endingText, fmtMargin, lineMovers, numberOf, ownResult, parseMove, positionOf, SIZES, tak,
-         type ReviewData } from "./tak.ts";
-
-/** The engine's fields of a position of 5x5, with the stacks, the flats, the ply and the end that a test gives. */
-const fields = (over: Partial<GamePosition> = {}): GamePosition => ({
-  position: "x5/x5/x5/x5/x5 1 1", size: 5, mover: "white", ply: 0, moveNumber: 1, drawClock: 0, stacks: {},
-  reserves: { white: { stones: 21, capstones: 1 }, black: { stones: 21, capstones: 1 } }, flats: { white: 0, black: 0 },
-  outcome: null, move: null, flattened: null, ...over,
-});
+         type Played, type ReviewData } from "./tak.ts";
+import { fields, positionAt } from "./testing/position.ts";
 
 test("a position: the flat counts are the scores, the plies the count, with the reserves and the mover", () => {
   const p = positionOf(fields({ mover: "black", ply: 3, flats: { white: 2, black: 1 }, stacks: { a1: [["white", "flat"]] },
@@ -85,9 +79,10 @@ test("the record's own results: a road, the flat count, a resignation or time, a
 /** A game's data as endingText reads it: its moves, its positions' counts and ends, its final scores and its ending. */
 function data(moves: number, last: { over: boolean; result?: { winner: 0 | 1 | null; words: string } },
               scores: [number, number], result: string | null, start = 0): ReviewData {
-  const positions = Array.from({ length: moves + 1 }, (_, i) => ({ count: start + i, over: false, ...(i === moves ? last : {}) }));
-  return { moves: Array(moves).fill("a1"), positions, result: { blue: scores[0], red: scores[1] },
-           ending: { result, own: ownResult(result) } } as unknown as ReviewData;
+  const positions = Array.from({ length: moves + 1 }, (_, i) => positionAt({ count: start + i, ...(i === moves ? last : {}) }));
+  const played = positions.slice(1).map((_, i): Played => ({ player: positions[i].player, edge: "a1", flattened: false, covers: false }));
+  return { players: { blue: "White", red: "Black" }, moves: played, positions, analysis: [],
+           result: { blue: scores[0], red: scores[1] }, ending: { result, own: ownResult(result) } };
 }
 
 /** The ending's words, with the end rule that the model gives for the last position. */
@@ -108,10 +103,12 @@ test("the ending: the rules' result, the flat count with the komi, the record's 
 });
 
 /** A game of two moves, 9 flats to 3, with a position for each of `ends`: whether the rules ended the game there. */
-const twoMoves = (result: string, ...ends: boolean[]) => ({
-  players: { blue: "White", red: "Black" }, result: { blue: 9, red: 3 }, moves: [0, 1].map(player => ({ player, edge: null })),
-  positions: ends.map((over, count) => ({ over, count, scores: [9, 3] })), analysis: [], ending: { result, own: ownResult(result) },
-}) as unknown as ReviewData;
+const twoMoves = (result: string, ...ends: boolean[]): ReviewData => ({
+  players: { blue: "White", red: "Black" }, result: { blue: 9, red: 3 },
+  moves: ([0, 1] as const).map(player => ({ player, edge: null, flattened: false, covers: false })),
+  positions: ends.map((over, count) => positionAt({ count, over, scores: [9, 3] })), analysis: [],
+  ending: { result, own: ownResult(result) },
+});
 
 test("the ending agrees with the model's end rule: a record cut short, a resignation or time, the rules' end", () => {
   const words = (data: ReviewData) => endingText(data, review(tak, data, "margin").endedByRules);

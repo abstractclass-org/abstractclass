@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { edgeName, type Edge } from "#lib/engine/notation.ts";
 import { parseRecord } from "#lib/game/record.ts";
 import { annotatedRecord, evalCommand } from "./annotate.ts";
-import { endingText, review, type Analysis, type Candidate, type Move, type Position, type ReviewData } from "./enclosure.ts";
+import { endingText, review, type Analysis, type Candidate, type Move, type ReviewData } from "./enclosure.ts";
+import { positionAt } from "./testing/position.ts";
 
 // Blue's first turn (A), Red's turn of two (B, C), Blue's turn of two (D, E): five edges, six positions.
 const E = (k: number): Edge => [k, 0, k, 1];
@@ -14,8 +15,10 @@ const at = (blueWin: number, lead: number, candidates: Candidate[] = []): Analys
 const moves: Move[] = [[0, A], [1, B], [1, C], [0, D], [0, F]].map(([player, edge]) => ({ player, edge, cut: null }) as Move);
 // Red's turn loses 0.3 of win chance: a Blunder, where the engine's best turn was X then Y.
 const best: Candidate = { edge: X, visits: 300, blueWin: 0.5, line: [X, Y] };
+/** The six positions, each with the start's board. `over`: the rules ended the game at the last. */
+const positions = (over: boolean) => Array.from({ length: 6 }, (_, count) => positionAt({ count, over: over && count === 5 }));
 const data: ReviewData = {
-  players: { blue: "Ann", red: "Ben" }, result: { blue: 10, red: 0 }, moves, positions: Array(6).fill({} as Position),
+  players: { blue: "Ann", red: "Ben" }, result: { blue: 10, red: 0 }, moves, positions: positions(true),
   analysis: [at(0.5, 0), at(0.5, 0, [best]), at(0.7, 30), at(0.8, 40), at(0.85, 45)],
 };
 const R = review(data);
@@ -42,7 +45,7 @@ test("a result that only the Result tag gives is in the annotated record and in 
   const given = (tag: string) => {
     const { tags, result } = parseRecord(`[Result "${tag}"]\n\n1. ${n(A)} 2. ${n(B)} ${n(C)} 3. ${n(D)} ${n(F)}`);
     const text = annotatedRecord({ R, unit: "turn", tags, result });
-    const played = { ...data, positions: Array(6).fill({ over: false } as Position), ending: { result } };
+    const played = { ...data, positions: positions(false), ending: { result } };
     return [/\[Result "(.*)"\]/.exec(text)?.[1], text.trim().split(/\s+/).at(-1), endingText(played, review(played).endedByRules)];
   };
   assert.deepEqual(given("b+R"), ["b+R", "b+R", "Blue won: Red resigned after edge 5"]);
@@ -103,7 +106,7 @@ const hardData: ReviewData = { ...data, analysis: [data.analysis[0], at(0.5, 0, 
 
 test("the complete record by turn, of a game that the rules ended", () => {
   assert.equal(annotatedRecord({
-    R: review({ ...hardData, positions: Array(6).fill({ over: true } as Position) }), unit: "turn",
+    R: review({ ...hardData, positions: positions(true) }), unit: "turn",
     tags: { Blue: "Ann", Red: "Ben", Komi: "7" }, result: "b+30", clocks: ["0:10:00", null, "0:09:58", "0:09:41", "0:09:30"],
     branches: LINES, note: "Reviewed by a site with a network, at least 512 visits a position.", annotator: "A site",
   }), `[Event "?"]
@@ -129,7 +132,7 @@ test("the complete record by edge, of a game that is not over, with a line after
   const after = { [`${n(A)} ${n(B)} ${n(C)} ${n(D)} ${n(F)} ${n(X)}`]: { move: { player: 1, edge: X, cut: null } as Move, analysis: at(0.8, 41), order: 3 },
                   [`${n(A)} ${n(B)} ${n(C)} ${n(D)} ${n(F)} ${n(X)} ${n(Y)}`]: { move: { player: 1, edge: Y, cut: null } as Move, order: 4 } };
   assert.equal(annotatedRecord({
-    R: review({ ...hardData, positions: Array(6).fill({ over: false } as Position) }), unit: "edge", tags: {}, result: null,
+    R: review({ ...hardData, positions: positions(false) }), unit: "edge", tags: {}, result: null,
     branches: { ...LINES, ...after },
   }), `[Event "?"]
 [Site "?"]

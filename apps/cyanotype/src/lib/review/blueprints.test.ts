@@ -4,13 +4,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { review } from "@abstractclass/analysis/model.ts";
-import { blueprints, endingText, fmtMargin, markedMoves, type ReviewData } from "./blueprints.ts";
+import { blueprints, endingText, fmtMargin, markedMoves, type Played, type ReviewData } from "./blueprints.ts";
+import { positionAt } from "./testing/position.ts";
 
 test("a game's outcome: by the scores when the rules ended it, else as its record says", () => {
-  const game = (over: boolean, blue: number, red: number, result: string | null) => ({
-    players: { blue: "Blue", red: "Red" }, result: { blue, red }, moves: [{}, {}],
-    positions: [{ over: false }, { over: false }, { over }], analysis: [], ending: { result },
-  }) as unknown as ReviewData;
+  const game = (over: boolean, blue: number, red: number, result: string | null): ReviewData => ({
+    players: { blue: "Blue", red: "Red" }, result: { blue, red }, moves: [{} as Played, {} as Played],
+    positions: [false, false, over].map((over, count) => positionAt({ count, over })), analysis: [], ending: { result },
+  });
   const words = (over: boolean, blue: number, red: number, result: string | null) => endingText(game(over, blue, red, result), over);
   assert.equal(words(true, 1730, 1000, "b+730"), "Blue won by 730");
   assert.equal(words(true, 2024, 4048, "r+2024"), "Red won by 2,024");
@@ -28,10 +29,11 @@ test("a game's outcome: by the scores when the rules ended it, else as its recor
 });
 
 /** A game of two moves, Blue 9 and Red 3, with a position for each of `ends`: whether the rules ended the game there. */
-const twoMoves = (result: string, ...ends: boolean[]) => ({
-  players: { blue: "Blue", red: "Red" }, result: { blue: 9, red: 3 }, moves: [0, 1].map(player => ({ player, edge: null })),
-  positions: ends.map(over => ({ over, scores: [9, 3] })), analysis: [], ending: { result },
-}) as unknown as ReviewData;
+const twoMoves = (result: string, ...ends: boolean[]): ReviewData => ({
+  players: { blue: "Blue", red: "Red" }, result: { blue: 9, red: 3 },
+  moves: [0, 1].map(player => ({ player, edge: null }) as unknown as Played),
+  positions: ends.map((over, count) => positionAt({ count, over, scores: [9, 3] })), analysis: [], ending: { result },
+});
 
 test("the outcome's words agree with the model's end rule: a record cut short, a resignation, time, the rules' end", () => {
   const words = (data: ReviewData) => endingText(data, review(blueprints, data).endedByRules);

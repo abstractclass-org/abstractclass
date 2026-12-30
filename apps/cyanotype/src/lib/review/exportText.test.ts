@@ -16,7 +16,8 @@ import type { GamePosition } from "../board/described.ts";
 import { parseMove, type Move } from "../game/notation.ts";
 import { parseRecord } from "../game/record.ts";
 import { loadGame, saveGame } from "../game/store.ts";
-import { blueprints, type Played, type Position } from "./blueprints.ts";
+import { blueprints, type Played } from "./blueprints.ts";
+import { positionAt } from "./testing/position.ts";
 
 memoryDb(); // the browser's store
 const { annotatedFromStore, annotatedText } = await import("./exportText.ts");
@@ -32,7 +33,8 @@ test("the annotated record holds the record's tags, clocks and result, the netwo
   const record = parseRecord(RECORD);
   const at = (blueWin: number, visits: number): Analysis<Move> => ({ blueWin, visits, lead: 0, spread: 100, candidates: [] });
   const R = review(blueprints, {
-    players: { blue: "Ann", red: "Ben" }, result: { blue: 0, red: 3 }, positions: Array(4).fill({ over: true } as Position),
+    players: { blue: "Ann", red: "Ben" }, result: { blue: 0, red: 3 },
+    positions: Array.from({ length: 4 }, (_, count) => positionAt({ count, over: count === 3 })),
     moves: record.moves.map((name, i) => ({ player: i ? 1 : 0, edge: parseMove(name), did: { captured: {}, points: 0 } }) as unknown as Played),
     analysis: [at(0.5, 512), at(0.5, 256), at(0.5, 512), at(0.5, 32)],
   });

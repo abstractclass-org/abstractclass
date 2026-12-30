@@ -8,11 +8,12 @@ import { hexKey } from "../board/hex.ts";
 import { afterKey, blueprints, handAfter, type Position } from "./blueprints.ts";
 import type { Move } from "../game/notation.ts";
 import { hexAtStart, kindOf, startOf, turnAtStart } from "./learnHints.ts";
+import { positionAt } from "./testing/position.ts";
 
 // Blueprint 1 is a star with a plain cell beside it. Moving the star over the plain cell (STAR) makes the star the anchor
 // again, so the plain cell goes from 1,0 to -1,1 in the frame after it.
 const HAND: Hand = [{ "0,0": "star", "1,0": "plain" }, { "0,0": "plain", "1,0": "plain", "0,1": "wall" }, { "0,0": "plain" }];
-const AT = { player: 1, blueprints: [[{}, {}, {}], HAND] } as unknown as Position;
+const AT = positionAt({ count: 1, blueprints: [[{}, {}, {}], HAND] }); // Red to move
 const move = (name: string): Move => blueprints.parseMove(name);
 const STAR = move("1:0,0>1:2,-1"), PLACE = move("2@3,-1");
 /** The position with the player's hand after the moves. */

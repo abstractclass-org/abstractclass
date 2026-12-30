@@ -8,7 +8,8 @@ import { review, type Analysis } from "@abstractclass/analysis/model.ts";
 import { parseRecord } from "../game/record.ts";
 import { annotatedRecord } from "./annotate.ts";
 import { annotatedText, ptnNinjaPage } from "./exportText.ts";
-import { tak, type Played, type Position, type ReviewData } from "./tak.ts";
+import { tak, type Played, type ReviewData } from "./tak.ts";
+import { positionAt } from "./testing/position.ts";
 
 const RECORD = parseRecord('[Player1 "Ann"]\n[Player2 "Ben"]\n[Size "5"]\n[Komi "2"]\n\n1. a1 e5\n2. Cc3 Sc4\n3. c3+* d2 0-R\n');
 // The move that flattens a wall here covers Black's piece
@@ -20,7 +21,7 @@ const at = (blueWin: number, line: string[] = []): Analysis<string> =>
 const dataOf = (over: boolean): ReviewData => ({
   players: { blue: "Ann", red: "Ben" }, result: { blue: 0, red: 1 },
   moves: RECORD.moves.map((name, i) => played(i, name, i === 4)),
-  positions: Array.from({ length: 7 }, (_, count) => ({ over: over && count === 6, count, player: count % 2 }) as unknown as Position),
+  positions: Array.from({ length: 7 }, (_, count) => positionAt({ count, over: over && count === 6 })),
   analysis: [at(0.5), at(0.5), at(0.5), at(0.5, ["b2", "b3"]), at(0.9, ["c3+"]), at(0.9, ["d2"]), at(0.4)],
 });
 const BRANCHES = { "a1 e5 Cc3 b2": { move: played(3, "b2"), analysis: at(0.55, ["b3"]), order: 0 } };

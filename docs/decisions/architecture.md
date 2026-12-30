@@ -1393,3 +1393,18 @@ push since abscls-3yt3.96.
   `--ignore-missing`, and one `git rev-list` ends the look at a release.
 - **Checked** on Windows, not on GitHub's Linux: 51, 129 and 102 checks of the three test files passed. With the walk
   taken out of pre-push, 51 of the 102 failed.
+
+### A unit test's position is a whole one (2026-12-30)
+
+abscls-l05f.51. On 2026-12-24 a rule of Cyanotype began to read the mover's hand. Three cases of `annotate.test.ts`
+stood on `{ over: true } as Position`, with no hand. The type checks passed, the cases threw, and merge run 51385007582
+failed.
+
+- **One helper for each site.** `positionAt` in `src/lib/review/testing/position.ts` gives the site's own start position
+  with the fields that a case sets. A field that `Position` gains is an error of the type check in that file.
+- **The check.** `scripts/position-casts.test.mjs` refuses a cast to `Position` or `ReviewData` in a test file. Its list
+  names the two casts that are meant. It does not see a cast to another type, such as `as never`.
+- **Played over the history,** the rule finds 53 added casts in 25 commits, and none in the commits of the last 20
+  issues.
+- **The trial:** with a rule that reads the mover's hand, the cases on the helper passed. Three cases of
+  `annotate.test.ts` from before the repair threw, as on 2026-12-24.

@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import type { Edge } from "#lib/engine/notation.ts";
 import { chartMarks, complexity, distinctCandidates, earlierIndex, enclosure, endingText, onlyJudged, equalDepth, keepsGain, likelyMoves, judgeBranchEdge, onlyMove,
          otherCandidate, review, roundTogether, rankOf, sameMove, secondChoice, shortNote, shownCandidates, trustedLine, twinsOf, turnCost,
-         startPoint, valuesAfter, type Analysis, type Candidate, type Move, type Position, type ReviewData, type Unit } from "./enclosure.ts";
+         startPoint, valuesAfter, type Analysis, type Candidate, type Move, type ReviewData, type Unit } from "./enclosure.ts";
+import { positionAt } from "./testing/position.ts";
 import { accuracyWeight } from "@abstractclass/analysis/labels.ts";
 
 const edges = (n: number): Edge[] => Array.from({ length: n }, (_, k): Edge => [k, 0, k, 1]);
@@ -68,9 +69,9 @@ test("a Great's confirmation is as deep as the position it is compared with, by 
 });
 
 test("the values after a position: the result where the game ends, else its analysis with enough visits", () => {
-  const p = { scores: [100, 90], over: true } as unknown as Position;
+  const p = positionAt({ scores: [100, 90], over: true });
   assert.deepEqual(valuesAfter(p, undefined), { blueWin: 1, blueScore: 10 });
-  const q = { scores: [0, 0], over: false } as unknown as Position;
+  const q = positionAt({ scores: [0, 0], over: false });
   assert.equal(valuesAfter(q, { blueWin: 0.5, visits: 32, candidates: [] }, "lead", 256), undefined);
 });
 
@@ -81,8 +82,8 @@ const at = (blueWin: number, lead: number, candidates: Candidate[] = []): Analys
 const cand = (edge: Edge, blueWin: number, line: Edge[] = [edge]): Candidate => ({ edge, visits: 100, blueWin, line });
 function game(red: [Edge, Edge], analysis: (Analysis | undefined)[], extra: Partial<ReviewData> = {}): ReviewData {
   const moves: Move[] = [[0, A], [1, red[0]], [1, red[1]], [0, D], [0, E]].map(([player, edge]) => ({ player, edge, cut: null }) as Move);
-  return { players: { blue: "b", red: "r" }, result: { blue: 10, red: 0 }, moves, positions: Array(6).fill({} as Position),
-           analysis, ...extra };
+  return { players: { blue: "b", red: "r" }, result: { blue: 10, red: 0 }, moves,
+           positions: Array.from({ length: 6 }, (_, count) => positionAt({ count, over: count === 5 })), analysis, ...extra };
 }
 
 test("a turn's loss comes from its two ends, so the search between them cancels", () => {
@@ -107,7 +108,7 @@ test("labels read the engine's win chance, and the loss in the lead does not lab
   assert.ok(Math.abs(R.turns[1].loss - 0.3) < 1e-12);
   assert.equal(R.turns[1].label, "blunder");
   // The values after a position give the engine's chance.
-  const q = { scores: [0, 0], over: false } as unknown as Position;
+  const q = positionAt({ scores: [0, 0], over: false });
   assert.equal(valuesAfter(q, at(0.8, 5))!.blueWin, 0.8);
 });
 
@@ -206,7 +207,8 @@ test("the charts mark every labelled turn or edge that the move list shows, for 
   // Inaccuracy, and Red's keep it. The first is the game's first turn: the opening is not skipped.
   const moves = Array.from({ length: 20 }, (_, i) => ({ player: i % 2, edge: edges(20)[i], cut: null }) as Move);
   const win = (i: number) => 0.9 - 0.06 * Math.ceil(i / 2);
-  const R = review({ players: { blue: "b", red: "r" }, result: { blue: 0, red: 10 }, moves, positions: Array(21).fill({} as Position),
+  const R = review({ players: { blue: "b", red: "r" }, result: { blue: 0, red: 10 }, moves,
+                     positions: Array.from({ length: 21 }, (_, count) => positionAt({ count, over: count === 20 })),
                      analysis: Array.from({ length: 21 }, (_, i) => at(win(i), 0)) });
   const blues = Array.from({ length: 10 }, (_, k) => ({ index: 2 * k, label: "inaccuracy" }));
   assert.deepEqual([chartMarks(R, "turn", () => true), chartMarks(R, "edge", () => true)], [blues, blues]);
@@ -305,7 +307,7 @@ test("ranks count distinct moves: a twin shares its move's rank, and comes with 
 });
 
 test("a line that stops before the game's end (an unfinished game, the Analysis board): its end is searched, not scored", () => {
-  const open = { scores: [0, 0], over: false } as unknown as Position;
+  const open = positionAt({ scores: [0, 0], over: false });
   const values = [at(0.5, 0), at(0.5, 0), at(0.5, 0), at(0.5, 0), at(0.5, 0), at(0.2, -40)];
   const R = review(game([B, C], values, { positions: Array(6).fill(open) }));
   assert.equal(R.blueWin[5], 0.2); // the search, not the result's 1
@@ -327,7 +329,7 @@ test("the Analysis board labels only the moves the player asked to evaluate (des
 });
 
 test("a game's outcome: by the scores when the rules ended it, else as its record says", () => {
-  const pos = (over: boolean) => ({ over } as Position);
+  const pos = (over: boolean) => positionAt({ over });
   const game = (over: boolean, blue: number, red: number, result: string | null): ReviewData => ({
     players: { blue: "Blue", red: "Red" }, result: { blue, red }, moves: [{} as Move, {} as Move],
     positions: [pos(false), pos(false), pos(over)], analysis: [], ending: { result },
@@ -369,7 +371,7 @@ test("Enclosure gives no key of the position after a move: each edge gives a pos
 const twoMoves = (result: string, ...ends: boolean[]): ReviewData => ({
   players: { blue: "Blue", red: "Red" }, result: { blue: 9, red: 3 },
   moves: [0, 1].map(player => ({ player, edge: null, cut: null }) as unknown as Move),
-  positions: ends.map(over => ({ over, scores: [9, 3] }) as unknown as Position), analysis: [], ending: { result },
+  positions: ends.map((over, count) => positionAt({ count, over, scores: [9, 3] })), analysis: [], ending: { result },
 });
 
 test("the outcome's words agree with the model's end rule: a record cut short, a resignation, a forfeit, the rules' end", () => {

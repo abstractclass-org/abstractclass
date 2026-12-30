@@ -4,7 +4,8 @@ import { distinctCandidates, judgeBranchMove, judgeTurn, otherCandidate, rankOf,
          type Analysis } from "@abstractclass/analysis/model.ts";
 import { judgeTry, type Moment } from "@abstractclass/analysis/learn.ts";
 import { sameNodes, sharedLength } from "@abstractclass/analysis/tree.ts";
-import { afterKey, blueprints, handAfter, shortNote, type Blueprints, type MoveReview, type Position } from "./blueprints.ts";
+import { afterKey, blueprints, handAfter, shortNote, type Blueprints, type MoveReview } from "./blueprints.ts";
+import { positionAt } from "./testing/position.ts";
 import type { Hand } from "../board/position.ts";
 import type { Move } from "../game/notation.ts";
 
@@ -26,7 +27,7 @@ const RED: Hand = [
     "0,4": "plain", "1,1": "wall", "1,2": "star", "2,2": "plain", "3,1": "plain" },
   { "-1,1": "plain", "-1,2": "plain", "0,0": "plain", "0,1": "star", "0,2": "plain", "1,0": "plain", "1,1": "plain" },
 ];
-const AT_83 = { player: 0, blueprints: [BLUE, RED] } as unknown as Position;
+const AT_83 = positionAt({ count: 83, blueprints: [BLUE, RED] });
 const move = (name: string) => blueprints.parseMove(name);
 const STAR = "1:0,0>1:2,-1", PLAIN = "1:1,0>1:-1,1", OTHER = "1:0,0>1:1,-1"; // OTHER: the plain cell below the star
 
@@ -50,11 +51,11 @@ test("two edits that give one hand have one key, and an edit that gives another 
   // The other player's hand is not the mover's: the same edit from Red's hand gives another position
   assert.notEqual(afterKey(move(STAR), { player: 1, blueprints: [BLUE, RED] }), afterKey(move(STAR), AT_83));
   // At the start, blueprints 1 and 3 are equal: placed on one anchor hex, they give one position, and blueprint 2 another
-  const start = { player: 0, blueprints: [[BLUE[2], BLUE[1], BLUE[2]], RED] } as unknown as Position;
+  const start = positionAt({ blueprints: [[BLUE[2], BLUE[1], BLUE[2]], RED] });
   assert.equal(afterKey(move("1@-1,-4"), start), afterKey(move("3@-1,-4"), start));
   assert.notEqual(afterKey(move("1@-1,-4"), start), afterKey(move("2@-1,-4"), start));
   // A move that the hand cannot make keeps its name: an empty blueprint's two placements are two moves
-  const empty = { player: 0, blueprints: [[{}, {}, {}], RED] } as unknown as Position;
+  const empty = positionAt({ blueprints: [[{}, {}, {}], RED] });
   assert.notEqual(afterKey(move("1@-1,-4"), empty), afterKey(move("1@0,-4"), empty));
 });
 

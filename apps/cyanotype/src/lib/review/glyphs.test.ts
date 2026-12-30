@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { nameSize } from "@abstractclass/review/nameSize.ts";
 import { parseMove } from "../game/notation.ts";
 import type { Hand, Kind } from "../board/position.ts";
-import { asPlayed, glyphOf, playedText, shortNote, turnShortNote, type GlyphPart, type MoveReview, type Played, type Position,
-         type Step, type TurnReview } from "./blueprints.ts";
+import { asPlayed, glyphOf, playedText, shortNote, turnShortNote, type GlyphPart, type MoveReview, type Played, type Step,
+         type TurnReview } from "./blueprints.ts";
 import { NAME_LEAST } from "./table.ts";
+import { positionAt } from "./testing/position.ts";
 
 // The display setting `notation`: a move in its text (playedText) and in its glyphs (glyphOf, which MoveLabel.svelte
 // draws), from moves of the review's test game (fixtures/stampduty.txt, turns 1 to 4). And the candidates' table's
@@ -58,7 +59,7 @@ test("a candidate has no capture mark, in either form", () => {
 });
 
 test("a note's moves are moves played, which the lists write by the setting", () => {
-  const before = { player: 0, blueprints: [EMPTY, EMPTY], stars: [0, 0] } as unknown as Position;
+  const before = positionAt({ blueprints: [EMPTY, EMPTY] });
   const e = { label: "mistake", player: 0, edge: parseMove("2@1,-5"), best: { edge: parseMove("2@6,-5") } } as unknown as MoveReview;
   const note = shortNote(e, before);
   assert.ok(Array.isArray(note));
@@ -75,7 +76,7 @@ test("a note's moves are moves played, which the lists write by the setting", ()
 
 test("a turn note's second edit has its cell only where the hands before it are known", () => {
   // Blue's hand at the turn's start: a star at 1:-1,1 and a wall at 1:0,2
-  const before = { player: 0, blueprints: [[{ "-1,1": "star", "0,2": "wall" }, {}, {}], EMPTY], stars: [0, 0] } as unknown as Position;
+  const before = positionAt({ blueprints: [[{ "-1,1": "star", "0,2": "wall" }, {}, {}], EMPTY] });
   const note = (best: string[]) => {
     const t = { label: "mistake", player: 0, edges: [], best: best.map(parseMove) } as unknown as TurnReview;
     return (turnShortNote(t, before) as (string | Played)[]).filter(p => typeof p !== "string").map(p => glyphOf(p as Played)[0]);

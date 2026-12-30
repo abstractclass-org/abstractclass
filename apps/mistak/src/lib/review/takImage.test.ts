@@ -4,13 +4,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { lineImageName } from "@abstractclass/review/boardImage.ts";
 import { FILE_WORDS, imageCaption, reserveText } from "./takImage.ts";
-import type { Position } from "./tak.ts";
+import { positionAt } from "./testing/position.ts";
 
 // `flats`: the flats on top. The scores hold a komi of 2 for Black, which the caption leaves out.
-const at = (count: number, flats: [number, number], over = false) => ({
-  count, flats, scores: [flats[0], flats[1] + 2], over, player: (count % 2) as 0 | 1,
+const at = (count: number, flats: [number, number], over = false) => positionAt({
+  count, flats, scores: [flats[0], flats[1] + 2], over,
   reserves: [{ stones: 18, capstones: 1 }, { stones: 1, capstones: 0 }],
-}) as unknown as Position;
+});
 
 test("a player's reserve in words", () => {
   assert.equal(reserveText(at(0, [0, 0]), 0), "18 stones and 1 capstone");
