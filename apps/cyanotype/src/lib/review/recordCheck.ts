@@ -92,10 +92,10 @@ const failed = (e: unknown): never => { throw inSiteWords(e, ENGINE_NAME); };
 export const manifestToLoad = (load?: Promise<Manifest | null>): Promise<Manifest> => neededManifest(load).catch(failed);
 
 /** The first move of `moves` that the engine refuses, counted from 0, or null when it refuses none. The engine's
- *  refusal does not give the move's number in a field, and its message is for the engine's users, so the site does
- *  not read it (refusedMove's `at`): the engine plays the moves up to each move, and the shortest run that it refuses
- *  ends with that move. A run that holds a refused move is refused, so a binary search finds it: about 7 runs for 120
- *  moves. */
+ *  refusal does not give the move's number in a field, and its message is for the engine's users, so Cyanotype takes
+ *  from refusedMove only that a move is refused, not its number `at`. The engine plays the moves up to each move, and
+ *  the shortest run that it refuses ends with that move. A run that holds a refused move is refused, so a binary search
+ *  finds it: about 7 runs for 120 moves. */
 async function firstRefused(rules: Rules, moves: string[], start?: string): Promise<number | null> {
   const refused = (n: number): Promise<boolean> => rules.describeGame(moves.slice(0, n), start).then(() => false, e => {
     if (!refusedMove(e)) throw e;

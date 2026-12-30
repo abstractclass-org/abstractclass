@@ -17844,11 +17844,10 @@ abscls-3ta1w, for three later steps from the review of abscls-bvkgn. No page cha
   is for the engine's users.
 - **`uncheckedFailure`** is the new name of `keptFailure` in `boardOpens` and in the three Analysis pages. It holds the
   engine's failure in the check of the kept board's start, or of the main line of a link or a file.
-- **A rare gap stays.** The engine fails in the main line's check and then works as the board loads, and that line does
-  hold a refused move. The page asks "Replace your analysis?" and opens the board cut short, with the notice for a
-  variation. A refusal after the load would need the kept board again, with its own start and komi, after the analysis
-  is made from the link's. That is a second opening on each of the three pages, for a damaged link and a passing failure
-  at once.
+- **A rare gap stays.** It needs two things at once: a main line that holds a refused move, and an engine that fails in
+  that line's check and then works as the board loads. The page then asks "Replace your analysis?" and opens the board
+  cut short, with the notice for a variation. A refusal after the load would need the kept board again, with its own
+  start and komi, after the analysis is made from the link's. That is a second opening on each of the three pages.
 
 ### The book's numbers on both edges of a mirror pair (2026-12-30)
 
