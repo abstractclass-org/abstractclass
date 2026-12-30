@@ -10,8 +10,10 @@
 // (design 33, "The komi"). The review's refusal of a game from a set-up start is in cyanotype-games.spec.ts. The
 // board's engine is off, so nothing searches: the engine's rules check what comes in. The positions are StampDuty's
 // own (the lab's games, apps/cyanotype/src/lib/board/fixtures.json), and each move is one of the engine's legal moves
-// there. Each test opens a fresh browser context, so its store starts empty. The tests skip, with a message, when the
-// preview has no engine files. Run: npx playwright test tests/cyanotype-editor.spec.ts, with CYANOTYPE_BASE_URL.
+// there. The Import names a move that the rules refuse, and leaves the board as it was. Each test opens a fresh browser
+// context, so its store starts empty. The tests skip, with a message, when the preview has no engine files. Run:
+// npx playwright test tests/cyanotype-editor.spec.ts, with CYANOTYPE_BASE_URL.
+import { ILLEGAL, ILLEGAL_MOVE } from "./cyanotype-review.ts";
 import { expect, test, type Page } from "./page-log.ts";
 import { readFileSync } from "node:fs";
 import { boardLink } from "../../cyanotype/src/lib/game/board.ts";
@@ -297,6 +299,29 @@ test("the Import: a position and the moves from it, then a position alone", asyn
   await dialog.getByRole("button", { name: "Import" }).click();
   await page.getByRole("button", { name: "Replace it" }).click({ timeout: 120_000 });
   await expectBoard(page, { start: writePosition(fixtures.find(f => f.name === "A capture")!.position), main: [] });
+});
+
+test("the Import of moves that the rules refuse: the dialog names the move and its turn, and the board stays", async ({ page }) => {
+  // The player's own analysis, another game, at its 4th move
+  const moves = page.locator(".movelist .mv");
+  await page.goto(at(`/analysis#${new URLSearchParams({ record: middle.moves.join(" "), at: "4" })}`));
+  await expectBoard(page, { main: middle.moves });
+  await expect(moves.nth(3)).toHaveClass(/\bhere\b/, { timeout: 120_000 });
+  const errors: string[] = [];
+  page.on("pageerror", e => errors.push(String(e)));
+  await newMenu(page, /Import a position or moves/);
+  const dialog = page.getByRole("dialog", { name: "Import a position or moves" });
+  await dialog.getByLabel("Moves").fill(ILLEGAL);
+  await dialog.getByRole("button", { name: "Import" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText(`Cyanotype cannot open these moves: ${ILLEGAL_MOVE}`, { timeout: 120_000 });
+  // The dialog stays open with the pasted moves, over the board as it was
+  await expect(dialog.getByLabel("Moves")).toHaveValue(ILLEGAL);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(moves).toHaveCount(middle.moves.length);
+  await expect(moves.nth(3)).toHaveClass(/\bhere\b/);
+  await expectBoard(page, { main: middle.moves });
+  expect(errors).toEqual([]);
 });
 
 test("a link's record with no `at` opens at the start, and one with `at` at its place, as on Hedge School", async ({ page }) => {

@@ -10,8 +10,8 @@
 // An engine whose manifest answers 404 did not start: each of these ways in says so, and keeps no game (abscls-0rncw).
 // The Review tab's loads of saved work with such a manifest are in load-failure.spec.ts.
 // The other side of the check is here too: a record that the engine's rules refuse, in the Review tab's box, on the
-// import page and in the Analysis board's Import. The page names the edge and its turn (abscls-3cjgp). A review file's
-// is in review-file.spec.ts, and Practice's in practice-start.spec.ts.
+// import page, in the Analysis board's Import and in a link to that board. The page names the edge and its turn
+// (abscls-3cjgp). A review file's is in review-file.spec.ts, and Practice's in practice-start.spec.ts.
 // Practice checks a start brought on its own rules worker: a failure there stops the page with the line for an engine
 // that did not start, as any failure of the page's engine does (@abstractclass/practice's PracticePage.mount). A visitor
 // who leaves Practice for another page of the site ends its engine: that is no failure, and nothing starts after. Run:
@@ -19,7 +19,7 @@
 import { expect, test, type Page } from "./page-log.ts";
 import { CONSENT_KEY, ENGINE_KEY, PRACTICE_GAME_KEY } from "../src/lib/keys.ts";
 import { keepBefore } from "./keep-before.ts";
-import { boardMoves, failFirstDescribe, failFirstGame, failNextGame, trapped } from "./keep-board.ts";
+import { boardMoves, expectBoard, failFirstDescribe, failFirstGame, failNextGame, trapped } from "./keep-board.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
 import { expectNothingKept } from "./not-kept.ts";
 import { fileInput, openReviewFile } from "./review-file.ts";
@@ -298,6 +298,32 @@ for (const [start, position, refused] of [["the usual start", "", [CUTS_NOTHING,
       await expect(dialog.getByRole("alert")).toHaveText(why, { timeout: 60_000 });
     }
     await expect(boardMoves(page)).toHaveCount(0);
+  });
+}
+
+for (const [what, { record, why }] of [["a cut mark on an edge that cuts nothing", CUTS_NOTHING],
+                                       ["an illegal edge", ILLEGAL]] as const) {
+  test(`a link's record with ${what}: the notice names the edge and its turn, and the board kept here stays`, async ({ page }) => {
+    // The player's own analysis, another game, after its 2nd edge
+    const own = ["D10-G10", "N11-Q10", "L10-N11"], alert = page.getByRole("alert");
+    await page.goto(address({ record: RECORD, at: "2" }));
+    await expectBoard(page, { main: own });
+    await expect(boardMoves(page).nth(1)).toHaveClass(/\bhere\b/, { timeout: 60_000 });
+    await expect(alert).toHaveCount(0);
+    const errors: string[] = [];
+    page.on("pageerror", e => errors.push(String(e)));
+    await page.goto("about:blank"); // else the link changes only the address's hash, and the board does not read it
+    await page.goto(address({ record, at: "4" }));
+    await expect(alert).toHaveText(`The Analysis board cannot import this record: ${why} ${HERE}`, { timeout: 60_000 });
+    // The kept board is on screen at its kept place, with no question, and the record has left the address
+    await expect(boardMoves(page)).toHaveCount(own.length, { timeout: 60_000 });
+    await expect(boardMoves(page).nth(1)).toHaveClass(/\bhere\b/);
+    await expect(page.getByRole("dialog", { name: "Replace your analysis?" })).toHaveCount(0);
+    expect(new URL(page.url()).hash).toBe("");
+    await expectBoard(page, { main: own });
+    await expect.poll(() => importFailed(page), { timeout: 30_000 })
+      .toEqual([{ import_to: "analysis", import_source: "site_link", import_failure: "rejected" }]);
+    expect(errors).toEqual([]);
   });
 }
 
