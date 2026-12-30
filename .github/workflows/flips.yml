@@ -1,6 +1,8 @@
 # A flips table on GitHub's runner: the proof that a browser case fails when its cure is taken back (scripts/flips.mjs).
+# A run of the table with no `case` is a whole spec, for the specs that a review names.
 # Start it with scripts/flips-github.mjs, which sends the table, waits for the run and prints its result:
 #   node scripts/flips-github.mjs TABLE --commit REV
+#   node scripts/flips-github.mjs --specs a.spec.ts,b.spec.ts --commit REV
 # The flips.mjs that runs is the one of the branch that the run starts on. The code under test is the commit's.
 # It is a workflow of its own, not a job of tests.yml: GitHub lists a job that an `if` leaves out as skipped, and a run
 # of Tests has to show its own jobs and no other. So no run of this file is a run of Tests.
@@ -51,15 +53,41 @@ jobs:
         with:
           node-version-file: .node-version
           cache: npm
-      # The browser of the commit's own Playwright. flips.mjs runs npm ci, the engines' steps and the builds itself.
-      - name: Install the commit's Chromium
+      # The browsers of the commit's own Playwright. flips.mjs runs npm ci, the engines' steps and the builds itself.
+      # WebKit needs about 160 system packages, so it comes only for a whole spec (a run with no `case`) that has the
+      # project webkit in the commit's playwright.config.ts. When sed finds no pattern there, the empty one fits every
+      # whole spec: WebKit then comes when nothing needs it, and is never missing.
+      - name: Find the commit's Playwright and the browsers that the table needs
+        env:
+          TABLE: ${{ inputs.table }}
         run: |
           version=$(git show "$COMMIT:package-lock.json" |
             jq -er '.packages["node_modules/@playwright/test"].version')
-          npx --yes "playwright@$version" install --with-deps --only-shell chromium
+          pattern=$(git show "$COMMIT:apps/hedgeschool/playwright.config.ts" |
+            sed -n 's|.*name: "webkit", testMatch: /\(.*\)/,.*|\1|p')
+          webkit=$(jq -r --arg pattern "$pattern" \
+            'if any(.[]; (has("case") | not) and (.spec | test($pattern))) then "webkit" else "" end' <<< "$TABLE")
+          { echo "PLAYWRIGHT=playwright@$version"; echo "WEBKIT=$webkit"; } >> "$GITHUB_ENV"
+      # The install has two tries, as in the job test of tests.yml, whose comments give the reasons and the times. Two
+      # things differ, as no npm ci has run here: npx fetches the commit's Playwright, and the first pkill also ends an
+      # npx that still fetches it. The second try's limit is that of the job test, or with WebKit that of test-webkit.
+      - name: Install the browsers and their system packages
+        id: install
+        continue-on-error: true
+        timeout-minutes: 4
+        run: npx --yes "$PLAYWRIGHT" install --with-deps --only-shell chromium $WEBKIT
+      - name: Install the browsers and their system packages, second try
+        if: steps.install.outcome == 'failure'
+        timeout-minutes: ${{ env.WEBKIT && 25 || 10 }}
+        run: |
+          pkill -f 'playwright(@[^ ]+)? install' || true
+          while sudo pkill -x 'apt-get|dpkg'; do sleep 1; done
+          sudo dpkg --configure -a
+          sudo sed -i '/priority:1$/d' /etc/apt/apt-mirrors.txt
+          npx --yes "$PLAYWRIGHT" install --with-deps --only-shell chromium $WEBKIT
       # CI is empty: with CI set, playwright.config.ts stops a run in which a site has no address, and flips.mjs gives
       # none to a site that the table does not name. A case that skips itself is still no pass: flips.mjs takes only a
-      # case that passed or failed.
+      # case that passed or failed. For a whole spec, flips.mjs sets CI itself, as the Tests workflow has it.
       # The log shows this step's environment, and flips-github.mjs reads there which table the run had.
       - name: The table
         env:

@@ -219,6 +219,29 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   took 2 to 3 seconds in one table (abscls-0yol). `minutes` is the limit of one repeat. A repeat that passes it, or the
   case's own limit (`test.setTimeout`), ends the repeats of its run, and the line says how many were not run. GitHub's
   job ends at 75 minutes, and a table that is cut there has no result. So give a slow case fewer repeats.
+- **The specs that a review names:** run them on GitHub before the merge run, which takes about an hour. A reading of a
+  spec does not show that it passes. Push the branch first. REV is its commit:
+
+  ```sh
+  node scripts/flips-github.mjs --specs review-walk.spec.ts,cyanotype-import.spec.ts --commit REV
+  ```
+
+  Each spec runs whole on one runner, with the previews of all sites and with `CI` set, as in the Tests workflow. A spec
+  that `playwright.config.ts` gives the project `webkit` runs in WebKit too. The line of a spec gives its passed, failed
+  and skipped cases and its time. The lines after it name each red case, with the first lines of its error, and the
+  reason of each skip. PASS means that each case of each spec passed. A skipped case makes a FAIL, as it tests nothing.
+
+  The call can have a table too: `TABLE --specs ...`. A whole spec is a run of the table with no `case`, so a table can
+  also hold one with `edits`. `--only` chooses from the table alone. These are refused before the start:
+  - a name that is no spec at REV
+  - more than 20 specs, which can take as long as a part of the Tests run
+  - `layout.spec.ts`, which is a part of the Tests run by itself (42 minutes)
+  - a spec with cases for the partners' test builds (`load-failure.spec.ts` and `partner-keep-failure.spec.ts`). Only
+    the Tests workflow makes these builds. A table's run can name one other case of such a spec.
+- **The box of an SVG in an SVG:** in Chromium, `getBoundingClientRect()` of an `<svg>` inside an `<svg>` gives the box
+  of its content, and not of its `width` and `height`. The box also holds what `overflow="hidden"` cuts off. In
+  Chromium 153, an inner `<svg>` of 50 by 50 with a `<rect>` of 120 by 30 gave 120 by 30, and an empty one 0 by 0. So
+  a change of what is drawn in it can move a check that measures it.
 - **A layout in Linux's font (DejaVu Sans):** the Tests workflow runs on Linux, where `system-ui` is DejaVu Sans. It is
   much wider than Windows' Segoe UI: a row that fits here can wrap in CI (abscls-s36t, "The header keeps its height,
   in Linux's font too" in `docs/decisions/product.md`). To measure a page in DejaVu Sans on this machine:

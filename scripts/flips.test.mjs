@@ -10,7 +10,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
-import { chosenRuns, edited, endAll, lookAhead, removeTree, tableFault, tally, verdict } from "./flips.mjs";
+import {
+  chosenRuns, edited, endAll, lookAhead, removeTree, specVerdict, tableFault, tally, verdict,
+} from "./flips.mjs";
 
 const RUNNER = join(import.meta.dirname, "flips.mjs");
 const RUN = {
@@ -62,6 +64,20 @@ test("a table's faults are each refused with their reason", () => {
   for (const file of ["../a.ts", "apps/../../a.ts", "/a.ts", "C:/a.ts", "apps\\a.ts"]) {
     assert.match(fault({ edits: [{ file, text: "x", to: "" }] }), /not a path from the root/, file);
   }
+});
+
+test("a run with no case is a whole spec: it must pass, once, with each site", () => {
+  const whole = { name: "a.spec.ts", sites: ["hedgeschool", "mistak"], spec: "a.spec.ts", must: "passes" };
+  const fault = change => tableFault([{ ...whole, ...change }], ["hedgeschool", "mistak", "hub2"]);
+  assert.equal(fault({}), undefined);
+  assert.equal(fault({ minutes: 30, edits: RUN.edits }), undefined);
+  for (const change of [{ must: "toBe(1)" }, { times: 2 }]) {
+    assert.match(fault(change), /it is a whole spec, whose "must"/);
+  }
+  assert.match(fault({ must: undefined }), /no text in "must"/);
+  assert.match(fault({ case: "" }), /no text in "case"/);
+  assert.match(fault({ case: null }), /no text in "case"/);
+  assert.match(fault({ sites: "mistak" }), /a whole spec needs each site, and "sites" lacks hedgeschool$/);
 });
 
 test("a text is replaced when it stands there once, and the replacement is taken as it is", () => {
@@ -122,6 +138,50 @@ test("the verdict comes from the report's case, its status and the source of its
     const lineless = reportOf({ status: "failed", errors: [{ message: "Error: no" }] });
     assert.deepEqual(of(lineless, must), [false, "failed with no line: Error: no"]);
   }
+});
+
+// A whole spec's report, in the form that Playwright 1.63 gave for such cases
+const skip = description => ({ expectedStatus: "skipped", status: "skipped",
+  annotations: [{ type: "skip", description }], results: [{ status: "skipped", errors: [] }] });
+const wholeReport = (tests, errors = []) => ({
+  errors, stats: { duration: 41_400 },
+  suites: [{ title: "a.spec.ts", specs: tests.filter(one => !one.inside).map(specOf),
+    suites: [{ title: "phone", specs: tests.filter(one => one.inside).map(specOf) }] }],
+});
+const PASSED = { projectName: "chromium", expectedStatus: "passed", status: "expected", annotations: [], results: [] };
+const specOf = ({ title, line = 4, inside, ...one }) =>
+  ({ title, file: "a.spec.ts", line, tests: [{ ...PASSED, ...one }] });
+const red = { title: "a link", inside: true, line: 9, status: "unexpected", results: [{ status: "failed", errors: [
+  { message: "\u001b[31mError: no\u001b[39m\n\nExpected: 2\nReceived: 1\n\n   8 | {\n>  9 | expect(1).toBe(2);\n" },
+  { message: "Error: another" },
+] }] };
+
+test("a whole spec passes only when each case passed and Playwright ended well", () => {
+  const good = { title: "a game" }, must = { title: "must fail", expectedStatus: "failed" };
+  assert.deepEqual(specVerdict(wholeReport([good, must]), 0), [true, "2 passed, 0 failed, 0 skipped, in 41 s", []]);
+  // A check of playwright.config.ts failed the run, with no red case
+  assert.deepEqual(specVerdict(wholeReport([good]), 1),
+    [false, "1 passed, 0 failed, 0 skipped, in 41 s, and Playwright ended with exit code 1", []]);
+  assert.deepEqual(specVerdict(wholeReport([]), 0), [false, "no case ran", []]);
+  assert.deepEqual(specVerdict(wholeReport([], [{ message: "SyntaxError: x\n at y" }]), 1),
+    [false, "no case ran", ["an error outside the cases", "  SyntaxError: x", "   at y"]]);
+});
+
+test("a whole spec's red cases are named with their errors' first lines, and its skips with their reasons", () => {
+  const slow = { title: "slow", projectName: "webkit", status: "unexpected",
+    results: [{ status: "timedOut", errors: [{ message: "\u001b[31mTest timeout of 300ms exceeded.\u001b[39m" }] }] };
+  assert.deepEqual(specVerdict(wholeReport([{ title: "a game" }, slow, red]), 1),
+    [false, "1 passed, 2 failed, 0 skipped, in 41 s", [
+      'red: webkit a.spec.ts:4 "slow"', "  Test timeout of 300ms exceeded.",
+      'red: chromium a.spec.ts:9 "phone a link"', "  Error: no", "  Expected: 2", "  Received: 1",
+    ]]);
+  // A skip is no pass, whatever the exit code. A case after a failed one of its group has no reason of its own
+  const after = { title: "two", status: "skipped", results: [{ status: "skipped", errors: [] }] };
+  const [ok, words, lines] = specVerdict(wholeReport([{ title: "a game" }, { title: "b", ...skip("no preview") },
+    { title: "c", ...skip("no preview") }, { title: "d", ...skip() }, after]), 0);
+  assert.deepEqual([ok, words], [false, "1 passed, 0 failed, 4 skipped, in 41 s"]);
+  assert.deepEqual(lines, ["2: no preview", "1: the skip gives no reason", "1: not run after a failure"]
+    .map(line => `skipped, so not tested: ${line}`));
 });
 
 // What is seen of a table before any run. The spec: a helper, a case with two equal lines, a title that begins the next
@@ -208,6 +268,15 @@ test("a case text that two titles hold is refused with both, for a control too",
   // The name of the spec file is in each title that --grep reads
   await assert.rejects(ahead([{ case: "a.spec" }]), /titles hold "a\.spec"/);
   assert.deepEqual(await ahead([{ case: "a link that waits" }]), []);
+});
+
+test("a whole spec needs its file alone, and one with cases for the partners' test builds is refused", async () => {
+  const whole = { case: undefined }, file = "apps/hedgeschool/tests/a.spec.ts";
+  assert.deepEqual(await ahead([whole]), []); // two titles there hold "a link", and one is built when the spec runs
+  await assert.rejects(ahead([{ ...whole, spec: "b.spec.ts" }]), /r1 cannot .*no file .*\/tests\/b\.spec\.ts/);
+  const partner = { [file]: `import { partnerBuild } from "./partner-build.ts";\n${AHEAD}` };
+  await assert.rejects(ahead([whole], partner), /a\.spec\.ts has cases for the partners' test builds, which only/);
+  assert.deepEqual(await ahead([{ case: "a game" }], partner), []); // one case of it can still run
 });
 
 test("a run's own edits of the spec count", async () => {
@@ -502,6 +571,8 @@ test("a worktree goes with its links, and what they point to stays", async t => 
 // The case hangs when "hang" was built, passes when "good" was, and fails at line 2 of the spec for any other text.
 // The third start alone is another one when "third" was built (it passes), "third-hang" (it hangs) or "third-late" (the
 // case passes its own time limit, which Playwright reports).
+// A whole spec has a case in each of two projects. The one in WebKit is skipped when "skips" was built, and red when
+// "broken" was. Playwright's exit code is 1 then, and when "unwatched" was built, where each case passes.
 // With the made-up clock no time limit hangs on the machine's speed: the runner's limits read their minutes from the
 // file CLOCK, a character for each. A start of the case takes 4 of them, and a hang takes one more every 50 ms.
 const VITE = `import { createServer } from "node:http";
@@ -525,7 +596,19 @@ if (built.startsWith("third")) {
 }
 if (!process.env.MISTAK_BASE_URL) throw new Error("no address");
 const take = minutes => { if (process.env.CLOCK) appendFileSync(process.env.CLOCK, ".".repeat(minutes)); };
-if (built === "hang") setInterval(() => take(1), 50);
+const whole = !process.argv.some(word => word.startsWith("--grep="));
+if (whole !== (process.env.CI === "1")) throw new Error("a whole spec has CI set, and a case does not");
+if (whole) {
+  if (process.argv.some(word => word.startsWith("--reporter"))) throw new Error("the config's reporters are gone");
+  const status = { broken: "unexpected", skips: "skipped" }[built] ?? "expected";
+  const errors = status === "unexpected" ? [{ message: "Error: no\\n\\n> 2 | expect(sent)" }] : [];
+  const own = { annotations: [], expectedStatus: status === "skipped" ? status : "passed", results: [{ errors }] };
+  const tests = [{ ...own, projectName: "chromium", status: "expected" }, { ...own, projectName: "webkit", status }];
+  const suites = [{ title: "a.spec.ts", specs: [{ title: "a game", file: "a.spec.ts", line: 1, tests }] }];
+  const report = { suites, errors: [], stats: { duration: 2000 } };
+  writeFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE, JSON.stringify(report));
+  process.exitCode = Number(built !== "good");
+} else if (built === "hang") setInterval(() => take(1), 50);
 else {
   take(4);
   const file = "a.spec.ts", location = { file: resolve("tests", file), line: 2 };
@@ -616,6 +699,21 @@ test("the runner builds, serves and judges each run, and removes its worktree an
     assert.match(refused.last, why);
     assert.equal(refused.status, 2);
   }
+});
+
+test("the runner runs a whole spec as the Tests workflow does, and tells its red cases and its skips", t => {
+  const { flips } = madeUpRepository(t);
+  const whole = (name, to) => ({ ...run(name, to, "passes"), case: undefined });
+  const pass = flips([whole("a.spec.ts", ""), run("fault", "broken", "toBe(1)")]);
+  assert.equal(pass.last, "flips: PASS (2 of 2 as they must)", pass.stdout); // the whole spec is the case's control
+  assert.match(pass.stdout, /^flips: a\.spec\.ts: as it must, \d+ s: 2 passed, 0 failed, 0 skipped, in 2 s$/m);
+  const fail = flips([whole("red", "broken"), whole("skips", "skips"), whole("unwatched", "unwatched")]);
+  assert.equal(fail.last, "flips: FAIL (red, skips, unwatched)", fail.stdout);
+  assert.equal(fail.status, 1);
+  assert.match(fail.stdout, new RegExp("^flips: red: NOT as it must, \\d+ s: 1 passed, 1 failed, 0 skipped, in 2 s\n"
+    + 'flips: red: red: webkit a\\.spec\\.ts:1 "a game"\nflips: red:   Error: no\n', "m"));
+  assert.match(fail.stdout, /^flips: skips: NOT .* 1 skipped, in 2 s\nflips: skips: skipped, so not tested: 1: /m);
+  assert.match(fail.stdout, /^flips: unwatched: NOT .*: 2 passed, .* and Playwright ended with exit code 1$/m);
 });
 
 test("a table that cannot come out right is refused with no worktree, no install and no build", t => {

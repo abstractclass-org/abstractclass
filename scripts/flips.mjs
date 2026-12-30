@@ -7,7 +7,7 @@
 //   edits    an array of { file, text, to, after }: `text` stands in `file` once, and `to` replaces it. With `after`,
 //            the search starts at the first `after`. A control can leave `edits` out
 //   spec     the spec file in apps/hedgeschool/tests
-//   case     a text of one case's title there
+//   case     a text of one case's title there. A run with no `case` is the whole spec: see below
 //   must     a text of the line where the case must fail, which one line of the case holds, or "passes".
 //            "FILE:LINE:" names a line of a helper, or one of two equal lines, as the run's edits leave the file. A
 //            wrong value in a check of several lines fails at the matcher's name, such as "}).toEqual(board)"
@@ -15,6 +15,13 @@
 //   times    how often the case runs on the run's build, 2 or more (once when left out). The run is as it must only
 //            when each repeat is. Its line says how many were, and what each other repeat did. A repeat with no result
 //            (it passed its minutes or the case's own time limit, or it left no report) ends the run's repeats
+// A run with no `case` runs each case of its spec, as the Tests workflow does: with CI set, in Chromium, and in WebKit
+// where playwright.config.ts gives the spec that project. Its `must` is "passes", and it takes no `times`. `minutes`
+// is the limit of the whole spec (15 when left out). With CI set, playwright.config.ts wants the address of each site,
+// so `sites` names them all. The run is as it must only when each case passed: a skipped case tests nothing. Its line
+// gives the counts and the time of the spec. The lines after it name each red case, with its error's first lines, and
+// each reason of a skip. A spec with cases for the partners' test builds (tests/partner-build.ts) is refused, as no run
+// makes those builds.
 // --only takes the runs with these names alone, and refuses a name that no run has.
 // scripts/flips-github.mjs runs a table on GitHub, out of this machine's queue, and takes --only too.
 // Before any run it reads the files at REV, with each run's edits, and refuses a table with a run that cannot come out
@@ -57,7 +64,10 @@ import { gameSites } from "./sites.mjs";
 
 const WINDOWS = process.platform === "win32";
 const TESTS = "apps/hedgeschool/tests/";
+const PARTNER = 'from "./partner-build.ts"'; // a spec with it has cases that need a partners' test build
 const ADDRESS = { hedgeschool: "BASE_URL", cyanotype: "CYANOTYPE_BASE_URL", mistak: "MISTAK_BASE_URL" };
+/** The sites that a run can name, which a whole spec needs all. */
+export const SITES = Object.keys(ADDRESS);
 
 /** Why `table` is no table of runs, or undefined. `sites` are the folders of the game sites. */
 export function tableFault(table, sites) {
@@ -70,10 +80,16 @@ export function tableFault(table, sites) {
     if (names.size === names.add(run.name.toLowerCase()).size) return fault("another run has its name");
     const other = otherKey(run, "name sites edits spec case must minutes times");
     if (other) return fault(`"${other}" is not a key of a run`);
-    const lacks = ["spec", "case", "must"].find(key => !isText(run[key]));
+    const whole = run.case === undefined;
+    const lacks = ["spec", ...whole ? [] : ["case"], "must"].find(key => !isText(run[key]));
     if (lacks) return fault(`no text in "${lacks}"`);
+    if (whole && (run.must !== "passes" || run.times !== undefined)) {
+      return fault('with no "case" it is a whole spec, whose "must" is "passes", with no "times"');
+    }
     const named = [run.sites].flat(), isSite = site => sites.includes(site) && site in ADDRESS;
     if (!named.length || !named.every(isSite)) return fault(`"sites" names ${JSON.stringify(run.sites)}`);
+    const missing = SITES.filter(site => sites.includes(site) && !named.includes(site));
+    if (whole && missing.length) return fault(`a whole spec needs each site, and "sites" lacks ${missing.join(", ")}`);
     if (run.minutes !== undefined && !(run.minutes > 0)) return fault('"minutes" is not a number over 0');
     if (run.times !== undefined && !(Number.isSafeInteger(run.times) && run.times > 1)) {
       return fault('"times" is not a whole number of 2 or more');
@@ -118,14 +134,16 @@ const NAMED = /^([^:]+):(\d+):/; // a `must` that names a line by its file and n
 /** A line as such a `must` names it. */
 const placeOf = (file, lines, line) => `${basename(file)}:${line}: ${(lines[line - 1] ?? "").trim()}`;
 
+/** The cases of a part of Playwright's JSON report. */
+const specsOf = suite => [...suite.specs ?? [], ...(suite.suites ?? []).flatMap(specsOf)];
+const plainLines = error => stripVTControlCharacters(error?.message ?? "").split("\n");
+
 /** Whether a run's case did what it must, by Playwright's JSON report, and the words for it. `linesOf` gives a source
  *  file's lines. A failure outside the case (in a beforeEach or a helper) or at one of several lines with the text
  *  proves nothing, so `must` has to name such a line by its file and number. A case that passed its own time limit has
  *  no result, and this throws. */
 export function verdict(report, must, linesOf) {
-  const specsOf = suite => [...suite.specs ?? [], ...(suite.suites ?? []).flatMap(specsOf)];
-  const specs = report.suites.flatMap(specsOf), [spec] = specs;
-  const first = error => stripVTControlCharacters(error?.message ?? "").split("\n")[0];
+  const specs = report.suites.flatMap(specsOf), [spec] = specs, first = error => plainLines(error)[0];
   if (!spec) {
     const why = first(report.errors?.[0]);
     return [false, !why || why.includes("No tests found") ? "case not found" : `the spec did not load: ${why}`];
@@ -145,6 +163,40 @@ export function verdict(report, must, linesOf) {
   const times = holding(lines, spec.line, must);
   if (times > 1) return [false, `${words} (${times} lines of the case hold ${JSON.stringify(must)})`];
   return [must !== "passes" && text.includes(must), words];
+}
+
+/** The first lines of an error's message, without the source that Playwright puts after them. */
+function firstLines(error) {
+  const lines = plainLines(error), source = lines.findIndex(line => /^\s*>?\s*\d+ \|/.test(line));
+  return lines.slice(0, source < 0 ? undefined : source).filter(line => line.trim()).slice(0, 5);
+}
+
+/** Whether each case of a whole spec passed, by Playwright's JSON report and its exit code, the words for it, and the
+ *  lines on each red case and each reason of a skip. The exit code counts too: a check of playwright.config.ts can fail
+ *  a run whose cases all passed. */
+export function specVerdict({ suites, errors = [], stats }, code) {
+  const casesIn = (suite, outer) => [
+    ...(suite.specs ?? []).flatMap(({ file, line, title, tests }) => tests.map(one =>
+      ({ ...one, name: `${one.projectName} ${file}:${line} ${JSON.stringify([...outer, title].join(" "))}` }))),
+    ...(suite.suites ?? []).flatMap(inner => casesIn(inner, [...outer, inner.title])),
+  ];
+  const cases = suites.flatMap(suite => casesIn(suite, [])); // a suite at the top is a file
+  const { expected: passed = [], skipped = [], ...others } = Object.groupBy(cases, ({ status }) => status);
+  const failed = Object.values(others).flat(), ok = !code && !errors.length && passed.length === cases.length;
+  const why = ({ expectedStatus, annotations = [] }) => {
+    if (expectedStatus !== "skipped") return "not run after a failure"; // as tests/skip-reporter.ts tells the two apart
+    return annotations.find(({ type }) => /^(skip|fixme)$/.test(type))?.description || "the skip gives no reason";
+  };
+  const lines = [
+    ...errors.flatMap(error => ["an error outside the cases", ...firstLines(error).map(line => `  ${line}`)]),
+    ...failed.flatMap(({ name, results }) => [`red: ${name}`,
+      ...(results.at(-1)?.errors ?? []).slice(0, 1).flatMap(firstLines).map(line => `  ${line}`)]),
+    ...[...Map.groupBy(skipped, why)].map(([reason, { length }]) => `skipped, so not tested: ${length}: ${reason}`),
+  ];
+  const words = `${passed.length} passed, ${failed.length} failed, ${skipped.length} skipped, `
+    + `in ${Math.round(stats.duration / 1000)} s`;
+  const alone = code && !lines.length ? `, and Playwright ended with exit code ${code}` : "";
+  return [ok && cases.length > 0, cases.length ? words + alone : "no case ran", lines];
 }
 
 /** A line and the lines around it by the indents, the outermost first. */
@@ -349,9 +401,13 @@ export async function lookAhead(runs, commit, git, load = name => import(name)) 
   for (const run of runs) {
     const { name, must, edits = [] } = run, spec = TESTS + run.spec;
     try {
+      const whole = run.case === undefined;
+      if (whole && read(spec).includes(PARTNER)) {
+        throw new Error(`${run.spec} has cases for the partners' test builds, which only the Tests workflow makes`);
+      }
       read(spec);
       const files = edited(edits, read), now = file => files.get(file) ?? read(file);
-      const look = caseFault(run, now(spec)), named = NAMED.test(must) ? await lineFault(must, now) : {};
+      const look = whole ? {} : caseFault(run, now(spec)), named = NAMED.test(must) ? await lineFault(must, now) : {};
       for (const why of [named.fault, look.fault]) if (why) faults.push([name, why]);
       const why = `the text of ${run.spec} does not show for sure which one case has the title`;
       if (look.open) open.push([name, why]);
@@ -449,7 +505,8 @@ function start(command, args, { log, ...options }) {
   return child;
 }
 
-/** Runs a command to its end. A time over its minutes throws, and so does a failure, but with `mayFail`. */
+/** Runs a command to its end and gives its exit code. A time over its minutes throws, and so does a failure, but with
+ *  `mayFail`. */
 async function step(what, minutes, command, args, { mayFail, ...options }) {
   const child = start(command, args, options);
   let late = false;
@@ -459,6 +516,7 @@ async function step(what, minutes, command, args, { mayFail, ...options }) {
   clearTimeout(timer);
   if (late) throw new Error(`timeout: ${what} passed ${minutes} minutes (${options.log})`);
   if (code && !mayFail) throw new Error(`${what} failed (${options.log})`);
+  return code;
 }
 
 const answers = port => new Promise(done => {
@@ -476,10 +534,11 @@ const freePort = () => new Promise(done => {
 async function flip(runs, { root, tree, commit, out, port }) {
   const bad = [], files = new Map(), log = name => join(out, `${name}.log`);
   let since = Date.now();
-  const tell = (run, [ok, words]) => {
+  const tell = (run, [ok, words, lines = []]) => {
     const seconds = Math.round((Date.now() - since) / 1000);
     if (!ok) bad.push(run.name);
     console.log(`flips: ${run.name}: ${ok ? "as it must" : "NOT as it must"}, ${seconds} s: ${words}`);
+    for (const line of lines) console.log(`flips: ${run.name}: ${line}`);
     since = Date.now();
   };
   const put = run => {
@@ -522,18 +581,22 @@ async function flip(runs, { root, tree, commit, out, port }) {
     return { ...env, [ADDRESS[site]]: `http://127.0.0.1:${at}` };
   }
 
-  /** Runs a run's case once. `name` is for its files in the logs' folder. It throws when there is no result. */
+  /** Runs a run's case, or its whole spec, once. `name` is for its files in the logs' folder. It throws when there is
+   *  no result. A whole spec keeps the reporters of playwright.config.ts, whose checks can fail a run. */
   async function runCase(run, env, name) {
     const cwd = join(tree, "apps/hedgeschool"), file = log(`${name}-case`);
-    const report = join(out, `${name}-report.json`);
+    const report = join(out, `${name}-report.json`), whole = run.case === undefined;
     await rm(report, { force: true });
     const playwright = [join(tree, "node_modules/@playwright/test/cli.js"), "test", `tests/${run.spec}`,
-      `--grep=${RegExp.escape(run.case)}`, "--project=chromium", "--workers=1", "--retries=0", "--reporter=list,json",
-      `--output=${join(out, `${name}-results`)}`];
-    await step("the case", run.minutes ?? 5, process.execPath, playwright,
-      { cwd, env: { ...process.env, ...env, PLAYWRIGHT_JSON_OUTPUT_FILE: report }, log: file, mayFail: true });
+      "--project=chromium", "--workers=1", "--retries=0", `--output=${join(out, `${name}-results`)}`,
+      ...whole ? ["--project=webkit"] : [`--grep=${RegExp.escape(run.case)}`, "--reporter=list,json"]];
+    const own = { ...process.env, ...env, ...whole && { CI: "1" }, PLAYWRIGHT_JSON_OUTPUT_FILE: report };
+    const code = await step(whole ? "the spec" : "the case", run.minutes ?? (whole ? 15 : 5), process.execPath,
+      playwright, { cwd, env: own, log: file, mayFail: true });
     if (!existsSync(report)) throw new Error(`no report (${file})`);
-    return verdict(JSON.parse(readFileSync(report, "utf8")), run.must,
+    const result = JSON.parse(readFileSync(report, "utf8"));
+    if (whole) return specVerdict(result, code);
+    return verdict(result, run.must,
       source => readFileSync(resolve(cwd, source), "utf8").split("\n"));
   }
 
@@ -641,7 +704,8 @@ async function main() {
   if (existsSync(tree)) bad.push(`the worktree ${tree} stays`);
   const controls = runs.filter(run => run.must === "passes" && !run.edits.length);
   const bare = runs.filter(run => run.must !== "passes"
-    && !controls.some(control => control.spec === run.spec && control.case === run.case)).map(run => run.name);
+    && !controls.some(control => control.spec === run.spec && [run.case, undefined].includes(control.case)))
+    .map(run => run.name);
   const notes = `${bare.length ? `; no control: ${bare.join(", ")}` : ""}${left ? `; ${left} left out by --only` : ""}`;
   console.log(`flips: ${bad.length ? `FAIL (${bad.join(", ")})` : `PASS (${count} of ${count} as they must${notes})`}`);
   return bad.length ? 1 : 0;

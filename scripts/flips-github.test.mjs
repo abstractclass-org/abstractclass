@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { main, resultOf, textsOf, variablesFault } from "./flips-github.mjs";
+import { main, MOST, resultOf, textsOf, variablesFault } from "./flips-github.mjs";
 
 const root = join(import.meta.dirname, "..");
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
@@ -31,7 +31,11 @@ test(NAME, () => {
   expect(named).toBe(3);
 });
 `;
-const FILES = { "apps/hedgeschool/tests/a.spec.ts": SPEC, "apps/mistak/a.css": "x\nhome" };
+const FILES = { "apps/hedgeschool/tests/a.spec.ts": SPEC, "apps/mistak/a.css": "x\nhome",
+  "apps/hedgeschool/tests/d.spec.ts": SPEC, "apps/hedgeschool/tests/layout.spec.ts": SPEC,
+  "apps/hedgeschool/tests/partner.spec.ts": 'import { partnerBuild } from "./partner-build.ts";\n' };
+/** The run that --specs makes of a spec's name. */
+const whole = spec => ({ name: spec, sites: ["hedgeschool", "cyanotype", "mistak"], spec, must: "passes" });
 
 const at = time => `2026-12-26T${time}Z`;
 const times = { run_started_at: at("05:00:00"), started_at: at("05:01:00"), completed_at: at("05:07:30") };
@@ -40,7 +44,8 @@ const ended = (conclusion, more) => ok({
   ...times, ...more,
 });
 
-/** Calls main with stand-ins. `answers` replaces gh's answers, each by the end of its path. */
+/** Calls main with stand-ins. `answers` replaces gh's answers, each by the end of its path. A `table` of null is a
+ *  call with no table file. */
 async function call(t, { args = [], answers = {}, table = TABLE, check = () => ({ status: 0 }), commit = COMMIT } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "flips-github-test-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -54,7 +59,7 @@ async function call(t, { args = [], answers = {}, table = TABLE, check = () => (
     "jobs/5/logs": ok(stamped(...given(), START, "flips: red: as it must, 9 s: failed at a", PASS)),
     ...answers,
   };
-  const code = await main([file, "--commit", "HEAD", ...args], {
+  const code = await main([...table ? [file] : [], "--commit", "HEAD", ...args], {
     git: (command, ...words) => {
       if (command === "ls-tree") return ok(Object.keys(FILES).join("\n"));
       if (command !== "show") return ok(words.includes("--show-toplevel") ? root : commit);
@@ -193,6 +198,47 @@ test("--run with another --only than the run had is refused", async t => {
   assert.deepEqual(await of(), refused);
 });
 
+test("--specs sends a run for each whole spec, and shows each line on it", async t => {
+  const table = [whole("a.spec.ts"), whole("d.spec.ts")], args = ["--specs", "a.spec.ts,d.spec.ts"];
+  const told = ["flips: a.spec.ts: as it must, 9 s: 4 passed, 0 failed, 0 skipped, in 8 s",
+    "flips: d.spec.ts: NOT as it must, 9 s: 1 passed, 1 failed, 1 skipped, in 8 s",
+    'flips: d.spec.ts: red: webkit d.spec.ts:4 "a game"', "flips: d.spec.ts:   Error: no",
+    "flips: d.spec.ts: skipped, so not tested: 1: no preview"];
+  const log = stamped(...given({ table }), START, "npm notice", ...told, "flips: FAIL (d.spec.ts)");
+  const red = await call(t, { table: null, args, answers: { "jobs/5/logs": ok(log), "runs/77": ended("failure") } });
+  assert.deepEqual([red.code, red.last], [1, "flips: FAIL (d.spec.ts), GitHub run 77"]);
+  assert.deepEqual(red.said.filter(line => /^flips: |^npm/.test(line)), [...told, red.last]);
+  assert.equal(JSON.parse(red.started[0].input).inputs.table, JSON.stringify(table));
+});
+
+test("--specs goes beside a table, and --only chooses from the table alone", async t => {
+  const table = [TABLE[1], whole("d.spec.ts")], args = ["--specs", "d.spec.ts", "--only", "control"];
+  const answers = { "jobs/5/logs": ok(stamped(...given({ table }), START, PASS)) };
+  const { code, last, started } = await call(t, { args, answers });
+  assert.deepEqual([code, last], [0, "flips: PASS (2 of 2 as they must; 1 left out by --only), GitHub run 77"]);
+  assert.equal(JSON.parse(started[0].input).inputs.table, JSON.stringify(table));
+});
+
+test("--specs refuses a name that is no spec, a spec that cannot run whole there, and too long a list", async t => {
+  const many = count => Array.from({ length: count }, (_, i) => `s${i}.spec.ts`).join();
+  for (const [specs, why, more] of [
+    ["", /"" is no spec's file name/], ["a.spec.ts,", /"" is no spec's file name/],
+    ["touch.ts", /"touch\.ts" is no spec's file name/], ["tests/a.spec.ts", /"tests\/a\.spec\.ts" is no spec's/],
+    ["a", /"a" is no spec's file name/], ["a.spec.ts,c.spec.ts", /: c\.spec\.ts cannot start .*no file .*c\.spec\.ts$/],
+    ["a.spec.ts,a.spec.ts", /run 2 \(a\.spec\.ts\): another run has its name/],
+    ["partner.spec.ts", /has cases for the partners' test builds/],
+    ["layout.spec.ts", /layout\.spec\.ts is a part of the Tests/],
+    [many(MOST + 1), /21 whole specs can take as long as a part of the Tests run: name 20 at the most$/],
+    [many(MOST), /no file .*s19\.spec\.ts$/], // the list is not too long, and its files are not there
+    ["d.spec.ts", /--only chooses runs of a table, and the call has none/, ["--only", "red"]],
+  ]) {
+    const { code, last, asked } = await call(t, { table: null, args: ["--specs", specs, ...more ?? []] });
+    assert.deepEqual([code, asked.length], [2, 0], specs);
+    assert.match(last, why);
+  }
+  assert.match((await call(t, { table: null })).last, /give one table file, or --specs, or both$/);
+});
+
 test("what cannot start is refused with its reason, and starts no run", async t => {
   const refused = async (options, why) => {
     const { code, last, started } = await call(t, options);
@@ -267,4 +313,14 @@ test("flips.yml gives each input to a step's environment by its name, and no exp
   const steps = workflow.split(/^ {6}(?=- )/m).slice(1).filter(step => step.includes("run: |"));
   assert.ok(steps.length > 2);
   for (const step of steps) assert.doesNotMatch(step.slice(step.indexOf("run: |")).replace(/^ *#.*$/gm, ""), /\$\{\{/);
+});
+
+test("flips.yml finds the specs that playwright.config.ts gives the project webkit", () => {
+  const read = file => readFileSync(join(root, file), "utf8").replaceAll("\r\n", "\n");
+  const [, start, end] = read(".github/workflows/flips.yml").match(/sed -n 's\|\.\*(.*)\\\((?:\.\*)\\\)(.*?)\.\*\|/);
+  const lines = read("apps/hedgeschool/playwright.config.ts").split("\n").filter(line => line.includes(start));
+  assert.equal(lines.length, 1);
+  const pattern = lines[0].slice(lines[0].indexOf(start) + start.length, lines[0].lastIndexOf(end));
+  assert.match("load-notice.spec.ts", new RegExp(pattern));
+  assert.doesNotMatch("learn.spec.ts", new RegExp(pattern));
 });

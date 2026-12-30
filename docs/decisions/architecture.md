@@ -1452,3 +1452,29 @@ job's limit cancelled it. No WebKit case ran.
   `archive.ubuntu.com`. On Windows it took 9 seconds. Not run on GitHub: a cut in dpkg's work, and the limits of 4 and
   2 minutes.
 - **`flips.yml` stays as it is.** Its install is one step with no limit of its own. No merge waits for that workflow.
+
+### The specs that a review names run on GitHub before the merge run (2026-12-30)
+
+A review said, from a reading, that no spec finds a new path in a drawing. Three cases of two specs then failed after
+50 minutes of Tests. The specs that a review names now answer sooner, with `scripts/flips-github.mjs --specs`
+(abscls-l05f.85).
+
+- **Decided: a run of a table with no `case` is a whole spec.** A control (`"must": "passes"` and no edits) already ran
+  one case at the commit. A whole spec is a small step from it, so there is no second script and no second workflow.
+  `--specs` only writes such runs.
+- **A whole spec runs with `CI` set and the reporters of `playwright.config.ts`.** So a case that skips itself, a
+  missing address and a `test.only` fail it, as in Tests. Playwright's exit code counts too, as a reporter can fail a
+  run whose cases all passed.
+- **The limit is 20 specs.** By the times of two green runs (52663951592 and 52684326183), the 20 longest that a call
+  takes need 38 and 45 minutes of tests, and 20 of the median length 5. The parts of Tests took 30 to 49 minutes. The
+  limit was played over the last 20 issues on `dev`, with the lists of `specs-for.mjs`. The longest list had 20 such
+  specs (0369d2d2), and the slowest needed 16 minutes. A limit of 8 refused six lists of 5 to 16 minutes (0369d2d2,
+  6911f82e, a87c7448, 168576df, 15e2330a and e79ad9e8), so it was too low.
+- **`layout.spec.ts` and the two specs with the partners' test builds are refused.** The first takes 42 minutes. No run
+  of a table makes the builds of the others. In the 20 lists, 10 named `layout.spec.ts` and 10 one of the other two:
+  `specs-for.mjs` names a spec for one shared text. The call then has to leave these names out.
+- **`flips.yml` now has the two tries of the install,** which the entry above left out: a merge can now wait for this
+  workflow. The first try's limit is 4 minutes. The second has 10, or 25 with WebKit, which is installed only for a spec
+  that needs it. No `npm ci` has run there, so npx fetches Playwright, and the second try also ends such an npx.
+- **Checked** with stand-ins for vite and Playwright, and on a real report of Playwright 1.63. The jq line ran in `gh`'s
+  jq, and the pattern of `pkill` in WSL. Not yet run on GitHub: a call with `--specs`, and the new install steps.
