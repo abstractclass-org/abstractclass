@@ -34,6 +34,12 @@ concurrency:
 permissions:
   contents: read
 
+# Wrangler's version, exact, for each job's upload: an update changes this line alone. A job reads it as
+# ${WRANGLER_VERSION:?}, which fails the step when it is empty: for "wrangler@", npx would take the newest version. A
+# test in scripts/build-sizes.test.mjs fails for an upload that does not read it.
+env:
+  WRANGLER_VERSION: "4.144.0"
+
 # The site's folder (design 26). npm ci runs at the root, with the workspace's one lockfile.
 defaults:
   run:
@@ -95,11 +101,11 @@ jobs:
           args=(--project-name=hedgeschool --branch="$BRANCH" --commit-hash="$GITHUB_SHA")
           first=${MESSAGE%%$'\n'*}
           if [ -n "$first" ]; then args+=(--commit-message="${first:0:300}"); fi
-          npx --yes wrangler@4.144.0 pages deploy build "${args[@]}"
+          npx --yes "wrangler@${WRANGLER_VERSION:?}" pages deploy build "${args[@]}"
 
   # The hub at abstractclass.org (design 26, item 3; docs/hosting.md, "The hub"): its files in apps/hub/public, as they
   # are, with no build, to the Pages project abstractclass. A push to main deploys the live hub, and a push to another
-  # branch a preview, as for the site. Wrangler is the site job's version. It runs in apps/hub, which has no functions/
+  # branch a preview, as for the site. Wrangler is the workflow's version. It runs in apps/hub, which has no functions/
   # folder: in the workflow's default folder, it would upload Hedge School's Function with the hub.
   hub:
     runs-on: ubuntu-latest
@@ -128,14 +134,14 @@ jobs:
           args=(--project-name=abstractclass --branch="$BRANCH" --commit-hash="$GITHUB_SHA")
           first=${MESSAGE%%$'\n'*}
           if [ -n "$first" ]; then args+=(--commit-message="${first:0:300}"); fi
-          npx --yes wrangler@4.144.0 pages deploy public "${args[@]}"
+          npx --yes "wrangler@${WRANGLER_VERSION:?}" pages deploy public "${args[@]}"
 
   # Cyanotype, Blueprints' site (design 33; docs/hosting.md, "Cyanotype"): apps/cyanotype, built and checked as the
   # site's build is, with its engine's release files, to the Pages project cyanotype. A push to another branch deploys a
   # preview, as for the site. A push to main deploys the live site only after Cyanotype's launch (the launch switch, at
   # the top). Its pages are prerendered, and the canonical address is the live one in src/lib/site.ts. Its userscript
   # holds the build's own address, as the site's does, so its build takes the branch variables too. Wrangler is the
-  # site job's version. It runs in apps/cyanotype, so that it uploads Cyanotype's own Function in its functions/ folder
+  # workflow's version. It runs in apps/cyanotype, so that it uploads Cyanotype's own Function in its functions/ folder
   # (docs/hosting.md, "Cyanotype's practice games"): in the workflow's default folder, it would upload Hedge School's.
   cyanotype:
     runs-on: ubuntu-latest
@@ -209,13 +215,13 @@ jobs:
           args=(--project-name=cyanotype --branch="$BRANCH" --commit-hash="$GITHUB_SHA")
           first=${MESSAGE%%$'\n'*}
           if [ -n "$first" ]; then args+=(--commit-message="${first:0:300}"); fi
-          npx --yes wrangler@4.144.0 pages deploy build "${args[@]}"
+          npx --yes "wrangler@${WRANGLER_VERSION:?}" pages deploy build "${args[@]}"
 
   # Mistak, Tak's site (design 34; docs/hosting.md, "Mistak"): apps/mistak, built and checked as Cyanotype's build is,
   # to the Pages project mistak, with its engine's release files (engine.lock.json). A push to another branch deploys a
   # preview. A push to main deploys the live site only after Mistak's launch (the launch switch, at the top). Its pages
   # are prerendered, and the canonical address is the live one in src/lib/site.ts. Its build takes the branch
-  # variables, as Cyanotype's does, for the address of its tools for playtak's pages. Wrangler is the site job's
+  # variables, as Cyanotype's does, for the address of its tools for playtak's pages. Wrangler is the workflow's
   # version. It runs in apps/mistak, so that it uploads Mistak's own Function in its functions/ folder: in the
   # workflow's default folder, it would upload Hedge School's.
   mistak:
@@ -300,4 +306,4 @@ jobs:
           args=(--project-name=mistak --branch="$BRANCH" --commit-hash="$GITHUB_SHA")
           first=${MESSAGE%%$'\n'*}
           if [ -n "$first" ]; then args+=(--commit-message="${first:0:300}"); fi
-          npx --yes wrangler@4.144.0 pages deploy build "${args[@]}"
+          npx --yes "wrangler@${WRANGLER_VERSION:?}" pages deploy build "${args[@]}"

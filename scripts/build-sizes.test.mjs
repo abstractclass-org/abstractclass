@@ -140,6 +140,10 @@ test("the command fails on a file one byte over 25 MiB, and passes without it", 
   assert.match(under.stdout, /: 1 file of 20,000\. The largest: index\.html, .* of 25\.0 MiB/);
 });
 
+/** The Deploy workflow, or another text of one, without its comment lines. */
+const deployWorkflow = (text = readFileSync(join(import.meta.dirname, "../.github/workflows/deploy.yml"), "utf8")) =>
+  text.replaceAll("\r", "").replace(/^ *#.*\n/gm, "");
+
 /** The folder that the `defaults:` block at this indent gives to the steps under it. */
 const defaultFolder = (yaml, indent) => yaml.match(
   new RegExp(`^${indent}defaults:\n${indent}  run:\n${indent}    working-directory: (\\S+)`, "m"))?.[1];
@@ -151,9 +155,7 @@ const linesButName = step => step.replace("- ", "").split("\n").map(line => line
 // The root has no YAML parser, so the test reads the jobs and the steps by their indent. A job that it cannot read
 // fails: it is not a pass. The check's step holds these two lines and no other, such as an `if:` that skips it.
 test("each job of the Deploy workflow checks the folder that it uploads, in the step before the upload", () => {
-  const workflow = readFileSync(join(import.meta.dirname, "../.github/workflows/deploy.yml"), "utf8")
-    .replaceAll("\r", "").replace(/^ *#.*\n/gm, "");
-  const [top, jobs] = workflow.split("\njobs:\n");
+  const [top, jobs] = deployWorkflow().split("\njobs:\n");
   for (const job of jobs.split(/^(?=  \S)/m)) {
     const name = job.trim().split(":")[0], steps = job.split(/^(?=      - )/m);
     const uploads = steps.flatMap((step, i) =>
@@ -166,5 +168,56 @@ test("each job of the Deploy workflow checks the folder that it uploads, in the 
                        [`run: node scripts/build-sizes.mjs ${folder}`, "working-directory: ."],
                        `the job ${name} uploads ${folder}: the step before must be the check of its files' sizes`);
     }
+  }
+});
+
+/** What keeps Wrangler's version from standing once, in the workflow's own `env`, for every job. */
+function wranglerFaults(workflow) {
+  const faults = [], read = "wrangler@${WRANGLER_VERSION:?";
+  const version = workflow.split("\njobs:\n")[0].match(/^env:\n(?:  .*\n)*?  WRANGLER_VERSION: *(.*)/m)?.[1];
+  if (!/^(["']?)\d+\.\d+\.\d+\1(?: +#.*)?$/.test(version ?? "")) faults.push(`no exact version: ${version}`);
+  if (workflow.match(/\bWRANGLER_VERSION(?:: |=)/g)?.length > 1) faults.push("the variable is set twice");
+  for (const line of workflow.split("\n").map(line => line.trim())) {
+    if (line.replaceAll(read, "").includes("wrangler@")) faults.push(`a version of its own: ${line}`);
+    else if (line.includes("pages deploy") && !line.includes(read)) faults.push(`reads no version: ${line}`);
+  }
+  return faults;
+}
+
+test("the Deploy workflow names Wrangler's version once, and each upload reads it", () => {
+  assert.deepEqual(wranglerFaults(deployWorkflow()), []);
+});
+
+test("a Wrangler version that is set twice, is not exact or is not read is a fault, and other right forms pass", () => {
+  const good = 'npx --yes "wrangler@${WRANGLER_VERSION:?}" pages deploy build';
+  const faults = (version, run = good, env = "") => wranglerFaults(deployWorkflow(
+    `name: Deploy\n\nenv:\n  OTHER: a\n${version}\n\n` +
+    `jobs:\n  a:\n${env}    steps:\n      - run: |\n          ${run}\n`));
+  const pinned = '  WRANGLER_VERSION: "4.144.0"';
+  for (const right of [
+    [pinned],
+    ["  WRANGLER_VERSION: 4.144.0 # exact"],
+    ["  WRANGLER_VERSION: '10.0.12'\n  LAST: b"],
+    [pinned, "npx --yes wrangler@${WRANGLER_VERSION:?no version} pages deploy build"],
+    [pinned, `${good}\n          npx "wrangler@\${WRANGLER_VERSION:?}" d1 list`],
+    [pinned, `# once wrangler@4.1.0 pages deploy\n          ${good}`],
+    [pinned, good, "    env:\n      BRANCH: main\n"],
+  ]) assert.deepEqual(faults(...right), [], right.join("\n"));
+  for (const [fault, ...wrong] of [
+    [/^a version of its own/, pinned, "npx --yes wrangler@4.144.0 pages deploy build"],
+    [/^a version of its own/, pinned, `${good}\n          npx wrangler@latest d1 list`],
+    // Not guarded: with the variable empty, npx takes the newest.
+    [/^a version of its own/, pinned, "npx --yes wrangler@$WRANGLER_VERSION pages deploy build"],
+    [/^reads no version/, pinned, "npx --yes wrangler pages deploy build"],
+    [/^no exact version: 4\.144$/, "  WRANGLER_VERSION: 4.144"],
+    [/^no exact version: "\^4\.144\.0"$/, '  WRANGLER_VERSION: "^4.144.0"'],
+    [/^no exact version: $/, "  WRANGLER_VERSION:"],
+    [/^no exact version: undefined$/, "  LAST: b"],
+    [/^the variable is set twice$/, pinned, good, '    env:\n      WRANGLER_VERSION: "4.1.0"\n'],
+    [/^the variable is set twice$/, pinned, `echo "WRANGLER_VERSION=4.1.0" >> "$GITHUB_ENV"\n          ${good}`],
+  ]) {
+    const found = faults(...wrong);
+    assert.equal(found.length, 1, `${wrong.join("\n")}: ${found}`);
+    assert.match(found[0], fault);
   }
 });
