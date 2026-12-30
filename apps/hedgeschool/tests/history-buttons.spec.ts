@@ -361,8 +361,11 @@ test("under the pointer and with the keyboard's focus, the button has a light an
   await button.hover();
   const look = (el: Element) => { const { borderTopColor, boxShadow } = getComputedStyle(el); return [borderTopColor, boxShadow.split(")")[0] + ")"]; };
   expect(await picture.evaluate(look), "the pointer's two tones").toEqual(["rgb(255, 255, 255)", "rgb(11, 12, 14)"]);
+  await page.mouse.move(1, 1); // the focus shows by itself
+  await expect.poll(() => picture.evaluate(look), "the mouse is gone").toEqual(["rgba(255, 255, 255, 0.333)", "none)"]);
   await page.locator(".history-list > button").first().focus();
   await page.keyboard.press("Tab");
   expect(await button.evaluate(b => [getComputedStyle(b).outlineColor, getComputedStyle(b).boxShadow.split(")")[0] + ")"]),
          "the focus's two tones").toEqual(["rgb(255, 255, 255)", "rgb(11, 12, 14)"]);
+  expect((await picture.evaluate(look))[0], "the picture's border with the focus").toBe("rgb(255, 255, 255)");
 });

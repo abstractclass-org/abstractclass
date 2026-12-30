@@ -16,6 +16,7 @@ import { HEAD_COAT, HEAD_SILHOUETTE } from "../src/lib/collie.ts";
 import { LOGO } from "../../cyanotype/src/lib/brand/logo.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { CYANOTYPE, noReview } from "./cyanotype-review.ts";
+import { PHONE, TAP_MS, touchOn } from "./touch.ts";
 import { TOOLS, menuNames, openedTabs, servePage, toolCode, watchLogin, type ToolName, type ToolSite } from "./userscript-page.ts";
 
 const JAM = /^https?:\/\/([^/]*\.)?strategyjam\.org\//;
@@ -359,6 +360,27 @@ for (const tool of TOOLS) {
   });
 
 }
+
+// A browser keeps `:hover` on a tapped button until the next tap elsewhere, and the list stays while the game opens in a
+// new tab. The looks of a mouse and of the keyboard's focus are in history-buttons.spec.ts.
+test.describe("on a touch screen", () => {
+  test.use(PHONE);
+  test("a game's button keeps its usual border after a tap", async ({ page }) => {
+    const { tabs } = await openList(page, "userscript");
+    const button = buttonOf(page, GAMES[0]);
+    // One look at all: with two, a hover that ends between them would pass a button that had the white border.
+    const look = () => button.evaluate(b => {
+      const picture = getComputedStyle(b.querySelector("span")!);
+      return { hovered: b.matches(":hover"), border: picture.borderTopColor, ring: picture.boxShadow, outline: getComputedStyle(b).outlineStyle };
+    });
+    const usual = await look();
+    expect(usual).toMatchObject({ hovered: false, ring: "none", outline: "none" });
+    await touchOn(page, button, TAP_MS);
+    await expect.poll(() => tabs.length, "the tap opens the game's tab").toBe(1);
+    await page.bringToFront(); // the player comes back to the list
+    await expect.poll(look, "the tapped button").toEqual({ ...usual, hovered: true });
+  });
+});
 
 for (const site of SITES) {
   test(`${site.name}'s userscript: outside the list it shows nothing on the page, and Tampermonkey's menu keeps its entry`, async ({ page }) => {

@@ -102,7 +102,8 @@ export function waitInTab([d, tool, origin, v, id]: [d: HistoryData, tool: Tool,
 /** Starts the buttons, once for each page and site: a second start, by a second click or by the other tool, adds
  *  nothing. Gives whether the page shows a row for a button. On a page with none, the bookmarklet's click starts
  *  nothing: it is a click for the game on screen. Self-contained: the tools carry its source, and that of the functions
- *  it gets, which a game's new tab gets too. */
+ *  it gets, which a game's new tab gets too. A button's hover is only for a device that hovers: a browser keeps
+ *  `:hover` on a tapped button until the next tap elsewhere. */
 export function historyButtons(d: HistoryData, page: AnyPageCode, by: HistoryTool, waitFor: typeof waitForGame,
                                inTab: typeof waitInTab, opener: typeof gameOpener, textOf: typeof pageCodeText): boolean {
   const SIZE = 44; // the area that takes the click, for a finger (WCAG 2.5.5)
@@ -173,8 +174,8 @@ export function historyButtons(d: HistoryData, page: AnyPageCode, by: HistoryToo
       span { display: grid; place-items: center; box-sizing: border-box; width: 36px; height: 36px; border: 2px solid #ffffff55;
              border-radius: 50%; background: #0b0c0e; }
       span svg { width: 73%; height: 73%; }
-      button:hover span, button:focus-visible span { border-color: #fff; }
-      button:hover span { box-shadow: 0 0 0 2px #0b0c0e; }
+      button:focus-visible span { border-color: #fff; }
+      @media (hover: hover) { button:hover span { border-color: #fff; box-shadow: 0 0 0 2px #0b0c0e; } }
       button:focus-visible { outline: 2px solid #fff; outline-offset: -1px; border-radius: 50%; box-shadow: 0 0 0 4px #0b0c0e; }
     </style><button type="button"><span>${d.icon}</span></button>`;
     const button = host.shadowRoot!.querySelector("button")!;

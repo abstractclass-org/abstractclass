@@ -95,7 +95,8 @@ function notes(name: string, tag: string) {
 }
 
 /** Runs on the game's page. Self-contained: the script carries its source, and that of the functions it gets (`page`
- *  and `opener`, pageCode.ts, `talk`, above, and `list`, historyButtons.ts). */
+ *  and `opener`, pageCode.ts, `talk`, above, and `list`, historyButtons.ts). The button's hover is only for a device
+ *  that hovers: a browser keeps `:hover` on a tapped button until the next tap elsewhere. */
 function main(d: Data, page: AnyPageCode, talk: typeof notes, opener: typeof gameOpener, list: HistoryPart) {
   const site = location.hostname, place = d.places[site] ?? { css: d.fixed };
   const PENDING = `${d.id}:review-after-load`; // this tab's game that opens once its moves come
@@ -106,7 +107,8 @@ function main(d: Data, page: AnyPageCode, talk: typeof notes, opener: typeof gam
     button { display: grid; place-items: center; width: var(--size); height: var(--size); padding: 0; border: 2px solid #ffffff33;
              border-radius: 50%; background: #0b0c0e; cursor: pointer; box-shadow: 0 2px 8px #0008; }
     button svg { width: 73%; height: 73%; }
-    button:hover, button:focus-visible { border-color: #fff; outline: none; }
+    button:focus-visible { border-color: #fff; outline: none; }
+    @media (hover: hover) { button:hover { border-color: #fff; } }
   </style><button type="button" title="${d.open}" aria-label="${d.open}">${d.icon}</button>`;
   const button = buttonHost.shadowRoot!.querySelector("button")!;
   // The button at the end of its place's element, or fixed in the window when the page has none. A hidden button keeps

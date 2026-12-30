@@ -5,16 +5,19 @@
 // address of the two sites (playwright.config.ts), so nothing goes to them. Tampermonkey's functions are stubs
 // (userscript-page.ts). The script's button stands in its shadow host, at the place that the tools page names, with
 // its label and its picture. A click opens the site's import page with the game, which the preview shows, and the
-// Analysis board opens at the position that the game's page showed. mistak-tools.spec.ts checks Mistak's userscript.
+// Analysis board opens at the position that the game's page showed. The button's border is one rule for every site
+// (packages/import/src/userscript.ts), so its cases run on Hedge School's script alone. mistak-tools.spec.ts checks
+// Mistak's userscript.
 // Run, with BASE_URL and CYANOTYPE_BASE_URL: npm run test:layout -- --project=chromium tests/userscripts.spec.ts.
 import { readFileSync } from "node:fs";
-import { expect, test, type Page } from "./page-log.ts";
+import { expect, test, type Locator, type Page } from "./page-log.ts";
 import { BOARD_AT_KEY } from "../src/lib/keys.ts";
 import { HEAD_COAT, HEAD_SILHOUETTE } from "../src/lib/collie.ts";
 import { LOGO } from "../../cyanotype/src/lib/brand/logo.ts";
 import { BOARD_AT_KEY as CYANOTYPE_BOARD_AT_KEY } from "../../cyanotype/src/lib/site.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { CYANOTYPE, noReview } from "./cyanotype-review.ts";
+import { PHONE, TAP_MS, touchOn } from "./touch.ts";
 import { menuNames, openedTabs, servePage, stubTampermonkey } from "./userscript-page.ts";
 
 /** An address of strategyjam.org or meaf.us: the browser resolves none (playwright.config.ts). */
@@ -159,7 +162,8 @@ for (const { site, game, address, file, row, size, length, at, record } of PAGES
       .toBe(at);
   });
 
-test("Hedge School's userscript on meaf.us: the button hides while the page shows no board", async ({ page }) => {
+/** Shows a game of meaf.us, runs Hedge School's userscript there, and gives its button. */
+async function openMeaf(page: Page) {
   const { site, address, file } = PAGES.find(p => p.game === "meaf.us")!;
   const script = await served(page, site, `/${site.id}.user.js`);
   await stubTampermonkey(page);
@@ -168,7 +172,44 @@ test("Hedge School's userscript on meaf.us: the button hides while the page show
   await page.addScriptTag({ content: script });
   const button = page.getByRole("button", { name: site.open });
   await expect(button).toBeVisible();
+  return button;
+}
+
+test("Hedge School's userscript on meaf.us: the button hides while the page shows no board", async ({ page }) => {
+  const button = await openMeaf(page);
   // meaf.us changes its views without loading a page
   await page.evaluate(() => document.querySelector("svg.board")!.remove());
   await expect(button).toBeHidden();
+});
+
+const border = (button: Locator) => button.evaluate(b => getComputedStyle(b).borderTopColor);
+const USUAL = "rgba(255, 255, 255, 0.2)", WHITE = "rgb(255, 255, 255)";
+
+// A browser keeps `:hover` on a tapped button until the next tap elsewhere, so the hover's border must ask for a device
+// that hovers.
+test.describe("on a touch screen", () => {
+  test.use(PHONE);
+  test("the userscript's button keeps its usual border after a tap", async ({ page }) => {
+    const button = await openMeaf(page);
+    expect(await border(button), "the border before the tap").toBe(USUAL);
+    await touchOn(page, button, TAP_MS);
+    await expect.poll(() => openedTabs(page), "the tap opens the game").toHaveLength(1);
+    // One look at both: with two, a hover that ends between them would pass a button that had the white border.
+    const look = () =>
+      button.evaluate(b => ({ hovered: b.matches(":hover"), border: getComputedStyle(b).borderTopColor }));
+    await expect.poll(look, "the tapped button").toEqual({ hovered: true, border: USUAL });
+  });
+});
+
+test("the userscript's button has a white border under a mouse, and with the keyboard's focus", async ({ page }) => {
+  const button = await openMeaf(page);
+  expect(await border(button), "the border with no pointer on the button").toBe(USUAL);
+  await button.hover();
+  await expect.poll(() => border(button), "under the mouse").toBe(WHITE);
+  await page.mouse.move(1, 1);
+  await expect.poll(() => border(button), "the mouse is gone").toBe(USUAL);
+  await page.getByRole("slider").focus();
+  await page.keyboard.press("Tab");
+  await expect(button, "the stop after the page's slider").toBeFocused();
+  expect(await border(button), "with the keyboard's focus").toBe(WHITE);
 });
