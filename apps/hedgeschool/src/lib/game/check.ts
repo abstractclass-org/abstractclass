@@ -12,7 +12,8 @@ import { inOwnWorker } from "@abstractclass/engine/ownWorker.ts";
 import { inSiteWords } from "@abstractclass/site/engineLines.ts";
 import { checkProblem, positionQuery, unreached, type Unreached } from "@abstractclass/engine/protocol.ts";
 import * as shared from "@abstractclass/engine/startCheck.ts";
-import { illegalMoveProblem, moveName } from "@abstractclass/record/check.ts";
+import type { BroughtLine } from "@abstractclass/analysis/broughtCheck.ts";
+import { illegalMoveProblem, moveName, moveRefused } from "@abstractclass/record/check.ts";
 import type { DescribeReply, GamePosition } from "#lib/engine/position.ts";
 import { moveTurn, type GameRecord } from "./record.ts";
 
@@ -53,10 +54,8 @@ async function movesChecked(rules: Rules, record: GameRecord, what?: Unreached):
   try {
     positions = (await rules.describeGame<GamePosition>(positionQuery(start, moves))).reply.positions;
   } catch (e) {
-    // The engine names an illegal move in the moves field: "move 12: why".
-    const m = e instanceof EngineError && e.field === "moves" ? /^move (\d+)/.exec(e.error) : null;
-    if (!m) throw e;
-    const i = Number(m[1]);
+    const i = refusedMove(e);
+    if (i === null) throw e;
     return { problem: illegalMoveProblem("Edge", i, moves[i], moveTurn(record, i)), cuts: null };
   }
   const cuts = positions.slice(1).map(p => p.cuts !== null);
@@ -67,6 +66,23 @@ async function movesChecked(rules: Rules, record: GameRecord, what?: Unreached):
   }
   return { problem: null, cuts };
 }
+
+/** The move that the engine's error `e` refuses, counted from 0, or null for another error. The engine names an illegal
+ *  move in the moves field: "move 12: why". */
+function refusedMove(e: unknown): number | null {
+  const m = e instanceof EngineError && e.field === "moves" ? /^move (\d+)/.exec(e.error) : null;
+  return m && Number(m[1]);
+}
+
+/** What is wrong with the main line of a link or of an analysis file by the engine's rules, or null
+ *  (@abstractclass/analysis's broughtCheck.ts): the move that they refuse, named as a record's. An engine that fails
+ *  throws an EngineFailed. */
+export const lineProblem = (rules: Pick<EngineWorker, "describeGame">, { main, start }: BroughtLine): Promise<string | null> =>
+  shared.answered(async () => { await rules.describeGame<GamePosition>(positionQuery(start ?? null, main)); return null; }, e => {
+    const i = refusedMove(e);
+    return i === null ? errorText(e)
+      : moveRefused("Edge", i, main[i], moveTurn({ tags: start ? { Position: start } : {}, moves: main }, i));
+  });
 
 /** The engine's description of a set-up start. */
 const describeStart = async (rules: Pick<EngineWorker, "describe">, start: string): Promise<DescribeReply> =>

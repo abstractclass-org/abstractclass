@@ -12,7 +12,8 @@ import { parseRecord, writeRecord } from "../game/record.ts";
 import { moverOf, turnFromCount } from "@abstractclass/analysis/turns.ts";
 import { practiceTurns } from "@abstractclass/practice/practice.ts";
 import { EngineError } from "@abstractclass/engine/client.ts";
-import { answeredStartProblem, engineProblem, recordProblem, rulesBy, startChecked } from "./recordCheck.ts";
+import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
+import { answeredStartProblem, engineProblem, lineProblem, recordProblem, rulesBy, startChecked } from "./recordCheck.ts";
 
 // A record's check by the engine's rules (recordCheck.ts), which the import page and the Analysis board make before
 // they open a record: on the review's test game (fixtures/stampduty.txt, StampDuty against itself), on that game
@@ -104,6 +105,22 @@ engineTest("a start alone: the engine's refusal, or whether a game can reach it,
   const cut = await startChecked(rules, fields.join(" "));
   assert.equal(cut.check, null);
   assert.match(cut.refused ?? "", /Blue's blueprints hold 20 cells, not 21/);
+});
+
+engineTest("the main line of a link or a file: the move that the rules refuse, named with its turn, and no record", async () => {
+  const rules = await nodeRules(), main = ["1:-1,1>2:0,-1", "1:-1,1>2:-2,1", "1:0,2>2:0,3"];
+  assert.equal(await lineProblem(rules, { main, komi: 2 }), null);
+  assert.equal(await lineProblem(rules, { main: [...main.slice(0, 2), "1:-1,1>2:0,3", main[2]] }),
+               "Move 3 (1:-1,1>2:0,3), in turn 2, is not legal in its position.");
+  // From a set-up start after two moves, Red's first of turn 2 played: the turn is the start's
+  const start = writePosition(sitePosition((await rules.describeGame(main))[2]));
+  assert.equal(await lineProblem(rules, { main: [main[2], main[2]], start }),
+               `Move 2 (${main[2]}), in turn 3, is not legal in its position.`);
+});
+
+test("an engine that fails says nothing of a link's main line", async () => {
+  const fails = async () => { throw new Error("unreachable"); };
+  await assert.rejects(lineProblem({ describeGame: fails, checkOf: fails }, { main: ["1@0,0"] }), e => e instanceof EngineFailed);
 });
 
 /** A record's turns for the moves played from count `from` to count `to` (writeRecord), as Practice writes them: a

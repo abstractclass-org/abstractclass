@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EngineError } from "@abstractclass/engine/client.ts";
+import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 import { takeRecord } from "../game/record.ts";
 import { engineTest, nodeRules } from "./nodeRules.ts";
-import { answeredStartProblem, endOf, engineProblem, recordChecked, startChecked } from "./recordCheck.ts";
+import { answeredStartProblem, endOf, engineProblem, lineProblem, recordChecked, startChecked } from "./recordCheck.ts";
 
 // A record's check by the engine's rules (recordCheck.ts) on hand-made games of 5x5: a road in 5 turns, a capstone that
 // flattens a wall, a false flattening mark, a move that the rules refuse, a reserve tag that is not the engine's, and
@@ -43,6 +44,23 @@ engineTest("a move that the rules refuse names the record's move", async () => {
   // From a set-up start, the record numbers its moves from the start's number
   const black = takeRecord('[TPS "x5/x5/x5/x5/1,2,x3 2 2"]\n\n2... a1');
   assert.equal((await recordChecked(rules, black)).problem, "the rules refuse move 2... a1: a1 is not empty");
+});
+
+engineTest("the main line of a link or a file: the move that the rules refuse, as a record's", async () => {
+  const rules = await nodeRules(), start = "x5/x5/x5/x5/x5 1 1", road = ["e5", "a1", "b1", "a2", "c1", "a3", "d1", "a4", "e1"];
+  assert.equal(await lineProblem(rules, { main: road, start, komi: 2 }), null);
+  assert.equal(await lineProblem(rules, { main: ["e5", "a1", "b1", "b1"], start }),
+               "the rules refuse move 2... b1: b1 is not empty");
+  assert.equal(await lineProblem(rules, { main: [...road, "b2"], start }), "the rules refuse move 5... b2: the game is over");
+  // From a set-up start, the start's number and player
+  assert.equal(await lineProblem(rules, { main: ["a1"], start: "x5/x5/x5/x5/1,2,x3 2 2" }),
+               "the rules refuse move 2... a1: a1 is not empty");
+});
+
+test("an engine that fails says nothing of a link's main line", async () => {
+  const fails = async () => { throw new Error("unreachable"); };
+  await assert.rejects(lineProblem({ describe: fails, describeGame: fails }, { main: ["a1"], start: "x5/x5/x5/x5/x5 1 1" }),
+                       e => e instanceof EngineFailed);
 });
 
 engineTest("the reserve tags must be the engine's reserve of the size", async () => {

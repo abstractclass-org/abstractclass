@@ -16,6 +16,7 @@ import { inOwnWorker } from "@abstractclass/engine/ownWorker.ts";
 import { unreached, type Unreached } from "@abstractclass/engine/protocol.ts";
 import * as shared from "@abstractclass/engine/startCheck.ts";
 import { inSiteWords } from "@abstractclass/site/engineLines.ts";
+import type { BroughtLine } from "@abstractclass/analysis/broughtCheck.ts";
 import type { DescribeReply, GamePosition, Outcome, TakQuery, TakReason } from "#lib/board/described.ts";
 import { moveLabel, reservesProblem, startOf, type GameRecord } from "#lib/game/record.ts";
 import { setUpStart } from "#lib/game/tps.ts";
@@ -75,6 +76,17 @@ export async function recordChecked(rules: Rules, record: GameRecord, what: Unre
     return { problem: null, flattens, outcome: positions[positions.length - 1].outcome };
   }, e => refusal(engineProblem(e, i => moveLabel(record, i)))).catch(failed);
 }
+
+/** What is wrong with the main line of a link or of an analysis file by the engine's rules, or null
+ *  (@abstractclass/analysis's broughtCheck.ts): the move that they refuse, named as a record's. The board of a link or
+ *  of a file always has its start, which gives the size. An engine that fails throws an EngineFailed. */
+export const lineProblem = (rules: Rules, { main, start, komi }: BroughtLine): Promise<string | null> => {
+  const tags: Record<string, string> = start ? { TPS: start } : {}, tps = startOf(tags);
+  return shared.answered(async () => {
+    await rules.describeGame(takQuery(setUpStart(tps), tps.split("/").length, main, komi));
+    return null;
+  }, e => engineProblem(e, i => moveLabel({ tags, moves: main, marked: [] }, i)));
+};
 
 /** Throws an engine's failure in a check (EngineFailed) in Takumi's line for it (inSiteWords). */
 const failed = (e: unknown): never => { throw inSiteWords(e, ENGINE_NAME); };

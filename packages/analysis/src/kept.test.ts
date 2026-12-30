@@ -2,8 +2,8 @@
 // a game or a board. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { boardAfter, boardOfLine, keptBoardNotice, keptKomiProblem, openingNotice, positionKeys, treeAfter,
-         wholeLines, type KeptBranches, type KeptNode } from "./kept.ts";
+import { boardAfter, boardOfLine, keptBoardNotice, keptKomiProblem, leftOutNotice, mainLine, openingNotice, positionKeys,
+         treeAfter, wholeLines, type KeptBranches, type KeptNode } from "./kept.ts";
 
 const MOVES = ["ab", "cd", "ef"];
 const BRANCHES: KeptBranches = { version: 2, nodes: [["ab gh", 0], ["ab gh ef", 1, 1]] };
@@ -101,4 +101,21 @@ test("a move added to a board makes a few keys for each node, not every key befo
   const calls = keyCalls(() => boardAfter(kept, [{ add, main }], {}));
   assert.ok(calls > moves, `${calls} calls: the count sees the keys`);
   assert.ok(calls < 40 * moves, `${calls} calls for ${moves} moves`); // every key before each node: over 160,000
+});
+
+test("a tree's main line goes on along each position's first node: the least order, then the first given", () => {
+  const nodes: KeptNode[] = [["b", 1], ["a", 0], ["a x", 3], ["a y", 2], ["a y z", 9], ["b c", 0]];
+  assert.deepEqual(mainLine(nodes), ["a", "y", "z"]);
+  assert.deepEqual(mainLine(nodes, ["b"]), ["b", "c"], "from a main line given");
+  assert.deepEqual(mainLine([["p", 0], ["q", 0]]), ["p"], "of one order: the first given");
+  assert.deepEqual([mainLine([]), mainLine([], ["a"])], [[], ["a"]]);
+});
+
+test("the notice of what a link or a file lost: once for several moves, after the opening's own, and none for others", () => {
+  const link = "This link has a move that the rules do not allow. The board left out that move and the moves after it.";
+  assert.equal(leftOutNotice("", "link", ["a b"]), link);
+  assert.equal(leftOutNotice("", "file", ["a b", "c"]), link.replace("link", "file"));
+  assert.equal(leftOutNotice("The kept board's.", "link", ["a b"]), `The kept board's. ${link}`);
+  assert.equal(leftOutNotice("The kept board's.", "link", []), "The kept board's.");
+  assert.equal(leftOutNotice("", undefined, ["a b"]), "", "the board kept here says nothing (design 21, item 6)");
 });

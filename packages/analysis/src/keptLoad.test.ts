@@ -230,6 +230,30 @@ test("a move of the kept board that the engine refuses drops, with the rest of i
   assert.deepEqual(keysOf((await stored())!.nodes), ["a", "a b", "a c", "e", "x"]);
 });
 
+/** Opens `board` as a link's, by an engine that refuses the lines `refuses` (and fails at `traps`): what the load
+ *  left out, and the game. */
+async function left(board: KeptBoard, engine: Engine) {
+  const game = new GameAnalysis(words, rulesPool(engine), [], BOARD_ID);
+  await game.start();
+  return { game, refused: await game.loadBoard(board) };
+}
+
+test("the board's load gives the first refused move of each line, once where two lines share it", async () => {
+  const nodes: KeptNode[] = [["a", 0], ["a b", 1], ["x", 2], ["x y", 3], ["x y p", 4], ["x y q", 5], ["z", 6]];
+  const board: KeptBoard = { version: 2, main: [], nodes };
+  const all = await left(board, {});
+  assert.deepEqual([all.refused, all.game.mainNames], [[], ["a", "b"]]);
+  const { game, refused } = await left(board, { refuses: ["x y", "x y p", "x y q", "z"] });
+  assert.deepEqual(refused, ["x y", "z"]);
+  assert.deepEqual([game.mainNames, Object.keys(game.branches), game.engineError], [["a", "b"], ["x"], ""]);
+});
+
+test("a line that the engine failed at is not left out of the board's load", async () => {
+  const { game, refused } = await left(BOARD, { traps: ["a c d"], refuses: ["x"] });
+  assert.deepEqual(refused, ["x"]);
+  assert.notEqual(game.engineError, "");
+});
+
 /** A reviewed game's variations, in the order that they load: a x y, then b. */
 const VARIATIONS: KeptBranches = { version: 2, nodes: [["a x", 0], ["a x y", 0], ["b", 1]] };
 async function openReview(engine?: Engine) {

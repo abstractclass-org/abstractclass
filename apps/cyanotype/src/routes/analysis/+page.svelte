@@ -32,7 +32,8 @@
   import ChooseNetwork, { NetworkChoice } from "@abstractclass/review/ChooseNetwork.svelte";
   import { GameAnalysis } from "@abstractclass/analysis/analysis.svelte.ts";
   import { LABEL_VISITS } from "@abstractclass/analysis/cache.ts";
-  import { BOARD_ID, boardOfLine, keptShipped, openingNotice, readKept, type KeptBoard } from "@abstractclass/analysis/kept.ts";
+  import { BOARD_ID, boardOfLine, keptShipped, leftOutNotice, openingNotice, readKept,
+           type KeptBoard } from "@abstractclass/analysis/kept.ts";
   import { onlyJudged, review, type Unit } from "@abstractclass/analysis/model.ts";
   import { EngineSession } from "@abstractclass/analysis/session.svelte.ts";
   import { mainIndex, pathKey } from "@abstractclass/analysis/tree.ts";
@@ -59,7 +60,7 @@
   import { blueprints, type Blueprints, type ReviewData } from "#lib/review/blueprints.ts";
   import { blueprintsView } from "#lib/review/blueprintsView.ts";
   import { loadDisplay } from "#lib/review/display.ts";
-  import { answeredStartProblem, checkRecord, checkStart, recordProblem, rulesBy }
+  import { answeredStartProblem, checkRecord, checkStart, lineProblem, recordProblem, rulesBy }
     from "#lib/review/recordCheck.ts";
   import { boardChoice, loadEngine, networkName, reviewVisits, saveEngine, shipsNetwork, withBoardNetwork,
            type EngineSettings } from "#lib/analysis/engineSettings.ts";
@@ -224,7 +225,8 @@
       const opening = chooseBoard(kept, addressed);
       let board: KeptBoard | null = null, brought: Brought | undefined, keptAt: string[] = [];
       let why: unknown = null; // why what was brought cannot open: an EngineFailed has sent its own report
-      let keptFailure: unknown = null; // the engine's failure in the check of the kept board's start
+      // The engine's failure in a check that refuses nothing: of the kept board's start, or of a link's or a file's main line
+      let keptFailure: unknown = null;
       // The analysis starts from the board's start, so the engine's rules check a board brought first, once they work:
       // a record's moves from its start, or a start alone. Only a board that they accept replaces the board kept here.
       const g = await session.start(async pool => {
@@ -246,10 +248,11 @@
         const { problem, error: cause } = await broughtProblem(b, b?.board.start, {
           record: r => recordProblem(rules, r),
           start: (start, what) => answeredStartProblem(rules, start, what),
+          line: line => lineProblem(rules, line),
         }, e => {
           reportCheck(e, engineError); // the engine's own words go in the report only
           return errorText(inSiteWords(e, ENGINE_NAME, again));
-        });
+        }, e => { keptFailure ??= e; });
         why = cause;
         if (b && problem) refuse(problem, b.kind, why);
         brought = b && !problem && (!(keptUnread || kept?.nodes.length) || await question.ask()) ? b : undefined;
@@ -265,7 +268,8 @@
                                 { komi: board?.komi, unread: keptUnread && !brought, replace });
       }, async (g, pool) => {
         await g.start();
-        if (board) await g.loadBoard(board);
+        const lost = board ? await g.loadBoard(board) : [];
+        notice = leftOutNotice(notice, brought?.kind, lost);
         boardOpens(g, keptFailure, why instanceof EngineFailed, engineError); // one report for one failure
         const model = modelOf(session.manifest!, session.network)?.sha256;
         if (g.rulesReady && pool.search && model) await g.fromStore(pool.search, model).catch(() => {});

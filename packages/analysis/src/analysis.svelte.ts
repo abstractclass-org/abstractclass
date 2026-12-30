@@ -29,15 +29,15 @@
 import { toAnalysis } from "./reply.ts";
 import { positionQuery } from "@abstractclass/engine/protocol.ts";
 import { errorText } from "@abstractclass/engine/errors.ts";
-import { BOARD_ID, boardAfter, boardOf, boardsJoin, branchNodes, cutLine, isReadBoard, keptNode, leastOrders, mergeBranches, readKept,
-         standingChanges, treeAfter, wholeLines, type BoardSetting, type KeptBoard, type KeptBranches, type KeptNode,
+import { BOARD_ID, boardAfter, boardOf, boardsJoin, branchNodes, cutLine, isReadBoard, keptNode, leastOrders, mainLine, mergeBranches,
+         readKept, standingChanges, treeAfter, wholeLines, type BoardSetting, type KeptBoard, type KeptBranches, type KeptNode,
          type TreeChange } from "./kept.ts";
 import { withKomi, type Game, type GameTypes, type Player } from "./game.ts";
 import { deepEnough, earlierIndex, equalDepth, keepsGain, moverScore, moverWin, onlyMove, otherCandidate, reviewDataOf, sameMove, secondChoice,
          turnFrom, withTwins, type Analysis, type Candidate, type GameEnding, type ReviewData } from "./model.ts";
 import { ONLY_MOVE_GAP } from "./labels.ts";
 import { judgeTry, lookDue, turnDone, type LearnEvent, type Moment } from "./learn.ts";
-import { isWithin, lastMove, mainIndex, parentKey, pathKey, prefixKeys, sameNodes, sharedLength } from "./tree.ts";
+import { isWithin, mainIndex, parentKey, pathKey, prefixKeys, sameNodes, sharedLength } from "./tree.ts";
 import { STORES, dbKeep, dbRead, dbUpdate, refusedAtOpen, tabChange, tabOnly, type StoreFailure } from "@abstractclass/storage/db.ts";
 import type { WhyNotKept } from "./games.ts";
 import { keepStorage } from "@abstractclass/storage/persist.ts";
@@ -1214,13 +1214,14 @@ export class GameAnalysis<G extends GameTypes> {
    *  it did not read are noted (unreadLines). The load itself writes nothing: a refused node drops from the store at the
    *  next change. No page shows the tree before its load ends, so no player changes it meanwhile: on Review again they
    *  change the old board's, whose changes come then (takeFrom). A change in that time would lose no variation all the
-   *  same: its write carries the change alone, and a node deleted then stays deleted, with the lines through it. */
-  private async addNodes(kept: KeptNode[], main: string[] = []) {
+   *  same: its write carries the change alone, and a node deleted then stays deleted, with the lines through it. Answers
+   *  the nodes that the rules refused, by path key: the first on each line, each once. */
+  private async addNodes(kept: KeptNode[], main: string[] = []): Promise<string[]> {
     const nodes = wholeLines(kept, this.mainNames), keys = nodes.map(n => n[0]);
     const parents = new Set(keys.map(parentKey)), since = this.deletions.length;
     const held = { nodes, main, failed: false };
     this.heldTree = held;
-    const refused: string[] = []; // the first node that the rules refused on each such line
+    const lost = new Set<string>(); // the first node that the rules refused on each such line, which lines can share
     this.nextOrder = Math.max(-1, ...nodes.map(n => n[1])) + 1; // a move of the player's comes after them
     // Each leaf's line adds the nodes before it too, with one call of the rules. Where the rules refuse a move of a line,
     // the nodes before it are added one at a time, and the rest of the line is dropped.
@@ -1239,7 +1240,7 @@ export class GameAnalysis<G extends GameTypes> {
       try {
         if (await taken(leaf)) continue;
         for (const k of [...keys.filter(o => leaf.startsWith(`${o} `)).sort((a, b) => a.length - b.length), leaf])
-          if (k === leaf || !(await taken(k))) { refused.push(k); break; }
+          if (k === leaf || !(await taken(k))) { lost.add(k); break; }
       } catch (e) {
         this.error = errorText(e);
         if (e instanceof EngineFailed && !(e.cause instanceof Stopped)) this.openFailure ??= e;
@@ -1249,22 +1250,27 @@ export class GameAnalysis<G extends GameTypes> {
         held.failed = true;
       }
     }
+    const refused = [...lost];
     if (!held.failed) {
       this.heldTree = null;
       if (refused.length) this.unkept.push({ refused });
-      return;
+      return refused;
     }
     this.unreadLines = keys.filter(k => !this.known(k.split(" ")) && !this.deletedSince(k, since) && !refused.some(r => isWithin(k, r)));
+    return refused;
   }
 
   /** Board: the tree kept in the browser, or brought by a link or a record (design 21): its nodes, then its main line.
    *  Call after start(). A node that the rules refuse is dropped, with the rest of its line, and the main line stops
-   *  before it. So does the main line on screen where the engine fails (addNodes): the kept one stays (keptBoard). */
-  async loadBoard(kept: KeptBoard) {
+   *  before it. So does the main line on screen where the engine fails (addNodes): the kept one stays (keptBoard).
+   *  Answers what the rules refused, by path key: the first dropped node of each line, each once (leftOutNotice). A page
+   *  checks a link's or a file's main line before it loads the board (broughtCheck.ts), so those are of its variations. */
+  async loadBoard(kept: KeptBoard): Promise<string[]> {
     this.boardNetwork = kept.network;
-    await this.addNodes(kept.nodes, kept.main);
+    const refused = await this.addNodes(kept.nodes, kept.main);
     const nodes = this.treeNodes();
     this.reindex(nodes, cutLine(kept.main, key => key in nodes));
+    return refused;
   }
 
   /** Board: this tab's board whole, in the browser's form (nodesToKeep): every node, the main line's too, the main line,
@@ -1331,17 +1337,10 @@ export class GameAnalysis<G extends GameTypes> {
   }
 
   /** Board: makes `main`, a line of `nodes`, the main line, carried on along each position's first node to its end
-   *  (but where the page sets the main line, AnalysisOptions `fixedMain`), and the other nodes the variations. Every
+   *  (mainLine, but where the page sets the main line, AnalysisOptions `fixedMain`), and the other nodes the variations. Every
    *  position is a node already: nothing is asked of the rules or searched. */
   private reindex(nodes: Record<string, BranchNode<G>>, main: string[]) {
-    const first = new Map<string, string>(); // each position's first node, by the position's key
-    for (const [k, n] of Object.entries(nodes)) {
-      const at = parentKey(k), had = first.get(at);
-      if (had === undefined || n.order < nodes[had].order) first.set(at, k);
-    }
-    const line = [...main];
-    if (!this.fixedMain)
-      for (let next = first.get(pathKey(line)); next !== undefined; next = first.get(next)) line.push(lastMove(next));
+    const line = this.fixedMain ? [...main] : mainLine(Object.entries(nodes).map(([k, n]) => [k, n.order] as const), main);
     const rest = { ...nodes }, positions = [this.positions[0]], played: G["played"][] = [], analysis = [this.analysis[0]];
     const judged: Record<string, true> = {}, keys = prefixKeys(line).slice(1);
     for (const key of keys) {

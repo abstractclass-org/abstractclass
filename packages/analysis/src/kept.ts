@@ -5,7 +5,7 @@ import { STORES, asFirstSeen, dbRead, dbUpdate } from "@abstractclass/storage/db
 import { errorSentence } from "@abstractclass/engine/errors.ts";
 import { komiLimitProblem, limitAt, type KomiLimit, type KomiUnit } from "@abstractclass/record/record.ts";
 import { keyMoves } from "./cache.ts";
-import { isWithin, parentKey, pathKey, prefixKeys } from "./tree.ts";
+import { isWithin, lastMove, parentKey, pathKey, prefixKeys } from "./tree.ts";
 
 /** A game's variations as kept in the browser (analysis.svelte.ts): each node's path key (its moves, as the review's
  *  tree names them), its order, and 1 when its move was evaluated. Version 1 kept the lines. */
@@ -62,6 +62,14 @@ export function openingNotice(gone: string | null, refused: string | null, repla
   const kept = gone ? keptBoardNotice(gone, replaced) : "";
   if (!refused) return kept;
   return kept ? `${kept} ${refused}` : `${refused} Your own analysis is here instead.`;
+}
+/** The board's notice as it opens (`notice`, openingNotice's), with what a link's or a file's variations lost
+ *  (`refused`, GameAnalysis.loadBoard's answer): one sentence pair for all of them. `kind`: what was brought. Of the
+ *  board kept here, and of a record, whose moves the rules checked, it says nothing (design 21, items 5 and 6). */
+export function leftOutNotice(notice: string, kind: "link" | "file" | "record" | "position" | undefined, refused: string[]): string {
+  if (!refused.length || (kind !== "link" && kind !== "file")) return notice;
+  const left = `This ${kind} has a move that the rules do not allow. The board left out that move and the moves after it.`;
+  return notice ? `${notice} ${left}` : left;
 }
 
 /** The kept variations as version 2's nodes: a version 1 line is the node at its end, in the lines' order. */
@@ -206,6 +214,19 @@ export const boardsJoin = (a: BoardSetting, b: BoardSetting): boolean =>
 export function cutLine(main: string[], has: (key: string) => boolean): string[] {
   const at = prefixKeys(main).slice(1).findIndex(k => !has(k));
   return at < 0 ? main : main.slice(0, at);
+}
+/** The main line of a tree: `main`, carried on along each position's first node to its end. The first node has the
+ *  least order, and is the first given of one order. A link and a file give their nodes and no main line, so this is
+ *  their whole main line. */
+export function mainLine(nodes: Iterable<readonly [key: string, order: number, ...rest: unknown[]]>, main: string[] = []): string[] {
+  const first = new Map<string, readonly [key: string, order: number, ...rest: unknown[]]>(); // by the position's key
+  for (const node of nodes) {
+    const at = parentKey(node[0]), had = first.get(at);
+    if (!had || node[1] < had[1]) first.set(at, node);
+  }
+  const line = [...main];
+  for (let next = first.get(pathKey(line)); next; next = first.get(next[0])) line.push(lastMove(next[0]));
+  return line;
 }
 /** The least order of the variations from each position, by the position's key, 0 or lower. A board's main-line move
  *  has the order before it, so that it comes first, on the screen (analysis.svelte.ts, treeNodes) and in the store

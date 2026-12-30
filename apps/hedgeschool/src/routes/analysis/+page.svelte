@@ -47,10 +47,11 @@
   import { parseRecord, startTags, withStart } from "#lib/game/record.ts";
   import { givenStartProblem } from "@abstractclass/record/record.ts";
   import { variantProblem } from "#lib/game/import.ts";
-  import { answeredStartProblem, checkMoves, checkPosition } from "#lib/game/check.ts";
+  import { answeredStartProblem, checkMoves, checkPosition, lineProblem } from "#lib/game/check.ts";
+  import { linesProblem } from "@abstractclass/analysis/broughtCheck.ts";
   import type { Unreached } from "@abstractclass/engine/protocol.ts";
   import { mainIndex, pathKey } from "@abstractclass/analysis/tree.ts";
-  import { keptShipped, openingNotice, readKept } from "@abstractclass/analysis/kept.ts";
+  import { keptShipped, leftOutNotice, openingNotice, readKept } from "@abstractclass/analysis/kept.ts";
   import { engineError, startAnalytics, siteError, track, trackOnce } from "#lib/analytics.svelte.ts";
   import { isImportSource, trackExport, trackImport, trackImportFailed, trackLoad, trackLoadFailed, type ImportSource,
            type LoadSource } from "#lib/game/sources.ts";
@@ -155,7 +156,9 @@
     const gone = keptKomiProblem(kept);
     return { board: gone ? null : kept, gone, unread: read.unread };
   }
-  let keptFailure: unknown = null; // the engine's failure in the check of the kept board's start (reachedKept)
+  // The engine's failure in a check that refuses nothing: of the kept board's start (reachedKept), or of the main line
+  // of a link or a file (packedBoard)
+  let keptFailure: unknown = null;
   /** The kept board (`kept`, from keptBoard), once the engine's `rules` find that a game can reach its set-up start:
    *  one kept before the check does not open (design 21). An engine that fails in the check says nothing of the start
    *  (answeredStartProblem): the board opens, as before the check, and the failure goes in the opening's report
@@ -163,7 +166,7 @@
   async function reachedKept(kept: KeptOpening, rules: Promise<EngineWorker>): Promise<KeptOpening> {
     const setUp = kept.board?.start;
     if (!setUp) return kept;
-    const gone = await answeredStartProblem(await rules, setUp).catch(e => { keptFailure = e; return null; });
+    const gone = await answeredStartProblem(await rules, setUp).catch(e => { keptFailure ??= e; return null; });
     return gone ? { board: null, gone, unread: false } : kept;
   }
   /** The analysis to open: one imported after the `#`, else the one kept in this browser (`stored`, from keptBoard). An
@@ -255,12 +258,16 @@
     if (problem) throw new BoardProblem(problem, "rejected");
     return { board: { version: 2, main: [], nodes: [], ...(start ? { start } : {}) }, at: 0 };
   }
-  /** A shared analysis or an analysis file brought to the board: a game can reach its set-up start (design 21), by the
-   *  board's own `rules`. An engine that fails in the check throws its failure, which is no refusal of the start. */
+  /** A shared analysis or an analysis file brought to the board: a game can reach its set-up start, and the rules allow
+   *  each move of its main line (design 21), by the board's own `rules`. An engine that fails in the start's check throws
+   *  its failure, which is no refusal of the start. One that fails in the main line's check leaves the line to the
+   *  board's load (broughtCheck.ts, linesProblem). */
   async function packedBoard(packed: string, at: string | null,
                              rules: Promise<EngineWorker>): Promise<{ board: KeptBoard; at: number }> {
-    const read = readBoardLink(packed, at), setUp = read.board.start;
-    const problem = setUp ? await answeredStartProblem(await rules, setUp) : null;
+    const read = readBoardLink(packed, at), worker = await rules;
+    const problem = await linesProblem(read.board, read.board.start, {
+      start: (start, what) => answeredStartProblem(worker, start, what), line: line => lineProblem(worker, line),
+    }, e => { keptFailure ??= e; });
     if (problem) throw refusedGame(new BoardProblem(problem, "rejected"));
     return read;
   }
@@ -287,7 +294,8 @@
         const chosen = await opening;
         own = chosen.board?.network ?? null;
         await g.start();
-        if (chosen.board) await g.loadBoard(chosen.board);
+        const refused = chosen.board ? await g.loadBoard(chosen.board) : [];
+        if (chosen.loaded) notice = leftOutNotice(notice, chosen.loaded === "analysis_file" ? "file" : "link", refused);
         boardOpens(g, keptFailure, !!chosen.checkFailed, engineError); // one report for one failure
         // The stored results of the board's lines, read before the board shows, as the review reads its own: the labels
         // and notes of the moves evaluated, and the hard positions' marks, come in the first frame, and do not move the

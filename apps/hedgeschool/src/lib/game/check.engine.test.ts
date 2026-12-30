@@ -2,11 +2,14 @@
 // (check.ts), by the site's engine on the CPU in Node: the check answers with the engine's refusal. It throws nothing,
 // and only a failure thrown sends an error report (checkReport.ts). Without the files of static/engine, this test
 // fails (engineTests.ts). Run: npm test.
+import { test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { nodeRules } from "@abstractclass/engine/nodeRules.ts";
+import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 import { engineTests } from "@abstractclass/engine/testing/engineTests.ts";
-import { answeredStartProblem, recordProblem } from "./check.ts";
+import type { GamePosition } from "../engine/position.ts";
+import { answeredStartProblem, lineProblem, recordProblem } from "./check.ts";
 import { parseRecord, withStart } from "./record.ts";
 
 const APP = join(import.meta.dirname, "..", "..", "..");
@@ -34,4 +37,20 @@ engineTest("a record brought to Practice is refused for its start, a move or a c
     if (words) assert.match(problem!, words);
     else assert.equal(problem, null);
   }
+});
+
+engineTest("the main line of a link or a file: the move that the rules refuse, named with its turn, and no record", async () => {
+  const rules = await nodeRules(APP), main = ["A10-D9", "N11-Q10", "K9-N11"];
+  assert.equal(await lineProblem(rules, { main, komi: 5 }), null);
+  assert.equal(await lineProblem(rules, { main: [...main, "A10-D9", "D9-G10"] }),
+               "Edge 4 (A10-D9), in turn 3, is not legal in its position.");
+  // From a set-up start, whose Red has the move with 2 edges left in turn 2
+  const start = (await rules.describeGame<GamePosition>({ moves: main.slice(0, 1) })).reply.positions[1].position;
+  assert.equal(await lineProblem(rules, { main: ["N11-Q10", "N11-Q10"], start }),
+               "Edge 2 (N11-Q10), in turn 2, is not legal in its position.");
+});
+
+test("an engine that fails says nothing of a link's main line", async () => {
+  const describeGame = async () => { throw new Error("unreachable"); };
+  await assert.rejects(lineProblem({ describeGame }, { main: ["A10-D9"] }), e => e instanceof EngineFailed);
 });
