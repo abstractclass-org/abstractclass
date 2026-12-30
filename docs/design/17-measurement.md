@@ -172,11 +172,12 @@ follow the events' rules: no cookie, nothing in the browser, and so no consent.
      first one goes in the report. A failure at the start or in the check stands for the kept lines too. In Openings
      the report of the start or of a kept line stands for the book's main line and the line brought too.
 
-     The Analysis board also checks the set-up start of the board kept in this browser (design 21, item 9). An engine
-     that fails in that check refuses nothing: the board opens, and the page shows no line. The failure sends a `load`
-     report once the kept lines have loaded (`boardOpens`, `packages/site/src/checkReport.ts`). Another failure of the
-     engine in the same opening sends its report in place of this one: in the check of what the player brings, at the
-     board's start, or at a kept line. A limit: when the page asks if a board brought may replace the kept one, the
+     The Analysis board also checks the set-up start of the board kept in this browser (design 21, item 9), and the main
+     line of a shared analysis or of an analysis file (design 21, item 5). An engine that fails in one of these two
+     checks refuses nothing: the board opens, and the page shows no line. The failure sends a `load` report once the
+     board's lines have loaded (`boardOpens`, `packages/site/src/checkReport.ts`). Another failure of the engine in the
+     same opening sends its report in place of this one: in another check of what the player brings, at the board's
+     start, or at a line of the board. A limit: when the page asks if a board brought may replace the kept one, the
      report waits for the player's answer. A player who leaves at that question sends none.
    - The GPU sends one `gpu` report when it does not start, when a search on it fails (not by the engine's reply) and
      it leaves the pool, and when its module is of another search than the workers' (their results would mix in the
