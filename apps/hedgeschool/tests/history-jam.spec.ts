@@ -8,9 +8,10 @@
 // what each site gives run for both sites, and those of the shared code alone for Hedge School.
 // history-buttons.spec.ts has the same buttons on meaf.us's list, which opens a game in its own document.
 // Run, with BASE_URL and CYANOTYPE_BASE_URL: npm run test:layout -- --project=chromium tests/history-jam.spec.ts.
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "./page-log.ts";
-import { jamLiveTest } from "../scripts/jam-live-test.mjs";
 import { HEAD_COAT, HEAD_SILHOUETTE } from "../src/lib/collie.ts";
 import { LOGO } from "../../cyanotype/src/lib/brand/logo.ts";
 import { declineGames } from "./cyanotype-consent.ts";
@@ -539,7 +540,13 @@ for (const [font, css] of FONTS)
 // whose account is made up.
 for (const site of SITES) {
   const account = "account_test";
-  const code = (clicks = 1) => jamLiveTest({ preview: site.base(), site: site.id, account, clicks });
+  // The text that the command line prints: the browser's tool needs its `await`, and page.evaluate a function around it.
+  const code = () => {
+    const printed = execFileSync(process.execPath, [fileURLToPath(new URL("../scripts/jam-live-test.mjs", import.meta.url)),
+      "--preview", site.base(), "--site", site.id, "--account", account], { encoding: "utf8" });
+    expect(printed).toMatch(/^await \(async function /);
+    return `(async () => ${printed.trim()})()`;
+  };
   const signIn = (page: Page, name: string) => page.context().route(`${JAM_ORIGIN}/api/me`, route => route.fulfill({ json: { name } }));
 
   test(`the live test's code for ${site.name}: a good list, a fault of each kind, and one click`, async ({ page }) => {
@@ -547,6 +554,15 @@ for (const site of SITES) {
     const { asked, base, said, tabs } = await openList(page, "bookmarklet", { site, idle: true });
     await signIn(page, account);
     asked.length = 0;
+    // The rows come late, as on the real page.
+    const left = await page.evaluate(() => {
+      const lists = new Set([...document.querySelectorAll("li.game-row")].map(li => li.parentElement!));
+      const late = [...lists].map(list => [list, [...list.childNodes]] as const);
+      for (const list of lists) list.replaceChildren();
+      setTimeout(() => { for (const [list, own] of late) list.append(...own); }, 1000);
+      return document.querySelectorAll("li.game-row").length;
+    });
+    expect(left).toBe(0);
     const answer = JSON.parse(await page.evaluate(code()));
     const good = { rows: 50, buttons: 49, twice: [], outside: [], off: expect.any(Number), grown: 0, wrongNames: [], without: [{ row: 4, moves: 0 }] };
     expect(answer).toMatchObject({ first: good, scrolled: good, more: { ...good, rows: 100, buttons: 99 }, said: [], errors: [] });

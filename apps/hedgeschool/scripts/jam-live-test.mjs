@@ -27,9 +27,13 @@ async function inPage({ tag, game, unit, script, account, clicks }) {
   if (me?.name !== account) throw new Error("this is not the test account: the test did nothing");
   const rows = () => [...document.querySelectorAll("li.game-row")];
   const onGame = location.pathname.startsWith(`/${game}/game/`);
-  if (!onGame && !(location.pathname === `/${game}/` && location.hash.startsWith("#history") && rows().length))
-    throw new Error(`this page shows no list and no game: open /${game}/#history and wait for its rows`);
+  if (!onGame && !(location.pathname === `/${game}/` && location.hash.startsWith("#history")))
+    throw new Error(`this page is no list and no game: open /${game}/#history`);
   if (window.toolTest) throw new Error("the test ran on this page: load the page again");
+  // The page draws its rows, or a game's slider, some time after its load.
+  const slider = () => document.querySelector("input.replay-slider");
+  for (let look = 0; look < 40 && !(onGame ? slider() : rows().length); look++) await wait(250);
+  if (!onGame && !rows().length) throw new Error("the list has no rows after 10 seconds");
 
   const errors = [], said = [], log = [];
   addEventListener("error", e => errors.push(String(e.message).slice(0, 120)));
@@ -51,11 +55,11 @@ async function inPage({ tag, game, unit, script, account, clicks }) {
   });
 
   if (onGame) {
-    const slider = document.querySelector("input.replay-slider");
+    const shown = slider();
     window.toolTest = () => JSON.stringify({ said, errors });
     // After the answer: the import page can open in this tab, and would take the answer with it.
     setTimeout(() => load().catch(e => errors.push(e.message)), 500);
-    return JSON.stringify({ page: "game", slider: slider && [+slider.value, +slider.max] });
+    return JSON.stringify({ page: "game", slider: shown && [+shown.value, +shown.max] });
   }
 
   const box = el => el.getBoundingClientRect(), round = x => Math.round(x * 10) / 10;
@@ -117,8 +121,9 @@ async function inPage({ tag, game, unit, script, account, clicks }) {
   return JSON.stringify({ first, scrolled, more, press, window: [innerWidth, innerHeight], said, errors });
 }
 
-/** The text to paste, for this preview's bookmarklet, this site and this test account. */
-export function jamLiveTest({ preview, site, account, clicks = 1 }) {
+/** The text to paste, for this preview's bookmarklet, this site and this test account. The browser's JavaScript tool
+ *  does not wait for a promise, and it takes an `await` at the top. */
+function jamLiveTest({ preview, site, account, clicks = 1 }) {
   if (!Object.hasOwn(SITES, site)) throw new Error(`--site is one of these: ${Object.keys(SITES).join(", ")}`);
   if (!account) throw new Error("give the test account's name in --account or JAM_TEST_ACCOUNT");
   if (!URL.canParse(preview)) throw new Error("--preview is the address of a build, such as https://BRANCH.hedgeschool.pages.dev");
@@ -126,7 +131,7 @@ export function jamLiveTest({ preview, site, account, clicks = 1 }) {
   const data = { tag: `${site}-history`, ...SITES[site], script: new URL(`/bookmarklet.js?bookmark=${BOOKMARK_VERSION}`, preview).href,
                  account, clicks };
   const code = String(inPage).split("\n").map(line => line.trim()).filter(line => line && !line.startsWith("//")).join("\n");
-  return `(${code})(${JSON.stringify(data)})`;
+  return `await (${code})(${JSON.stringify(data)})`;
 }
 
 if (import.meta.main) {

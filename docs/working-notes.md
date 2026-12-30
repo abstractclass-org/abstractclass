@@ -532,11 +532,11 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   menu does not open on a click there, and a closed dialog stays in the page. Open a menu from the keyboard: focus its
   trigger, then send Enter, also on its entries. Its timers run about once a second, so keep a script's waits under
   the tool's 45 seconds. Keep the Edge window in front for checks of focus, animation and layout shift.
-- **A script the browser tool runs** waits for its promise. A promise that never settles, such as an IndexedDB request
-  on a store that does not exist, holds the tool for 45 seconds and reads as a frozen page. The site's database is
-  `learn-enclosure` (`packages/storage/src/db.ts`). Check its store names before reading them. A stored game's `record`
-  is text, not an object. Save what a test changes (a game's variations, the board under the key `board`, the engine
-  settings) and put it back after.
+- **A script the browser tool runs** waits for a promise only with an `await` at the script's top. An awaited promise
+  that never settles, such as an IndexedDB request on a store that does not exist, holds the tool for 45 seconds and
+  reads as a frozen page. The site's database is `learn-enclosure` (`packages/storage/src/db.ts`). Check its store
+  names before reading them. A stored game's `record` is text, not an object. Save what a test changes (a game's
+  variations, the board under the key `board`, the engine settings) and put it back after.
 - **Claude in Chrome runs in Edge only.** With the extension on in Chrome too, the two browsers took turns as one
   device and every action failed.
 - **A tool on the real site:** the test of a bookmarklet on strategyjam.org itself. It sees what the site's real page
@@ -556,7 +556,7 @@ learn one, and remove a note when it stops being true. The work itself is in bea
      ```
 
      It answers with one JSON line: the counts at the start (`first`), after a scroll (`scrolled`) and after "Show
-     more" (`more`). In a good answer:
+     more" (`more`). An answer `{}` means that the text lacks its `await` at the start. In a good answer:
      - `twice`, `outside`, `wrongNames`, `said` and `errors` are empty. They hold the rows with two buttons, the rows
        whose button is outside them, the labels without the row's names, the bookmarklet's messages and the page's
        errors.
