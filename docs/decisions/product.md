@@ -16270,7 +16270,8 @@ abscls-xy4mz, for two later steps from the review of abscls-d2y2f.
 - **Both boxes are marked** when both hold text and the error names none, because either can be the wrong one:
   - a record whose own start is not the position given,
   - a first number in the moves that is not the position's (`isFirstNumber` in `record.ts`). A position whose last field
-    was cut off gives the number 1, so the moves can be right there,
+    was cut off gives the number 1, so the moves can be right there. On Mistak each number counts, as PTN takes them
+    all from the position's number and player,
   - on Mistak, a `Size`, `Komi` or reserve tag that does not fit the board, as the position gives the board's size,
   - an engine that failed.
 - **Tests:** `import-dialog-problem.spec.ts`, and a case in `review-error-lines.spec.ts`, on the three sites. The unit

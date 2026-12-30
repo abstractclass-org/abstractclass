@@ -155,12 +155,12 @@ for (const site of SITES) {
 
     test("the Import: a box changed while its check runs gets no mark for the text from before", async ({ page }) => {
       const { boxes, line, button, fill, marked } = await openImport(page, site);
-      let answer = () => {};
-      const held = new Promise<void>(r => (answer = r));
-      await page.route("**/engine/**/*.wasm", async route => { await held; await route.continue(); });
+      let answer = () => {}, ask = () => {};
+      const held = new Promise<void>(r => (answer = r)), asked = new Promise<void>(r => (ask = r));
+      // The one engine file that each check loads: the page has compiled the module already (client.ts)
+      await page.route("**/engine/manifest.json", async route => { ask(); await held; await route.continue(); });
       await fill(OF[site.name].start, OF[site.name].illegal);
-      const checking = page.getByRole("button", { name: "Checking…" });
-      await expect(checking).toBeDisabled();
+      await asked;
       await boxes.Moves.press("x");
       answer();
       await expect(button).toBeEnabled({ timeout: 120_000 }); // the check has ended
