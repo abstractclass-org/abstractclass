@@ -2209,10 +2209,11 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
 - `apps/hedgeschool/tests/partner-exchange.spec.ts`: a partner's whole exchange ("Partner sites", items 1 to 7), for
   Cyanotype and for Mistak, on builds made with `VITE_PARTNER_TEST=1`. A partner's link opens the review with no
   choice, and the game keeps the save page. "Save to the local test site" sends the review file, and the save page
-  answers `saved`. A kept review opens from its file's results, with the engine on and no search. A kept review by an
-  earlier engine, sent to `/import#from=…`, opens as its review snapshot. A partner that does not answer in a minute
-  gets its line: the browser's clock is moved on, so the case does not wait. Playwright's routes serve the partner's
-  pages on `http://localhost`, and each case checks that no request goes to another site.
+  answers `saved`. That file, sent back in a browser with no game, opens as a kept review does. A kept review opens from
+  its file's results, with the engine on and no search. A kept review by an earlier engine, sent to `/import#from=…`,
+  opens as its review snapshot. A partner that does not answer in a minute gets its line: Playwright's clock skips the
+  minute, so the case does not wait. Playwright's routes serve the partner's pages on `http://localhost`, and each case
+  checks that no request goes to another site.
   `partner-keep-failure.spec.ts` has the games that the browser does not keep, and `load-failure.spec.ts` a partner
   that answers `failed`. The suite's builds have the switch off, so the job "test (long)" of the Tests workflow makes
   the two builds with the switch for these cases (`tests/partner-build.ts`).
@@ -2255,9 +2256,8 @@ bar: its switch and its direction" (2026-11-14), "Cyanotype's home board zooms i
 (2026-11-16), "Cyanotype's logo: the contact print" (2026-11-24), and "The Analysis board shows the stored results
 with the engine off" (2026-12-08). The earlier entries name the site by its first
 name, Drawing Board.
-
-This list stops at 2026-12-08. To find the later entries, run this at the repository's root:
-`grep -nE '^### .*(Cyanotype|Blueprints)' docs/decisions/*.md`. An entry for every site can have a title without these
-names.
-
 [decisions/architecture.md](../decisions/architecture.md), "The repository's variables name their site" (2026-11-13).
+
+These lists take no entry after 2026-12-08. To find the later ones, run this at the repository's root:
+`grep -nE '^### .*(Cyanotype|Blueprints)' docs/decisions/*.md`. It prints the earlier entries too, each with its date.
+An entry for more than one site can have a title without these names.

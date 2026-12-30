@@ -29,7 +29,10 @@ export interface PartnerCaseSite {
   before: (context: BrowserContext, engine: boolean) => Promise<unknown>;
 }
 
-export const CYANOTYPE_SITE: PartnerCaseSite = {
+/** A site whose cases run on its partners' test build alone. */
+type TestBuildSite = PartnerCaseSite & { build: PartnerBuild };
+
+export const CYANOTYPE_SITE: TestBuildSite = {
   name: "Cyanotype", build: CYANOTYPE_BUILD, messages: "cyanotype",
   partner: LOCAL_PARTNER, saveTo: "the local test site", file: STORED, record: testRecord(1),
   before: async (context, engine) => {
@@ -38,7 +41,7 @@ export const CYANOTYPE_SITE: PartnerCaseSite = {
   },
 };
 
-export const MISTAK_SITE: PartnerCaseSite = {
+export const MISTAK_SITE: TestBuildSite = {
   name: "Mistak", build: MISTAK_BUILD, messages: "mistak",
   partner: LOCAL_PARTNER, saveTo: "the local test site", file: MISTAK_REVIEW, record: THREE_MOVES,
   before: async (context, engine) => {

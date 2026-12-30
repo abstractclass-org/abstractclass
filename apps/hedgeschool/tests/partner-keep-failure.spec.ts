@@ -48,6 +48,11 @@ for (const site of [HEDGE_SCHOOL, CYANOTYPE_SITE, MISTAK_SITE]) {
   test.describe(site.name, { tag: partnerTag(site.build) }, () => {
     const at = (path: string, baseURL: string | undefined) => new URL(path, site.build?.base ?? baseURL).href;
     const save = `${site.partner}/save?game=1`;
+    /** Opens the review of the site's review file from the partner's page `page`, in a new tab, and answers that tab. */
+    const openKept = (page: Page, baseURL: string | undefined) => openKeptReview(page, site.partner, {
+      address: at("/review#" + new URLSearchParams({ from: site.partner, save }), baseURL),
+      file: readFileSync(site.file, "utf8"), messages: site.messages,
+    });
 
     test.beforeEach(async ({ context }) => {
       const skip = noPartnerBuild(site.build);
@@ -69,26 +74,20 @@ for (const site of [HEDGE_SCHOOL, CYANOTYPE_SITE, MISTAK_SITE]) {
              async ({ page, context, baseURL }) => {
           await site.before(context, false);
           await fail(context); // the partner's page opens the review in a new tab
-          const arrival = await openKeptReview(page, site.partner, {
-            address: at("/review#" + new URLSearchParams({ from: site.partner, save }), baseURL),
-            file: readFileSync(site.file, "utf8"), messages: site.messages,
-          });
+          const arrival = await openKept(page, baseURL);
           await review(arrival);
           await expectSaveTo(arrival, site);
         });
       });
     }
 
-    if (site.build) {
+    if (site !== HEDGE_SCHOOL) { // keep-failure.spec.ts has Hedge School's
       test("a full store, a review that the partner kept: the review from the tab, with Save to the partner",
            async ({ page, context, baseURL }) => {
         await site.before(context, false);
         await page.goto(at("/review", baseURL)); // the site's database, as a player's browser has it
         await fillStorage(page);
-        const arrival = await openKeptReview(page, site.partner, {
-          address: at("/review#" + new URLSearchParams({ from: site.partner, save }), baseURL),
-          file: readFileSync(site.file, "utf8"), messages: site.messages,
-        });
+        const arrival = await openKept(page, baseURL);
         await expectTabReview(arrival, "full");
         await expectSaveTo(arrival, site);
       });

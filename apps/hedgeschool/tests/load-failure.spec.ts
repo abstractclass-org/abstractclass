@@ -620,8 +620,8 @@ for (const site of SITES) {
          async ({ page, context, baseURL }) => {
       const arrival = await sendKept(page, context, baseURL,
                                      { type: `${site.messages}:failed`, message: "sign in first" });
-      await expect(alert(arrival)).toHaveText( // the partner's name, then its reason
-        new RegExp(`^${site.name} could not load the review: [^:]+: sign in first\\.?$`), { timeout: 60_000 });
+      const why = site.build ? "the local test site: sign in first." : "enclosuregame.com: sign in first";
+      await expect(alert(arrival)).toHaveText(`${site.name} could not load the review: ${why}`, { timeout: 60_000 });
       await expectFailed(arrival, "partner_review", "link");
     });
 

@@ -1507,8 +1507,9 @@ on. It ran only when somebody thought of it, and never for Mistak.
   builds that it makes for that tag. Two of the 13 checks had a whole case before, and two a part of one.
 - **The partner that does not answer** takes no minute now: Playwright's clock moves on by twice 30 seconds, and the
   case checks that no message shows after the first.
-- **The kept review is the stored one,** not the file that the save page got. The two halves of the exchange are then
-  two cases, and a failure names its half. The save page's message is checked by its type, its protocol, its file's name
-  and its file's format.
+- **The two halves of the exchange are two cases,** so a failure names its half. The case of the kept review sends the
+  stored one. The case of the link checks the save page's message by its type, its protocol, its file's name and its
+  file's format. Then it sends that file back in a browser context with no game, as the script did: the review opens
+  with the file's results and no search.
 - **A full store has its own case** for a kept review on the two sites (`partner-keep-failure.spec.ts`). With blocked
   site data the store does not open. With a full store it opens and refuses each write, the save page's own too.
