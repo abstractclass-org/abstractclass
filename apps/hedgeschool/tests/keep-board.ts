@@ -78,7 +78,7 @@ export const boardMoves = (page: Page) => page.locator("button.mv[data-path]");
 export const failFirstDescribe = (page: Page, start: string) =>
   page.addInitScript(failFirst, { action: "describe", start });
 /** Whether the page on screen failed the request of its last trap (failFirstDescribe, failFirstGame, failNextGame,
- *  failLineOnce). */
+ *  failLineOnce, failBroughtLine). */
 export const trapped = (page: Page) =>
   page.evaluate(() => (window as { startTrapped?: boolean }).startTrapped === true);
 /** Fails the page's first request to describe a game (describe_game), as failFirstDescribe fails a start's describe:

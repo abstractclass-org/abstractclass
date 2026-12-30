@@ -72,7 +72,7 @@ export async function recordChecked(rules: Rules, record: GameRecord, what: Unre
     const start = setUpStart(record.tags.Position);
     const problem = start ? unreached(await rules.checkOf(start), what) : null;
     if (problem) return { problem, captures: [] };
-    const { positions: ps, refused: i } = await played(rules, record.moves, start);
+    const { positions: ps, refused: i } = await playLine(rules, record.moves, start);
     if (!ps) {
       const move = moveText(record.moves[i], record.marked[i] ?? null);
       return { problem: illegalMoveProblem("Move", i, move, moveTurn(record, i)), captures: [] };
@@ -110,9 +110,9 @@ async function firstRefused(rules: Rules, moves: string[], start?: string): Prom
   return lo <= moves.length ? lo - 1 : null;
 }
 
-/** The positions of `moves` from `start` by the engine's rules, or the first move that they refuse, counted from 0.
+/** Plays `moves` from `start` by the engine's rules: their positions, or the first move refused, counted from 0.
  *  Throws any other error of the engine. */
-async function played(rules: Rules, moves: string[], start?: string):
+async function playLine(rules: Rules, moves: string[], start?: string):
     Promise<{ positions: GamePosition[]; refused?: undefined } | { positions?: undefined; refused: number }> {
   try {
     return { positions: await rules.describeGame(moves, start) };
@@ -128,7 +128,7 @@ async function played(rules: Rules, moves: string[], start?: string):
  *  throws an EngineFailed. */
 export const lineProblem = (rules: Rules, { main, start }: BroughtLine): Promise<string | null> =>
   shared.answered(async () => {
-    const from = setUpStart(start), { refused: i } = await played(rules, main, from);
+    const from = setUpStart(start), { refused: i } = await playLine(rules, main, from);
     return i === undefined ? null
       : moveRefused("Move", i, moveText(main[i], null), moveTurn({ tags: startTags(from), moves: main }, i));
   }, engineProblem);
