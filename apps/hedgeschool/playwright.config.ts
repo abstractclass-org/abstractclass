@@ -10,6 +10,12 @@
 import { defineConfig } from "@playwright/test";
 import { OFF_THE_GPU } from "@abstractclass/site/chromium.ts";
 import { withEdge } from "./scripts/edge.mjs";
+import { wholeSuiteFault } from "./scripts/whole-suite.mjs";
+
+// Outside CI, a call that names no test stops here, before Playwright reads a spec file. A thrown text, not an Error:
+// Playwright prints it as it is, in one line with no stack.
+const fault = wholeSuiteFault();
+if (fault) throw fault;
 
 // Each Cyanotype test skips on its own when CYANOTYPE_BASE_URL is empty, and each Mistak test when MISTAK_BASE_URL is.
 // In CI, this file stops every run without either address, whichever tests it selects. So one check covers every spec

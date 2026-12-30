@@ -1513,3 +1513,21 @@ on. It ran only when somebody thought of it, and never for Mistak.
   with the file's results and no search.
 - **A full store has its own case** for a kept review on the two sites (`partner-keep-failure.spec.ts`). With blocked
   site data the store does not open. With a full store it opens and refuses each write, the save page's own too.
+
+### A local Playwright call that names no test stops (2026-12-30)
+
+abscls-dgazn. A script passed an empty file filter to Playwright, and Playwright ran the whole suite: 1,685 cases, for
+54 minutes before anybody looked. Outside CI, a call with no spec file, no `-g`, no `--last-failed` and no `--list`
+now stops in half a second, with exit code 1 and one line. `HS_WHOLE_SUITE=1` asks for the whole suite.
+
+- **The guard stands in `playwright.config.ts`** (`apps/hedgeschool/scripts/whole-suite.mjs`). Each caller loads the
+  config, whatever its command, and the check on the sites' addresses in CI is there already. A global setup would do
+  the same later, from one more file. A worker process loads the config too, but its command line is not Playwright's
+  `test` command, so it judges nothing.
+- **A project alone names no test.** Workers give `--project=chromium` by habit, with a file or without, so it does not
+  tell a run on purpose from a mistake. `scripts/site-suite` of the planning repository runs the whole suite in this
+  form, so it needs the variable.
+- **Two more forms ran the whole suite unseen,** and stop now: an empty filter beside a real file (an empty pattern
+  matches every file), and a file after a `--` that reaches Playwright (it takes no filter from there).
+- **`--last-failed` with no earlier run** in `test-results/` still runs the whole suite: Playwright then applies no
+  filter.

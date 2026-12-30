@@ -36,8 +36,9 @@ npm run build                         # the full site, into build/
 VITE_EDITION=early npm run build      # the early access
 npm run preview                       # serve build/
 npm run build:cloudflare              # what the deploy runs: the engine's release, tests, type check, build
-npm run test:layout                   # the layout test in Chromium, against the preview (tests/layout.spec.ts)
-HS_EDGE=1 npm run test:layout         # the same, with Edge too (the owner only; see docs/hosting.md)
+npm run test:layout -- tests/layout.spec.ts:415   # one case of the browser tests, against the preview
+HS_WHOLE_SUITE=1 npm run test:layout  # every browser test: without the variable, a call that names no test stops
+HS_EDGE=1 HS_WHOLE_SUITE=1 npm run test:layout   # the same, with Edge too (the owner only; see docs/hosting.md)
 node scripts/release-check.mjs <URL>  # the checks of a deployed site (docs/hosting.md)
 ```
 

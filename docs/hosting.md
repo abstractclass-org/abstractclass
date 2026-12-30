@@ -935,9 +935,10 @@ a push to `main` that the owner did not say to make. The owner's word to release
 - **The sweep in Edge, as an option,** on this computer, by the owner: it shows Edge's own drawing, with this
   computer's settings. A plain `npm run test:layout` runs no Edge. The project `edge` comes only when the
   environment has `HS_EDGE=1`. In `apps/hedgeschool`, build as production does (`VITE_EDITION=early npm run build`),
-  start the preview (`npm run preview -- --host 127.0.0.1 --port 4173`), and run `HS_EDGE=1 npx playwright test
-  --project=edge` (about 7 minutes). A worker does not run Edge, because its profile signs in to the owner's Windows
-  account. Any run can use another site: `BASE_URL=https://dev.hedgeschool.pages.dev npm run test:layout`.
+  start the preview (`npm run preview -- --host 127.0.0.1 --port 4173`), and run `HS_EDGE=1 HS_WHOLE_SUITE=1
+  npx playwright test --project=edge` (about 7 minutes). A worker does not run Edge, because its profile signs in to the
+  owner's Windows account. Any run can use another site:
+  `BASE_URL=https://dev.hedgeschool.pages.dev HS_WHOLE_SUITE=1 npm run test:layout`.
 - **Deploy:** release `dev` to `main` (`git push origin dev:main`). The workflow **Deploy** builds and uploads each
   launched site in a few minutes (Hedge School's build runs the unit tests and the type check again). A failed build
   leaves the live site as it was. A site that is not launched yet deploys nothing live ("The launch switch", above).

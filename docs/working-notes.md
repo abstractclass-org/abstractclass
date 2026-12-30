@@ -107,6 +107,9 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   Give `tests/layout.spec.ts` the line of a case. Keep the `tests/`: `layout.spec.ts` alone would also match a file
   such as `review-layout.spec.ts`. CI's Tests runs every spec on the commit that merges, on Linux and on Windows, and
   that run decides the merge.
+- **The whole suite runs here only with `HS_WHOLE_SUITE=1`.** Outside CI, a call with no spec file, no `-g`, no
+  `--last-failed` and no `--list` stops at once (`scripts/whole-suite.mjs`). An empty file filter counts as none, also
+  beside a real one. A `--project`, a `--shard` or a `--grep-invert` alone names no test.
 - **The specs that a branch touches:** commit, then run `node scripts/specs-for.mjs origin/dev` at the worktree's root.
   - It names each spec that the commits can touch, with a line and the reason. A spec can read a text beside the line
     that you changed. Do not give the line to Playwright: it runs a case only by the line where the case starts.
