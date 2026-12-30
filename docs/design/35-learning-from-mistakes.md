@@ -551,7 +551,9 @@ verdict's rule, the storage and the counts. Blue's first turn and the last turn 
 - **The same turn.** The rule of item 2 holds here too, though the order of two moves can change the score in Blueprints
   ([design 33](33-cyanotype.md), "Decision", item 9). So the mode accepts the engine's two moves in the other order at
   once, also where that order gives fewer points. It refuses the game's own two moves in the other order at once, also
-  where that order gives more points.
+  where that order gives more points. One shared rule for every game was chosen over a rule for Blueprints alone,
+  because that rule had more parts than a rare case is worth ([decisions/product.md](../decisions/product.md),
+  "Blueprints takes a turn's two moves in either order again").
   - Two different moves can also give one position (design 33, "Decision", item 9), and they are then the same move.
     The shared code has this rule: `nodesOf` for the tree, and the twins for the engine's turn in its own order.
 - **The hints.** Cyanotype has no area map ([design 33](33-cyanotype.md), "No area map yet"), so both hints come from

@@ -143,7 +143,9 @@ The game, as the engine repository's `games/blueprints/README.md` gives it:
      hand. So an order that gives fewer points than the engine's can be Best. In 80 of the 301 best turns of two moves
      in the stored reviews, the other order gives another board or another hand, or cannot be played (a score that
      differs is not counted). A rule for these cases needs the engine's rules for the other order, and more parts than
-     the cases are worth.
+     the cases are worth. So one shared rule for every game was chosen over a rule for Blueprints alone, which was built
+     and then dropped ([decisions/product.md](../decisions/product.md), "Blueprints takes a turn's two moves in either
+     order again").
    - **The tree.** A move from the board, a candidate or a line goes along the tree's move that gives the same
      position, where the tree has one: one position is one node (the shared analysis's `nodesOf`). After the tree's
      last known position, the positions are not known yet, so the moves make new nodes.
