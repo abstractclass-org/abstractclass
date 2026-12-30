@@ -1654,3 +1654,25 @@ jobs of both sites run the step too, and a failed step deploys nothing.
   request for the name stays as it was, because another one can change the keys.
 - **Checked:** `query.test.ts` and `gpu.test.ts`, with made-up adapters and workers. Each of 19 deliberate breaks of the
   shared parts fails one of these tests or more. No real GPU ran.
+
+### The page asks WebGPU for the high-performance GPU (2026-12-31)
+
+- **What** (abscls-kpndv): `adapterFacts` asks WebGPU for the adapter with `powerPreference: "high-performance"`, for
+  the review, Practice's bots, the engine measure and the engine lab. ONNX Runtime 1.30.0 asks with the same preference
+  in the GPU worker (the entry above). So on a computer with two GPUs, the page and the key of a stored test name the
+  GPU that searches.
+- **What browsers do with the preference,** from Chromium's and Dawn's source on this day and the WebGPU specification:
+  - The specification calls it a hint. It can change which adapter the page gets, but not whether the page gets one.
+  - Chrome on Windows ignores it: it gives the GPU that Chrome itself uses. It writes a warning in the page's console at
+    each such request (`gpu.cc`, crbug.com/369219127).
+  - Chrome on other systems: with no preference, a computer on battery gets the low-power GPU, and one on mains power
+    the high-performance GPU (`webgpu_decoder_impl.cc`). So the two names could differ on battery only.
+  - Chrome on Android has no exception in this source. A phone has one GPU, so its name stays.
+- **The stored tests stay.** Where the name changes, the old test keeps its key, and the page takes a new test under the
+  new name with the next searches. Nothing is deleted or moved. The setting (Auto, On or Off) is stored apart from the
+  tests, so On and Off stay as they were.
+- **A limit:** an old test under the low-power GPU's name can hold the other GPU's speed. It counts again only if the
+  browser later gives the low-power GPU for this request too, for example when the other GPU is off, and only for the
+  same build of the GPU module.
+- **Checked:** `gpu.test.ts`, with made-up adapters. One case has two GPUs. No real GPU ran, and no computer with two
+  GPUs was measured.

@@ -28,8 +28,11 @@ Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
   getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => stored.set(k, v),
   removeItem: (k: string) => stored.delete(k),
 } });
+// A computer with two GPUs, as a browser on battery gives them: the low-power one by default, and the one that searches
+// for a request with the preference "high-performance".
 Object.defineProperty(navigator, "gpu", { configurable: true, value: {
-  requestAdapter: async () => ({ info: { vendor: "test", architecture: "gpu" } }),
+  requestAdapter: async (options?: { powerPreference?: string }) =>
+    ({ info: { vendor: options?.powerPreference === "high-performance" ? "test" : "low-power", architecture: "gpu" } }),
 } });
 
 const { EngineError } = await import("@abstractclass/engine/channel.ts");
@@ -404,6 +407,23 @@ test("a result that another tab stores while the GPU loads: the GPU joins with i
     assert.equal(t.line(), TESTED);
     await finish(t);
     assert.deepEqual(t.tracked, []);
+  } finally {
+    t.done();
+  }
+});
+
+test("two GPUs: the line and the stored test name the high-performance one, and a test under the other's name stays",
+     async () => {
+  const t = setup();
+  try {
+    const old = { gpu: 5, cpu: 10, at: "" }; // slower than a worker: Auto would keep the GPU off
+    saveGpuTest({ ...TEST_FOR, adapter: "low-power gpu" }, old);
+    await begin(t, true); // it does not count for the GPU that searches: that one has its own test
+    await finish(t);
+    assert.equal(t.line(), TESTED);
+    const tests = JSON.parse([...stored.values()][0]);
+    assert.deepEqual(Object.keys(tests), ["net low-power gpu gpu-module", "net test gpu gpu-module"]);
+    assert.deepEqual(tests["net low-power gpu gpu-module"], old);
   } finally {
     t.done();
   }
@@ -846,6 +866,8 @@ test("the GPU's speed as a multiple of a worker's has two figures", () => {
 
 const NO_FACTS = { vendor: "", architecture: "", device: "", description: "", fallback: false };
 const FULL = { vendor: "nvidia", architecture: "blackwell", device: "0x2c02", description: "a GPU" };
+/** The options of the page's request: ONNX Runtime asks with the same preference in the GPU worker. */
+const HIGH = { powerPreference: "high-performance" };
 /** What WebGPU gives the page, and the facts and the name that follow. */
 const ADAPTERS: { name: string; gpu: unknown; facts: unknown; adapterName: string | null }[] = [
   { name: "a full adapter", gpu: { requestAdapter: async () => ({ info: { ...FULL, isFallbackAdapter: false } }) },
@@ -864,7 +886,7 @@ const ADAPTERS: { name: string; gpu: unknown; facts: unknown; adapterName: strin
 for (const { name, gpu, facts, adapterName } of ADAPTERS) {
   test(`the adapter's facts and name: ${name}`, async () => {
     const before = Object.getOwnPropertyDescriptor(navigator, "gpu")!;
-    const asked: unknown[][] = []; // each request's options: none, so WebGPU's default ones
+    const asked: unknown[][] = []; // each request's options
     const watched = gpu && { requestAdapter: (...options: unknown[]) => {
       asked.push(options);
       return (gpu as { requestAdapter(): Promise<unknown> }).requestAdapter();
@@ -873,7 +895,7 @@ for (const { name, gpu, facts, adapterName } of ADAPTERS) {
     try {
       assert.deepEqual(await adapterFacts(), facts);
       assert.equal(await gpuAdapterName(), adapterName);
-      assert.deepEqual(asked, gpu ? [[], []] : []);
+      assert.deepEqual(asked, gpu ? [[HIGH], [HIGH]] : []);
     } finally {
       Object.defineProperty(navigator, "gpu", before);
     }

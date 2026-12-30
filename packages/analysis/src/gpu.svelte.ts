@@ -40,12 +40,15 @@ export type AdapterReply = "none" | "no adapter" | AdapterFacts;
 type AdapterInfo = { vendor?: string; architecture?: string; device?: string; description?: string; isFallbackAdapter?: boolean };
 type Adapter = { info?: AdapterInfo; isFallbackAdapter?: boolean };
 
-/** The adapter that WebGPU gives the page with its default options. The site's pages ask WebGPU for it here only. ONNX
- *  Runtime asks by itself in the GPU worker, for the high-performance adapter (docs/design/15-gpu.md, "In the code"). */
+/** The adapter that WebGPU gives the page: the high-performance one, where the computer has two. The site's pages ask
+ *  WebGPU for it here only. ONNX Runtime asks by itself in the GPU worker, and its default is the same preference
+ *  (1.30.0: `power_preference` in onnxruntime/core/providers/webgpu/webgpu_context.h). At an update of ONNX Runtime,
+ *  read that default again: where it changed, change the request here with it, or the page names another GPU than the
+ *  one that searches (docs/design/15-gpu.md, "In the code"). */
 export async function adapterFacts(): Promise<AdapterReply> {
-  const gpu = (navigator as { gpu?: { requestAdapter(): Promise<Adapter | null> } }).gpu;
+  const gpu = (navigator as { gpu?: { requestAdapter(options: { powerPreference: "high-performance" }): Promise<Adapter | null> } }).gpu;
   if (!gpu) return "none";
-  const adapter = await gpu.requestAdapter().catch(() => null);
+  const adapter = await gpu.requestAdapter({ powerPreference: "high-performance" }).catch(() => null);
   if (!adapter) return "no adapter";
   const info = adapter.info ?? {};
   return { vendor: info.vendor ?? "", architecture: info.architecture ?? "", device: info.device ?? "",
