@@ -148,4 +148,8 @@ test("a start given apart is read as the record's own Position tag, so its turns
   assert.deepEqual(readPasted("3. D10-G10 G10-K9 *", start).record.moves, ["D10-G10", "G10-K9"]);
   // The problem's place is in the pasted text, not in the tag put before it.
   assert.throws(() => readPasted("1. D10-G10 *", start), /turn 1\. where the notation gives turn 3\. \(line 1, column 1\)/);
+  // The first number against the start is about both of the Import's boxes, in Constellation's export too
+  for (const text of ["1. D10-G10 *", "[B:A10-D10 R:P10-S10] D10-A7"])
+    assert.throws(() => readPasted(text, start), { box: undefined }, text);
+  assert.throws(() => readPasted("[B:A10-D10 R:P10-S10] D10", start), { box: "moves" });
 });

@@ -508,17 +508,26 @@ export const setUpRefusal = (site: string): string => setUpRefusalParts(site).jo
 export type ImportBox = "position" | "moves";
 /** The error `e` with the box that it is about, which the Import then marks alone. An error with no `box` can be about
  *  each box that holds text. */
-export const aboutBox = <B extends ImportBox | undefined>(e: Error, box: B): Error & { box: B } => Object.assign(e, { box });
+export const aboutBox = (e: Error, box?: ImportBox): Error & { box?: ImportBox } => Object.assign(e, { box });
 /** The box that an engine's refusal is about, from the field of the query that the engine names, if it is one of them. */
 export const refusedBox = ({ field }: { field?: string }): ImportBox | undefined =>
   field === "position" || field === "moves" ? field : undefined;
 
+/** Tags, comments and numbers alone: the text before the number of a record's first move. */
+const NO_MOVE_YET = /^(?:\s|\d+\.+|\[[^\]]*\]|\{[^}]*\})*$/;
+/** Whether the word at `at` is the number of a record's first move (or PTN's `--` after it). The start gives that number,
+ *  so with a start given apart, the start can be the wrong one of the two. */
+const isFirstNumber = (text: string, at: number): boolean =>
+  /^(?:\d+\.|--)/.test(text.slice(at)) && NO_MOVE_YET.test(text.slice(0, at));
+
 /** A RecordError of `read`, the text that `pasted` became with a start's tag before it (withStartTag), as an Error that
- *  says where the problem is in the pasted text, by line and column. It is about the Import's moves. */
-export function pastedError(e: RecordError, pasted: string, read: string): Error & { box: ImportBox } {
+ *  says where the problem is in the pasted text, by line and column. It is about the Import's moves, or about no one
+ *  box when the first number does not fit the start (isFirstNumber). */
+export function pastedError(e: RecordError, pasted: string, read: string): Error & { box?: ImportBox } {
   const tag = read.length - pasted.length; // the start's tag, put before the pasted text
-  const before = pasted.slice(0, Math.max(0, e.offset - tag)).split("\n");
-  return aboutBox(new Error(`${e.message} (line ${before.length}, column ${before.at(-1)!.length + 1}).`), "moves");
+  const at = Math.max(0, e.offset - tag), before = pasted.slice(0, at).split("\n");
+  return aboutBox(new Error(`${e.message} (line ${before.length}, column ${before.at(-1)!.length + 1}).`),
+                  isFirstNumber(pasted, at) ? undefined : "moves");
 }
 
 /** Why a record cannot take its start given apart (withStartTag: a board's Import, its address's `position`), or null:

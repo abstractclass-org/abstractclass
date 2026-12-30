@@ -2,10 +2,10 @@
 // dialog's two boxes it marks (aria-invalid and the red border), and that a marked box's description starts with the
 // problem's line. A box that holds the only text is the one marked. With text in both, a position that does not read or
 // that no game reaches marks the position, and moves that do not read or that the rules refuse mark the moves. A record
-// whose own start is another position is about both boxes, and marks both. A change of a marked box takes the line and
-// each mark away. The same problem again is a new line. The
-// boards' engine is off: the check runs in a rules worker of its own. Cyanotype's cases skip when CYANOTYPE_BASE_URL
-// gives no preview, and Mistak's when MISTAK_BASE_URL gives none. Run:
+// whose own start is another position is about both boxes, and marks both. So does a first number in the moves that is
+// not the position's. A change of a marked box takes the line and each mark away, also while the check runs. The same
+// problem again is a new line. The boards' engine is off: the check runs in a rules worker of its own. Cyanotype's cases
+// skip when CYANOTYPE_BASE_URL gives no preview, and Mistak's when MISTAK_BASE_URL gives none. Run:
 // npm run test:layout -- tests/import-dialog-problem.spec.ts --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and
 // MISTAK_BASE_URL.
 import { readFileSync } from "node:fs";
@@ -72,16 +72,18 @@ async function openImport(page: Page, site: (typeof SITES)[number]) {
     Position: "Leave it empty for the standard start. Or set one up in the board editor.",
     Moves: (await dialog.getByText("The moves played from the position").textContent())!.replace(/\s+/g, " ").trim(),
   };
-  const line = dialog.getByRole("alert");
+  const line = dialog.getByRole("alert"), button = dialog.getByRole("button", { name: "Import" });
+  const fill = async (position: string, moves: string) => {
+    await boxes.Position.fill(position);
+    await boxes.Moves.fill(moves);
+    await button.click();
+  };
   return {
-    boxes, line,
+    boxes, line, button, fill,
     send: async (position: string, moves: string) => {
-      await boxes.Position.fill(position);
-      await boxes.Moves.fill(moves);
-      await dialog.getByRole("button", { name: "Import" }).click();
+      await fill(position, moves);
       await expect(line).toBeVisible({ timeout: 120_000 });
     },
-    again: () => dialog.getByRole("button", { name: "Import" }).click(),
     /** Checks that the boxes of `names` alone are marked, each with the line first in its description. */
     marked: async (names: string[]) => {
       const problem = names.length ? `${await line.textContent()} ` : "";
@@ -127,6 +129,7 @@ for (const site of SITES) {
         ["moves that do not read", start, "not a game", ["Moves"]],
         ["a move that the rules refuse", start, illegal, ["Moves"]],
         ["a record from another start", start, `[${tag} "${other}"]\n\n${legal}`, ["Position", "Moves"]],
+        ["moves numbered for another start", start, `1. ${legal}`, ["Position", "Moves"]],
       ];
       if (unreached) cases.push(["a position that no game reaches", unreached, legal, ["Position"]]);
       for (const [why, position, moves, names] of cases) {
@@ -141,13 +144,28 @@ for (const site of SITES) {
     });
 
     test("the Import: the same problem twice gives a new line, which a screen reader says again", async ({ page }) => {
-      const { line, send, again } = await openImport(page, site);
+      const { line, button, send } = await openImport(page, site);
       await send("", "not a game");
       const problem = (await line.textContent())!;
       await markOld(line);
-      await again();
+      await button.click();
       await expect(newLine(line)).toHaveText(problem);
       await expect(line).toHaveCount(1);
+    });
+
+    test("the Import: a box changed while its check runs gets no mark for the text from before", async ({ page }) => {
+      const { boxes, line, button, fill, marked } = await openImport(page, site);
+      let answer = () => {};
+      const held = new Promise<void>(r => (answer = r));
+      await page.route("**/engine/**/*.wasm", async route => { await held; await route.continue(); });
+      await fill(OF[site.name].start, OF[site.name].illegal);
+      const checking = page.getByRole("button", { name: "Checking…" });
+      await expect(checking).toBeDisabled();
+      await boxes.Moves.press("x");
+      answer();
+      await expect(button).toBeEnabled({ timeout: 120_000 }); // the check has ended
+      await expect(line).toHaveCount(0);
+      await marked([]);
     });
   });
 }

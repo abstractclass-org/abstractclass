@@ -22,6 +22,8 @@ export function givenStart(text: string): string {
   return writePosition(p);
 }
 
+/** A tag at the start of a text whose value goes by the board's size, in the reader (record.ts): the size and the komi. */
+const SIZED_TAG = /^\[\s*(?:Size|Komi)\s/i;
 /** Whether a record's text has the tag `name`, in any case, as the reader takes it. */
 const hasTag = (text: string, name: string): boolean => new RegExp(`\\[\\s*${name}\\s`, "i").test(text);
 
@@ -47,7 +49,11 @@ export function readPasted(text: string, position: string | null, size: number):
   try {
     record = takeRecord(recordText);
   } catch (e) {
-    throw e instanceof RecordError ? pastedError(e, text, recordText) : new Error(errorText(e));
+    if (!(e instanceof RecordError)) throw new Error(errorText(e));
+    const problem = pastedError(e, text, recordText);
+    // A position given apart gives the board's size, which a Size tag must name and which sets the komi's limit. So a
+    // problem of one of these two tags can be about the position.
+    throw SIZED_TAG.test(text.slice(Math.max(0, e.offset - (recordText.length - text.length)))) ? aboutBox(problem) : problem;
   }
   if (start && startOf(record.tags) !== start) throw new Error("the record's start is not the position that you gave");
   return { record, recordText };

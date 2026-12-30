@@ -21,6 +21,8 @@ export function readPasted(text: string, position: string | null = null): Pasted
     return { record: parseRecord(recordText), recordText, source };
   } catch (e) {
     if (e instanceof RecordError && source === "pasted_record") throw pastedError(e, text, recordText);
-    throw aboutBox(new Error(errorText(e)), "moves"); // Constellation's export: the start given apart throws nothing
+    // Constellation's export. Its record can fail only on its first turn, which is 1, after another start given apart:
+    // that is about both of the Import's boxes.
+    throw aboutBox(new Error(errorText(e)), e instanceof RecordError ? undefined : "moves");
   }
 }

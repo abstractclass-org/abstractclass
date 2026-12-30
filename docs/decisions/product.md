@@ -16261,15 +16261,20 @@ abscls-xy4mz, for two later steps from the review of abscls-d2y2f.
 - **The Import's dialog** already drew its line again, as its check answers after an `await`.
 - **The dialog's marks:** `ImportDialog.svelte` marks a box as the Review tab does: `aria-invalid`, the red border,
   and the problem's line first in the box's description, before the hint. A change of a marked box takes the line and
-  each mark away. A change of the other box leaves them, as the marked text is as wrong as before.
+  each mark away, also a change while the check runs: its answer is then about a text that is gone, and shows nothing.
+  A change of the other box leaves them, as the marked text is as wrong as before.
 - **Which box:** when one box holds text, that one. When both do, the problem's error names its box (`box`, `aboutBox`
   in `packages/record/src/record.ts`): a text that the notation does not read, a position that the engine cannot read or
   that no game reaches, a move that the rules refuse, or a mark that is wrong. The sites' checks of a record give the
   box with their problem (`about`).
-- **Both boxes are marked** when both hold text and the error names none: a record whose own start is not the position
-  given (it is about both), an engine that failed, and, on Cyanotype and Mistak, a tag that the site refuses, such as a
-  size or a komi.
-- **Tests:** `import-dialog-problem.spec.ts`, and a case in `review-error-lines.spec.ts`, on the three sites.
+- **Both boxes are marked** when both hold text and the error names none, because either can be the wrong one:
+  - a record whose own start is not the position given,
+  - a first number in the moves that is not the position's (`isFirstNumber` in `record.ts`). A position whose last field
+    was cut off gives the number 1, so the moves can be right there,
+  - on Mistak, a `Size`, `Komi` or reserve tag that does not fit the board, as the position gives the board's size,
+  - an engine that failed.
+- **Tests:** `import-dialog-problem.spec.ts`, and a case in `review-error-lines.spec.ts`, on the three sites. The unit
+  tests of `record.ts` and of the sites' `paste.ts` check the box of each kind of error.
 
 ### One window size gives one layout of the review (2026-12-26)
 

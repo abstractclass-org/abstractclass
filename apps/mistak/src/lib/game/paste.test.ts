@@ -48,6 +48,13 @@ test("a position given apart is read as the board editor reads it, and its probl
   assert.throws(() => readPasted("a1", "x5/x5", 5), { message: "a position must look like x5/x5/x5/x5/x5 1 1", box: "position" });
 });
 
+test("a problem that the position can cause is about both boxes of the Import, and another is about the moves", () => {
+  for (const text of ["1. c3", "2. -- c3", '[Size "6"]\n\nc3', '[Site "x"]\n[Komi "4"]\n\nc3'])
+    assert.throws(() => readPasted(text, SET_UP, 5), { box: undefined }, text);
+  for (const text of ["2. zz", "c3 zz", '[Opening "no-swap"]\n\nc3'])
+    assert.throws(() => readPasted(text, SET_UP, 5), { box: "moves" }, text);
+});
+
 test("a move that the notation does not read says where it is in the pasted text", () => {
   for (const word of ["zz9", "a9?", "a9\""])
     assert.throws(() => readPasted(`a1 e5\nc3 ${word}`, null, 5),

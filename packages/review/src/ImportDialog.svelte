@@ -17,7 +17,8 @@
     onimport: (position: string, moves: string) => Promise<void>;
   } = $props();
 
-  let pasted = $state(""), pastedPosition = $state(""), checking = $state(false);
+  const texts = $state<Record<Box, string>>({ position: "", moves: "" }); // what each box holds
+  let checking = $state(false);
   /** The last Import's problem, and the boxes that it marks: the one that it is about, else each that held text. */
   let problem = $state.raw<{ text: string; boxes: Box[] } | null>(null);
   const marks = (box: Box) => !!problem?.boxes.includes(box);
@@ -26,15 +27,17 @@
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
-    const position = pastedPosition.trim().replace(/\s+/g, " "), moves = pasted;
+    const sent = { ...texts };
     problem = null; // the old line leaves the page during the await, so a screen reader says the same problem again
     checking = true;
     try {
-      await onimport(position, moves);
+      await onimport(sent.position.trim().replace(/\s+/g, " "), sent.moves);
     } catch (e) {
       const { message, box } = e as Error & { box?: Box };
-      const held: Box[] = !moves.trim() ? ["position"] : position ? ["position", "moves"] : ["moves"];
-      problem = { text: message, boxes: box && held.includes(box) ? [box] : held };
+      const held = (["position", "moves"] as const).filter(b => sent[b].trim());
+      const boxes = box && held.includes(box) ? [box] : held;
+      // A change of a marked box during the check takes the problem away too: the text that was wrong is gone.
+      if (boxes.every(b => texts[b] === sent[b])) problem = { text: message, boxes };
     } finally {
       checking = false;
     }
@@ -51,7 +54,7 @@
         <label for="board-position" class="block text-sm">Position</label>
         <p id="board-position-hint" class="mb-1 text-xs text-muted">Leave it empty for the standard start. Or set one up in the
           <a href={editor}>board editor</a>.</p>
-        <input id="board-position" bind:value={pastedPosition} oninput={() => typed("position")} spellcheck="false" autocomplete="off"
+        <input id="board-position" bind:value={texts.position} oninput={() => typed("position")} spellcheck="false" autocomplete="off"
                aria-invalid={marks("position")}
                aria-describedby={marks("position") ? "board-problem board-position-hint" : "board-position-hint"}
                class="w-full mb-3 px-2.5 py-1.5 font-mono text-sm bg-page text-ink border border-line aria-invalid:border-(--error) rounded focus:outline-2 focus:outline-accent"
@@ -59,14 +62,14 @@
         <label for="board-record" class="block text-sm">Moves</label>
         <p id="board-record-hint" class="mb-1 text-xs text-muted">The moves played from the position: a game record, finished or not, or a plain
           list of {moveWord}, in the <a href="/notation" target="_blank" rel="noopener noreferrer">notation</a>.</p>
-        <textarea id="board-record" rows="4" bind:value={pasted} oninput={() => typed("moves")} spellcheck="false"
+        <textarea id="board-record" rows="4" bind:value={texts.moves} oninput={() => typed("moves")} spellcheck="false"
                   aria-invalid={marks("moves")}
                   aria-describedby={marks("moves") ? "board-problem board-record-hint" : "board-record-hint"}
                   class="w-full px-2.5 py-2 font-mono text-sm/[1.4] bg-page text-ink border border-line aria-invalid:border-(--error) rounded resize-y focus:outline-2 focus:outline-accent"
                   placeholder={movesExample}></textarea>
         {#if problem}<p id="board-problem" class="mt-1.5 text-sm error-quote" role="alert">{problem.text}</p>{/if}
         <div class="flex flex-wrap items-center gap-3 mt-2">
-          <button class="btn-primary" type="submit" disabled={(!pasted.trim() && !pastedPosition.trim()) || checking}>{checking ? "Checking…" : "Import"}</button>
+          <button class="btn-primary" type="submit" disabled={(!texts.moves.trim() && !texts.position.trim()) || checking}>{checking ? "Checking…" : "Import"}</button>
           <Dialog.Close type="button" class="ml-auto px-3 py-1 text-sm">Cancel</Dialog.Close> <!-- not the form's submit -->
         </div>
       </form>

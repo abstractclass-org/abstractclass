@@ -74,7 +74,7 @@ export async function recordChecked(rules: Rules, record: GameRecord, what: Unre
     if (problem) return refusal(problem, "position");
     const empty = start ? await rules.describe(takQuery(undefined, size, [])) : first;
     const reserve = reservesProblem(record.tags, size, empty.reserves.white);
-    if (reserve) return refusal(reserve, "moves"); // a tag of the record
+    if (reserve) return refusal(reserve); // a tag against the board's size, which the start can give
     const positions = await rules.describeGame(takQuery(start, size, record.moves, record.komi));
     const flattens = positions.slice(1).map(p => p.flattened === true);
     const wrong = record.marked.findIndex((marked, i) => marked && !flattens[i]);

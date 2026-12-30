@@ -60,7 +60,7 @@
   import { blueprints, type Blueprints, type ReviewData } from "#lib/review/blueprints.ts";
   import { blueprintsView } from "#lib/review/blueprintsView.ts";
   import { loadDisplay } from "#lib/review/display.ts";
-  import { answeredStartProblem, checkRecord, checkStart, lineProblem, recordProblem, rulesBy }
+  import { answeredStartProblem, checkRecordMarks, checkStart, lineProblem, recordProblem, rulesBy }
     from "#lib/review/recordCheck.ts";
   import { boardChoice, loadEngine, networkName, reviewVisits, saveEngine, shipsNetwork, withBoardNetwork,
            type EngineSettings } from "#lib/analysis/engineSettings.ts";
@@ -330,7 +330,7 @@
       return;
     }
     const read = readPasted(pasted, position || null);
-    const { problem, about } = await checkRecord(read.record, "their start")
+    const { problem, about } = await checkRecordMarks(read.record, undefined, "their start")
       .catch(e => ({ problem: failedCheck(e), about: undefined }));
     if (problem) throw aboutBox(new Error(`${SITE_NAME} cannot open these moves: ${errorSentence(problem)}`), about);
     importAddress(new URLSearchParams({ record: read.recordText, ...(position ? { position } : {}),

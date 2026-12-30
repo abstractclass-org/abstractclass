@@ -327,6 +327,12 @@ test("a pasted record's problem says where it is in the pasted text, without the
   assert.deepEqual([message, box], ['"9z" is not a word, a turn label or a result (line 2, column 5).', "moves"]);
 });
 
+test("a first number that is not the start's is about no one box, and each later problem is about the moves", () => {
+  const box = (text: string) => { try { read(text); } catch (e) { return pastedError(e as RecordError, text, text).box; } throw new Error("read"); };
+  for (const before of ["", '[Event "a. 1"]\n\n', "{1. a note}\n"]) assert.equal(box(`${before}7. apple`), undefined, before);
+  assert.deepEqual(["1. apple 7. bee", "7z", '[Event "x"]', "[7. apple"].map(box), Array(4).fill("moves"));
+});
+
 test("the game's own page comes from a web address in Site, and from nothing else", () => {
   assert.deepEqual(gamePage({ Site: "https://www.enclosuregame.com/game/abc" }), { href: "https://www.enclosuregame.com/game/abc", host: "enclosuregame.com" });
   assert.equal(gamePage({ Site: "meaf.us" }), null);

@@ -155,15 +155,13 @@ export async function startChecked(rules: Rules, start: string): Promise<StartCh
 export const answeredStartProblem = (rules: Rules, start: string, what: Unreached): Promise<string | null> =>
   shared.answeredStartProblem(async () => ({ check: await rules.checkOf(start) }), engineProblem, what);
 
-/** A record's check (recordChecked) in a rules worker of its own (inOwnWorker), for a page with no engine pool. A site
- *  with no engine files cannot check, so this and the two checks below throw that the engine did not start, as Hedge
- *  School's checks do. An engine that fails throws (failed). */
-export const checkRecord = (record: GameRecord, what?: Unreached): Promise<Checked> =>
-  inOwnWorker(r => recordChecked(rulesBy(r), record, what), e => ({ problem: errorText(e), captures: [] })).catch(failed);
-/** A record's check with each move's capture mark (recordChecked), in a rules worker of its own: the player's games
- *  keep the record with its marks (game/import.ts). `manifest`: the engine's files, when the caller has them. */
-export const checkRecordMarks = (record: GameRecord, manifest?: Manifest): Promise<Checked> =>
-  inOwnWorker(r => recordChecked(rulesBy(r), record), e => ({ problem: errorText(e), captures: [] }), manifest)
+/** A record's check with each move's capture mark (recordChecked) in a rules worker of its own (inOwnWorker), for a
+ *  page with no engine pool: the player's games keep the record with its marks (game/import.ts). `manifest`: the
+ *  engine's files, when the caller has them. `what` names the start in the problem's words. A site with no engine files cannot
+ *  check, so this and the check below throw that the engine did not start, as Hedge School's checks do. An engine that
+ *  fails throws (failed). */
+export const checkRecordMarks = (record: GameRecord, manifest?: Manifest, what?: Unreached): Promise<Checked> =>
+  inOwnWorker(r => recordChecked(rulesBy(r), record, what), e => ({ problem: errorText(e), captures: [] }), manifest)
     .catch(failed);
 /** A set-up start's check (answeredStartProblem) in a rules worker of its own. */
 export const checkStart = (start: string): Promise<string | null> =>

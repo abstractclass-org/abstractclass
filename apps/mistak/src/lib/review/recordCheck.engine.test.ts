@@ -67,8 +67,9 @@ engineTest("the reserve tags must be the engine's reserve of the size", async ()
   const rules = await nodeRules();
   const tags = '[Size "5"]\n[Flats "21"]\n[Caps "1"]\n[Flats2 "21"]\n\n';
   assert.equal((await recordChecked(rules, takeRecord(tags + ROAD))).problem, null);
-  assert.equal((await recordChecked(rules, takeRecord('[Size "6"]\n[Flats "21"]\n\n1. a1'))).problem,
-               `the Flats tag "21" must be 30, each player's stones on 6 × 6`);
+  const { problem, about } = await recordChecked(rules, takeRecord('[Size "6"]\n[Flats "21"]\n\n1. a1'));
+  assert.equal(problem, `the Flats tag "21" must be 30, each player's stones on 6 × 6`);
+  assert.equal(about, undefined); // the start can be the wrong one of the two: it gives the size
   // The size of a TPS tag's board, and the reserve of the empty board, not of the start
   assert.equal((await recordChecked(rules, takeRecord('[TPS "x5/x5/x5/x5/1,2,x3 2 2"]\n[Caps1 "0"]\n\n2... c1')))
     .problem, `the Caps1 tag "0" must be 1, each player's capstones on 5 × 5`);
