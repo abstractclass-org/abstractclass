@@ -46,14 +46,15 @@
 # it is missing or not signed in, when api.github.com does not answer, and when the URL is not a GitHub repository's.
 #
 # Git runs this hook when core.hooksPath names this folder. It gives the remote's name and URL as $1 and $2, and one
-# line per ref on stdin: <local ref> <local sha> <remote ref> <remote sha>. POSIX sh, with LF line ends: Git for
-# Windows runs it in its own sh.
+# line per ref on stdin: <local ref> <local sha> <remote ref> <remote sha>. The local ref is the text that was typed.
+# It can hold blanks ("HEAD@{1 hour ago}", ":/a message"), so the other three are read from the line's end. POSIX sh,
+# with LF line ends: Git for Windows runs it in its own sh.
 # Test: sh scripts/pre-push.test.sh
 
 export LC_ALL=C  # awk reads bytes, and [a-z] is the small letters alone, as in pre-commit
 export GIT_NO_REPLACE_OBJECTS=1  # a push sends the commit itself, not the one that git replace shows in its place
 bad=0
-usual() {  # whether a new branch may have the name $1
+allowed_name() {  # whether a new branch may have the name $1
 	case $1 in dev | main | partner_test | ci/?*) return 0 ;; esac
 	id=${1#abscls-}
 	# After the first dot, numbers alone.
@@ -73,7 +74,10 @@ walk() {  # pre-commit's look for conflict markers in the diff of a git command:
 to_dev=
 sent=  # the commits of this push
 held=  # what the remote has at the refs of this push
-while read -r _ local_sha remote_ref remote_sha; do
+while read -r line; do
+	remote_sha=${line##* }; line=${line% *}
+	remote_ref=${line##* }; line=${line% *}
+	local_sha=${line##* }
 	[ "$remote_ref" = refs/heads/dev ] && to_dev=1
 	held="$held $remote_sha"
 	case $local_sha in *[!0]*) ;; *) continue ;; esac  # all zeros: a deleted ref
@@ -81,7 +85,7 @@ while read -r _ local_sha remote_ref remote_sha; do
 	case $remote_ref:$remote_sha in
 		*:*[!0]*) ;;  # the remote has it
 		refs/heads/*)
-			if [ "$NEW_BRANCH_OK" != 1 ] && ! usual "${remote_ref#refs/heads/}"; then
+			if [ "$NEW_BRANCH_OK" != 1 ] && ! allowed_name "${remote_ref#refs/heads/}"; then
 				echo "pre-push: a new branch is named by its issue's id alone (abscls-l05f.109) or ci/<name>, as its" \
 					"push starts a Deploy and only the owner deletes it; NEW_BRANCH_OK=1 lets another name through" >&2
 				bad=1
@@ -109,13 +113,13 @@ unrun() {
 		"disk is full): it found nothing and cleared nothing" >&2
 	bad=1
 }
-# tag: each message line, path and added line of the git log on stdin as "path:number<TAB>text", and in the file $1, on
-# the line of that number, "commit<TAB>line" (no line for a path). The log gives a message line one blank first, so that
-# no text in it passes for a mark of the log's. The paths are those of --raw, as a pure rename, an empty file and a
-# binary one have no +++ line, and a merge's pure rename has no diff at all. Git writes a tab in a path as \t, and the
-# path in quotes: a blank in its place keeps the "t" off the word after it. A merge's diff (-c) has one sign for each
-# parent, and the merge itself added a line whose signs are all +.
-tag() {
+# number_lines: each message line, path and added line of the git log on stdin as "path:number<TAB>text", and in the
+# file $1, on the line of that number, "commit<TAB>line" (no line for a path). The log gives a message line one blank
+# first, so that no text in it passes for a mark of the log's. The paths are those of --raw, as a pure rename, an empty
+# file and a binary one have no +++ line, and a merge's pure rename has no diff at all. Git writes a tab in a path as
+# \t, and the path in quotes: a blank in its place keeps the "t" off the word after it. A merge's diff (-c) has one sign
+# for each parent, and the merge itself added a line whose signs are all +.
+number_lines() {
 	map=$1 awk '
 		function give(where, line, text) {
 			printf "%s:%d\t%s\n", where, ++count, text
@@ -152,9 +156,9 @@ tag() {
 			n++
 		}'
 }
-# private: refuses the push to the remote $1 when private-check finds a word in a new commit. It fails when it did not
-# run to its end. Its stderr is the file $tmp.err, and the hook's is fd 3. $tmp.* hold the lines, private words too.
-private() {
+# check_words: refuses the push to the remote $1 when private-check finds a word in a new commit. It fails when it did
+# not run to its end. Its stderr is the file $tmp.err, and the hook's is fd 3. $tmp.* hold the lines, private words too.
+check_words() {
 	check=
 	main=$(git rev-parse --path-format=absolute --git-common-dir) || return
 	main=${main%/*}
@@ -175,7 +179,7 @@ private() {
 	git -c core.quotepath=false $log $range "--remotes=$1" > "$tmp.log" ||
 		git -c core.quotepath=false $log --no-textconv $range "--remotes=$1" >> "$tmp.log" || return
 	[ -s "$tmp.log" ] || return 0  # no commit is new
-	tag "$tmp.map" < "$tmp.log" > "$tmp.tagged" || return
+	number_lines "$tmp.map" < "$tmp.log" > "$tmp.tagged" || return
 	"$py" "$check" --tagged < "$tmp.tagged" > "$tmp.found" && return
 	# Each line that it found, with the commit and the line in the place of the number. The awk ends with 1 when there is
 	# none: the check stopped with an error.
@@ -204,7 +208,7 @@ if [ -n "$sent" ]; then
 	if tmp=$(mktemp 2> /dev/null); then
 		trap 'rm -f "$tmp" "$tmp".*' EXIT
 		trap 'exit 1' HUP INT QUIT PIPE TERM  # dash runs no EXIT trap when a signal ends it
-		private "$1" 3>&2 2> "$tmp.err" || unrun
+		check_words "$1" 3>&2 2> "$tmp.err" || unrun
 		if [ -s "$tmp.err" ]; then
 			if [ -n "$check" ] && "$py" "$check" --label "an error" < "$tmp.err" > "$tmp.said" 2> /dev/null; then
 				cat "$tmp.err"  # no word in it

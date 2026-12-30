@@ -253,6 +253,8 @@ push "$(to refs/tags/made-up)"
 check "a new tag passes, whatever its name" passes
 push "$(to refs/heads/dev)$nl$(to refs/heads/made-up)"
 check "a made-up name beside dev is refused" misnamed
+git_push "HEAD@{0 seconds ago}:refs/heads/made-up"
+check "Git pushes no new branch with a made-up name, from a commit typed with blanks" has "$dir/err" "$named"
 git_push "$sha:refs/heads/made-up"
 check "Git pushes no new branch with a made-up name" exits 1
 git -C "$dir/origin.git" for-each-ref > "$dir/refs"
@@ -269,6 +271,8 @@ for ref in refs/heads/dev refs/heads/main; do
 	push "$(to "$ref")"
 	check "  and where the remote has no such ref" refused "$bad" a.txt:2 "$ours"
 done
+push ":/two words $head refs/heads/dev $sha"
+check "  and where the text typed for the commit has blanks" refused "$bad" a.txt:2 "$ours"
 push "$(to "$topic")"
 check "  and passes on another branch" passes
 g update-ref refs/remotes/origin/topic "$head"
@@ -410,6 +414,8 @@ else
 	done
 	git_push "$head:$topic"
 	check "Git pushes no commit with a private word" worded "$bad" word.txt:1
+	git_push "HEAD@{0 seconds ago}:$topic"
+	check "  and none that is typed with blanks" worded "$bad" word.txt:1
 	push "$(to "$topic" "$head" "$bad")"
 	check "a word that the remote's branch holds already passes" passes
 	g update-ref refs/remotes/origin/ci/y "$bad"

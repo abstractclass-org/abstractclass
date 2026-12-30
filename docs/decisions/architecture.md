@@ -1474,6 +1474,9 @@ started a Deploy, only the owner can delete the branch, and nobody had looked fo
 - **One call of private-check for a push.** Its rule for the sites' copyright line takes exactly `path:number`, so the
   commit cannot go in there. The number counts the lines of the whole push, and the hook turns it back into the commit
   and the line for a refusal.
+- **A ref line is read from its end.** Git gives the hook the pushed commit as it was typed, and
+  `git push origin 'HEAD@{0 seconds ago}:refs/heads/dev'` has blanks in it. The hook read its fields from the start, so
+  no part of it saw the commit. The conflict markers' part had this fault before too.
 - **No word in an error either.** The text of an error can hold a path with a login. private-check reads that text
   first, and the hook leaves it out when private-check itself failed.
 - **A new branch at a URL** is read from its first commit on, as Git knows no branch of a URL's. On the Windows machine
@@ -1490,6 +1493,6 @@ started a Deploy, only the owner can delete the branch, and nobody had looked fo
   | 20 commits on an issue's branch | 297 ms | 1138 ms |
   | A release, with no new commit | 123 ms | 566 ms |
 
-- **Checked** on Windows, not on GitHub's Linux: `scripts/pre-push.test.sh` passed its 197 checks with the real
-  private-check and 196 with the stand-in. With the old hook, each refusal's cases failed. Over the last 200 commits of
+- **Checked** on Windows, not on GitHub's Linux: `scripts/pre-push.test.sh` passed its 200 checks with the real
+  private-check and 199 with the stand-in. With the old hook, each refusal's cases failed. Over the last 200 commits of
   `dev`, the check refused none.
