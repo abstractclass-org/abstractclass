@@ -10,6 +10,7 @@
 // Run, with BASE_URL and CYANOTYPE_BASE_URL: npm run test:layout -- --project=chromium tests/history-jam.spec.ts.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
+import { jamLiveTest } from "../scripts/jam-live-test.mjs";
 import { HEAD_COAT, HEAD_SILHOUETTE } from "../src/lib/collie.ts";
 import { LOGO } from "../../cyanotype/src/lib/brand/logo.ts";
 import { declineGames } from "./cyanotype-consent.ts";
@@ -90,10 +91,10 @@ const gamePage = (site: Site, game: Game, { late = 300, bare, noSlider, status, 
 
 /** Shows the list at strategyjam.org's address, and runs the tool there: the userscript by itself, also on each game's
  *  page as Tampermonkey does, and the bookmarklet by a click. `pages` says how a game's page is, by the game's id, and
- *  `css` is added to the list's styles. Gives the addresses that the browser asked for, the messages of the list's own
+ *  `css` is added to the list's styles. With `idle`, the bookmarklet waits for `start`. Gives the addresses that the browser asked for, the messages of the list's own
  *  box (`said`), the tabs that the list opened, and `start`, which runs the tool again. */
-async function openList(page: Page, tool: ToolName, { site = HEDGE_SCHOOL, pages = {}, css = "", address = site.list }:
-                        { site?: Site; pages?: Record<string, GamePage>; css?: string; address?: string } = {}) {
+async function openList(page: Page, tool: ToolName, { site = HEDGE_SCHOOL, pages = {}, css = "", address = site.list, idle }:
+                        { site?: Site; pages?: Record<string, GamePage>; css?: string; address?: string; idle?: boolean } = {}) {
   const base = site.base(), said = boxes(page), tabs: Page[] = [], run = await toolCode(page, site, tool, JAM_ORIGIN);
   const asked = await servePage(page, JAM, site.page, changed(listHtml, "</style>", `${css}</style>`));
   await page.context().route(url => url.href.startsWith(`${site.page}game/`), async route => {
@@ -113,7 +114,7 @@ async function openList(page: Page, tool: ToolName, { site = HEDGE_SCHOOL, pages
   page.on("popup", tab => tabs.push(tab));
   await page.goto(address);
   const start = () => page.addScriptTag({ content: run });
-  await start();
+  if (!idle) await start();
   return { asked, said, tabs, start, base };
 }
 
@@ -533,3 +534,88 @@ for (const [font, css] of FONTS)
       expect(now, `nothing scrolls sideways for our buttons at ${width} pixels`).toBeLessThanOrEqual(alone);
     }
   });
+
+// The live test's code (scripts/jam-live-test.mjs), which a coordinator pastes into the real page: here on the stand-ins,
+// whose account is made up.
+for (const site of SITES) {
+  const account = "account_test";
+  const code = (clicks = 1) => jamLiveTest({ preview: site.base(), site: site.id, account, clicks });
+  const signIn = (page: Page, name: string) => page.context().route(`${JAM_ORIGIN}/api/me`, route => route.fulfill({ json: { name } }));
+
+  test(`the live test's code for ${site.name}: a good list, a fault of each kind, and one click`, async ({ page }) => {
+    await needs(page, site);
+    const { asked, base, said, tabs } = await openList(page, "bookmarklet", { site, idle: true });
+    await signIn(page, account);
+    asked.length = 0;
+    const answer = JSON.parse(await page.evaluate(code()));
+    const good = { rows: 50, buttons: 49, twice: [], outside: [], off: expect.any(Number), grown: 0, wrongNames: [], without: [{ row: 4, moves: 0 }] };
+    expect(answer).toMatchObject({ first: good, scrolled: good, more: { ...good, rows: 100, buttons: 99 }, said: [], errors: [] });
+    for (const { off } of [answer.first, answer.scrolled, answer.more]) expect(off).toBeLessThanOrEqual(1);
+    expect(asked, "the code's requests").toEqual([`${JAM_ORIGIN}/api/me`, new URL("/bookmarklet.js?bookmark=1", base).href]);
+
+    // Each fault, put into the page by hand and taken out again before the bookmarklet's next look
+    const faults = await page.evaluate(tag => {
+      const { toolTest } = window as unknown as { toolTest: () => string };
+      const li = document.querySelectorAll("li.game-row")[2] as HTMLElement, host = li.querySelector(tag) as HTMLElement;
+      const button = host.shadowRoot!.querySelector("button")!, name = button.getAttribute("aria-label")!;
+      const now = () => JSON.parse(toolTest()).now;
+      host.style.translate = "0 60px";
+      const outside = now();
+      host.style.translate = "";
+      const second = document.createElement(tag);
+      second.attachShadow({ mode: "open" }).append(button.cloneNode(true));
+      host.after(second);
+      const twice = now();
+      second.remove();
+      button.setAttribute("aria-label", `${name}x`);
+      const wrongNames = now();
+      button.setAttribute("aria-label", name);
+      li.style.height = `${li.getBoundingClientRect().height + 9}px`;
+      const grown = now();
+      li.style.height = "";
+      return { outside, twice, wrongNames, grown };
+    }, site.beside);
+    expect(faults.outside.outside).toEqual([3]);
+    expect(faults.outside.off).toBeGreaterThan(50);
+    expect(faults.twice.twice).toEqual([3]);
+    expect(faults.wrongNames.wrongNames).toMatchObject([{ row: 3 }]);
+    expect(faults.grown.grown).toBe(9);
+
+    // The click that it names opens the game, and a later one, or one on the site's own link, opens nothing.
+    const [{ row, at, says }] = answer.press;
+    expect(row).toBe(1);
+    const opened = page.waitForEvent("popup");
+    await page.mouse.click(at[0], at[1]);
+    const tab = await opened;
+    await showsGame(tab, GAMES[0], site);
+    await expect(tab.getByText(says)).toBeVisible();
+    await page.mouse.click(at[0], at[1]);
+    await page.locator("a.game-pick").first().click();
+    expect(JSON.parse(await page.evaluate("toolTest()")).clicks).toEqual([
+      { row: 1, on: "our button", opens: true }, { row: 1, on: "our button", opens: false }, { row: 1, on: expect.any(String), opens: false },
+    ]);
+    expect(page.url()).toBe(site.list);
+    expect(tabs).toHaveLength(1);
+    expect(said).toEqual([]);
+  });
+
+  test(`the live test's code for ${site.name}: another account stops it, and a game's own page goes to the import page`, async ({ page }) => {
+    await needs(page, site);
+    const { asked, base } = await openList(page, "bookmarklet", { site, idle: true });
+    await signIn(page, "another_test");
+    asked.length = 0;
+    await expect(page.evaluate(code())).rejects.toThrow("this is not the test account: the test did nothing");
+    await expect(hosts(page, site)).toHaveCount(0);
+    expect(asked).toEqual([`${JAM_ORIGIN}/api/me`]);
+
+    await signIn(page, account);
+    await page.goto(`${site.page}game/${GAMES[0].id}`);
+    const opened = page.waitForEvent("popup");
+    expect(JSON.parse(await page.evaluate(code()))).toEqual({ page: "game", slider: [3, 9] });
+    const tab = await opened;
+    await expect(tab.getByRole("heading", { name: "A game from strategyjam.org" })).toBeVisible();
+    expect(new URL(tab.url()).origin).toBe(new URL(base).origin);
+    await expect(tab.getByText(site === HEDGE_SCHOOL ? "the position that you saw on strategyjam.org"
+      : "The game's page showed the position after move 3.")).toBeVisible();
+  });
+}

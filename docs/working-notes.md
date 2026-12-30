@@ -539,6 +539,51 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   settings) and put it back after.
 - **Claude in Chrome runs in Edge only.** With the extension on in Chrome too, the two browsers took turns as one
   device and every action failed.
+- **A tool on the real site:** the test of a bookmarklet on strategyjam.org itself. It sees what the site's real page
+  gives to the tool and what the import page then says, and the stand-in page of the tests gives only what its writer
+  expected. The one fault that a player would have seen came from this test. Only a coordinator does it, in the
+  browser tool:
+  1. **The account.** The tab is signed in to strategyjam.org as the test account. The code checks this first. For
+     another account, it stops and does nothing more.
+  2. **The page.** Open the list at its own address: `https://strategyjam.org/enclosure/#history` for Hedge School,
+     `https://strategyjam.org/blueprints/#history` for Cyanotype. The menu that has "History" is closed at each load.
+  3. **The code.** Print it in `apps/hedgeschool`, and paste all of it into one call of the JavaScript tool. `--site`
+     is `hedge-school` or `cyanotype`, and `--preview` is that site's preview. `--clicks 2` lets two clicks open a
+     game.
+
+     ```sh
+     node scripts/jam-live-test.mjs --preview <the preview's address> --site hedge-school --account <the test account>
+     ```
+
+     It answers with one JSON line: the counts at the start (`first`), after a scroll (`scrolled`) and after "Show
+     more" (`more`). In a good answer:
+     - `twice`, `outside`, `wrongNames`, `said` and `errors` are empty. They hold the rows with two buttons, the rows
+       whose button is outside them, the labels without the row's names, the bookmarklet's messages and the page's
+       errors.
+     - `off` (the farthest that a button is from its row's middle, in pixels) and `grown` (the most that a row grew)
+       are 1 or less.
+     - each row in `without` (the rows with no button) has 0 moves. A row with `moves: -1` shows no number of moves.
+  4. **A screenshot, before the first click.** Without one, the tool takes a click's place in the page's own pixels,
+     and such a click opened the site's own link. Look at the buttons too.
+  5. **The click.** `press` names the row, the button's middle (`at`) and the line that the import page must show
+     (`says`). `at` is in the page's pixels: multiply it by the screenshot's width, and divide it by the first number
+     of `window`. The code stops each later click, and each click beside our button. `toolTest()` in the page lists
+     the clicks (`clicks`) and counts again (`now`).
+  6. **The new tab.** It goes from the game's page to the import page of the preview. Its heading is "A game from
+     strategyjam.org", and `says` is under it. The Analysis board's text says "the position after the last move of the
+     game". No sentence starts with "The game's page".
+  7. **The end.** Close each tab by a call of its own.
+
+  **A game's own page:** open the page of a finished game, and move its slider to a move in the middle. Run the same
+  code there. It answers with the slider's place and its end (`slider`), and then runs the bookmarklet as a click of
+  the bookmark does. The import page opens in a new tab, or in the same tab when the browser blocks the new one. Hedge
+  School's says "the position that you saw on strategyjam.org". Cyanotype's also says "The game's page showed the
+  position after move N.", with the slider's place as N.
+
+  **A game that is not finished** is another case, and this test does not show it: run the code on such a game's own
+  page.
+
+  The code writes nothing on the site. `history-jam.spec.ts` runs it on the stand-in pages.
 - **Google Analytics in the browser tool:** after a save, find the table's filter field again before typing: the old
   reference can send the keys to GA's top search. Rename an exploration's tab by a double-click on the active tab's
   label, after a screenshot: the tab strip moves when a tab opens.
