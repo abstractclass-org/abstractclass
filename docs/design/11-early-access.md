@@ -413,7 +413,8 @@ folder holds outside Git, and from the styles of its public page. No one looked 
      code there, in the tab's own `eval`. That code waits for the game, and the same tab goes on to the import page. One
      click opens one tab. Two clicks on two games open two tabs, and each has its own wait.
    - One click is enough for both tools on both sites.
-   - The import page opens the game at its end (an empty `at`), as after the reload on meaf.us.
+   - The import page opens the game at its end (an empty `at`), as after the reload on meaf.us. The player chose no
+     position, so the page names none that the game's page showed.
 2. **No mark tells the game's page to go on.** The code that got the click starts the wait itself. So no other page can
    make up such a mark, and one click brings one game. The same address opened by a link brings nothing.
    - The wait checks the id: only the game of the clicked row goes on. It ends after 30 seconds, as the wait after the
@@ -573,6 +574,7 @@ have these parts.
 
 - **For both sites on strategyjam.org:** one click, a game that the tool refuses, a player who is not logged in, a game
   whose moves come late, the button's place and picture, the lobby, the sandbox, and both sites' userscripts together.
+  One case is of a game's own page: a click of the tool before that page draws its replay slider.
 - **For Hedge School alone:** the cases of the shared code, such as a closed list, the filters and the sweep of widths.
 - **The promise:** in each file, one case for each tool notes each request to the game's site, each socket, and each use
   of the cookies and of the browser's stores (`watchLogin` in `tests/userscript-page.ts`). Only the page's own code asks

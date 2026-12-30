@@ -17691,7 +17691,7 @@ abscls-fk68x, in Node.
 
 Cyanotype's two tools put a button beside each game of strategyjam.org's list of Blueprints, as Hedge School's do on
 Enclosure's. The design is in [design 11](../design/11-early-access.md), "Buttons in the history lists". The shared code
-of the list took no change: Cyanotype gives it the rows of `blueprints`, its logo and its words. Three things in
+of the list took no change: Cyanotype gives it the rows of `blueprints`, its logo and its words. Four things in
 Cyanotype's own part came with it:
 
 - **The id of a game is its page's address,** as the rows give it. Cyanotype's reader gave the last part of the address,
@@ -17699,6 +17699,9 @@ Cyanotype's own part came with it:
 - **A player who is not logged in** gets the message at once, not after 30 seconds.
 - **The round button shows on a game's page alone.** The wider match covers the sandbox, which has the same row of
   buttons.
+- **The import page names no position when the tool sent none.** It said "The game's page did not tell which position it
+  showed.", which read as an error. A game from the list always comes with no position. Hedge School's page says nothing
+  there either.
 
 **The words for a set-up start** (abscls-9kjdp): Cyanotype's tools now say "this game starts from another position.
 Cyanotype reviews only games from the standard start.", as Hedge School's do.

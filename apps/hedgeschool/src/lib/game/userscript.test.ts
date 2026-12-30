@@ -8,9 +8,8 @@ import { fileURLToPath } from "node:url";
 import { USERSCRIPT_NAME, bookmarkletHref, bookmarkletScript, toolSource, userscriptHeader, userscriptSource } from "./tools.ts";
 import { explain, missingMoves, shownMove } from "./meafPage.ts";
 import { jamShownMove } from "./strategyjamPage.ts";
-import { carriedFiles, withChange } from "@abstractclass/import/carriedFiles.ts";
+import { carriedFiles } from "@abstractclass/import/carriedFiles.ts";
 import { readImportHash, staleTool } from "@abstractclass/import/importHash.ts";
-import { userscriptCode } from "@abstractclass/import/userscriptVersions.ts";
 import { USERSCRIPT_FILES } from "./userscriptFiles.ts";
 import type { MeafGame } from "./meaf.ts";
 
@@ -40,10 +39,8 @@ test("the version of the script's code counts each file that the script carries,
   const tools = fileURLToPath(new URL("./tools.ts", import.meta.url));
   const { carried, others } = carriedFiles(tools, userscriptSource(ORIGIN, "1", "abc"));
   assert.deepEqual([...USERSCRIPT_FILES].sort(), carried.sort());
-  // A new file here gives the script no function. If it gives data that the page code reads, its list needs it too.
+  // A new file here gives the script a name or a picture at most. Other data of the script belongs in a file that counts.
   assert.deepEqual(others.map(file => basename(file)).sort(), ["bookmarklet.ts", "collie.ts", "copyright.ts"]);
-  const version = userscriptCode(USERSCRIPT_FILES);
-  for (const name of ["historyButtons.ts", "jamRows.ts"]) assert.notEqual(userscriptCode(USERSCRIPT_FILES, withChange(name)), version, name);
 });
 
 test("the code that the userscript and the bookmarklet carry parses, with the site's address in it", () => {

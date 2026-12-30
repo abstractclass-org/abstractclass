@@ -3,24 +3,22 @@
 // file that is missing there would change the script and leave its version as it is.
 import { readFileSync } from "node:fs";
 import { createRequire, isBuiltin, stripTypeScriptTypes } from "node:module";
-import { basename } from "node:path";
 import ts from "typescript";
 import { FRAME } from "./userscriptVersions.ts";
 
-/** The modules that this code imports when it runs, and the texts of its functions: each function declaration and each
- *  function in a constant, at the top level. */
+/** The modules that this code imports when it runs, and the texts of its functions in each form (a declaration, a
+ *  constant, an object's), but for a function inside another one: a short one there could be in any script. */
 function parts(file: string): { imports: string[]; functions: string[] } {
   // The types go as Node takes them out when it runs the file, so a function has the text that the script carries.
   const code = ts.createSourceFile(file, stripTypeScriptTypes(readFileSync(file, "utf8")), ts.ScriptTarget.Latest, true);
   const imports: string[] = [], functions: string[] = [];
-  for (const s of code.statements) {
-    if ((ts.isImportDeclaration(s) || ts.isExportDeclaration(s)) && s.moduleSpecifier) imports.push((s.moduleSpecifier as ts.StringLiteral).text);
+  const read = (node: ts.Node) => {
+    if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier) imports.push((node.moduleSpecifier as ts.StringLiteral).text);
     // A declaration's `export` is no part of the function's own text.
-    if (ts.isFunctionDeclaration(s)) functions.push(s.getText().replace(/^export (default )?/, ""));
-    if (ts.isVariableStatement(s))
-      for (const { initializer: value } of s.declarationList.declarations)
-        if (value && (ts.isArrowFunction(value) || ts.isFunctionExpression(value))) functions.push(value.getText());
-  }
+    else if (ts.isFunctionLike(node)) functions.push(node.getText().replace(/^export (default )?/, ""));
+    else ts.forEachChild(node, read);
+  };
+  read(code);
   return { imports, functions };
 }
 
@@ -38,7 +36,3 @@ export function carriedFiles(tools: string, script: string): { carried: string[]
   }
   return { carried, others };
 }
-
-/** Reads a file for userscriptCode as it would be after a change of the file with this name. */
-export const withChange = (name: string) => (file: string): string =>
-  readFileSync(file, "utf8") + (basename(file) === name ? "// a change" : "");

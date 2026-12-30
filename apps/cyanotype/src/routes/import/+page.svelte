@@ -140,8 +140,7 @@
 
   /** The position that the game's page showed, in words: `at` is the game's moves before it, as strategyjam.org's
    *  slider counts them. The record numbers turns: Blue's first turn has one move, each later turn two. */
-  function shown(at: number | null, moves: number): string {
-    if (at === null) return "The game's page did not tell which position it showed.";
+  function shown(at: number, moves: number): string {
     if (at === 0) return "The game's page showed the start of the game.";
     if (at >= moves) return "The game's page showed the position after the last move.";
     const { turn, first } = turnFromCount(at - 1);
@@ -187,7 +186,9 @@
                 review={{ label: "Review the game", text: REVIEW_TEXT, onclick: reviewChosen,
                           refusal: setUpProblem(record, SITE_NAME) }}
                 analyze={{ label: "Analyze on the board", text: analyzeText(sent), onclick: () => analyzeChosen(sent, record, source) }}>
-      {#if sent.tool}<p>{shown(sent.at, moves)}</p>{/if}
+      <!-- No position: the player chose the game in the history list, or its page had no slider yet. The board's text
+           (analyzeText) says where the board opens. -->
+      {#if sent.tool && sent.at !== null}<p>{shown(sent.at, moves)}</p>{/if}
     </ToolChoice>
     {#if settled(phase.at)}
       <details>

@@ -21,5 +21,5 @@ export const scriptFiles = (beside: string, own: string[], shared: string[] = []
 
 /** For the import page: a hash of the files that make the userscript's code (scriptFiles), so that it tells a player of
  *  an out-of-date userscript only when that code changed. */
-export const userscriptCode = (files: string[], read = (file: string) => readFileSync(file, "utf8")): string =>
-  createHash("sha256").update(files.map(file => read(file)).join("\0")).digest("hex").slice(0, 12);
+export const userscriptCode = (files: string[]): string =>
+  createHash("sha256").update(files.map(file => readFileSync(file, "utf8")).join("\0")).digest("hex").slice(0, 12);

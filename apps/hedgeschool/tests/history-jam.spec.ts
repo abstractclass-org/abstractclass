@@ -64,10 +64,11 @@ async function needs(page: Page, ...sites: Site[]) {
 }
 
 /** How a game's page is there: how long its document takes (`slow`), how long the page then has no game (`late`), or the
- *  game with no move (`bare`), the status that it shows when no game comes, another first position (`moved`), a header
- *  of its answer, and code of its own (`code`). */
+ *  game with no move (`bare`), whether it lacks its replay slider, as before it draws one (`noSlider`), the status
+ *  that it shows when no game comes, another first position (`moved`), a header of its answer, and code of its own
+ *  (`code`). */
 interface GamePage {
-  slow?: number; late?: number; bare?: boolean; status?: string; moved?: boolean; headers?: Record<string, string>; code?: string;
+  slow?: number; late?: number; bare?: boolean; noSlider?: boolean; status?: string; moved?: boolean; headers?: Record<string, string>; code?: string;
 }
 
 /** A text with this part of it changed, which must be there once. */
@@ -76,9 +77,10 @@ const changed = (text: string, part: string, to: string) => {
   return text.replace(part, () => to);
 };
 /** The page of this game: the site's page first has no game (`state` is null) or no move, and then the whole game. */
-const gamePage = (site: Site, game: Game, { late = 300, bare, status, moved }: GamePage) => {
+const gamePage = (site: Site, game: Game, { late = 300, bare, noSlider, status, moved }: GamePage) => {
   let html = changed(site.html, 'seats: ["alder_test", "birch_test"]', `seats: ${JSON.stringify([game.first, game.second]).replaceAll("<", "\\u003c")}`);
   if (moved) html = changed(html, ...site.otherStart);
+  if (noSlider) html = changed(html, '<input class="replay-slider" type="range" min="0" max="9" value="3">', "");
   const first = bare ? "{ ...state, history: [] }" : "null";
   return changed(html, site.props, status
     ? `const props = { game: { rules }, state: null, status: ${JSON.stringify(status)} };`
@@ -124,10 +126,12 @@ async function press(page: Page, game: Game, site = HEDGE_SCHOOL) {
   await buttonOf(page, game, site).click();
   return opened;
 }
-/** Checks the game on the import page, which this tab went on to. */
+/** Checks the game on the import page, which this tab went on to. The player chose no position, so the page names none
+ *  that the game's page showed. */
 async function showsGame(tab: Page, game: Game, site = HEDGE_SCHOOL) {
   await expect(tab.getByRole("heading", { level: 1 })).toHaveText("A game from strategyjam.org", { timeout: 60_000 });
   await expect(tab.getByText(`${game.first} against ${game.second}, ${site.length}.`)).toBeVisible();
+  await expect(tab.getByText("The game's page")).toHaveCount(0);
 }
 /** The messages of a tab: the texts of the browser's own boxes there, from this call on. */
 function boxes(tab: Page) {
@@ -141,6 +145,10 @@ const rows = (page: Page) => page.locator("li.game-row").evaluateAll(all => all.
   return { id: link.getAttribute("href")!.split("/").at(-1), more: more.length,
            button: host?.shadowRoot?.querySelector("button")?.getAttribute("aria-label") ?? "none" };
 }));
+/** The rows that `rows` gives for these games when the site's tool runs: a game with no move has no button. */
+const wantedRows = (games: Game[], site = HEDGE_SCHOOL) => games.map(g => ({ id: g.id, more: 0, button: g.moves ? label(g, site) : "none" }));
+/** The rows of the stand-in's own games, the first in its list. */
+const firstRows = async (page: Page) => (await rows(page)).slice(0, GAMES.length);
 
 for (const site of SITES) for (const tool of TOOLS) {
   const again = tool === "userscript" ? `the ${site.name} button` : `the ${site.tool} bookmark`;
@@ -194,6 +202,22 @@ for (const site of SITES) for (const tool of TOOLS) {
     expect([...said, ...own], "no message that the game has no moves").toEqual([]);
   });
 
+  test(`${site.name}'s ${tool}: a click on a game's own page that has not drawn its replay slider: the import page says nothing of a position on it`, async ({ page }) => {
+    await needs(page, site);
+    const run = await toolCode(page, site, tool, JAM_ORIGIN), address = `${site.page}game/${GAMES[0].id}`;
+    await servePage(page, JAM, address, gamePage(site, GAMES[0], { late: 0, noSlider: true }));
+    await page.goto(address);
+    const opened = tool === "bookmarklet" ? page.waitForEvent("popup") : null;
+    await page.addScriptTag({ content: run }); // for the bookmarklet, the click
+    if (!opened) {
+      await page.getByRole("button", { name: openLabel(site) }).click();
+      await page.goto((await openedTabs(page))[0]);
+    }
+    const tab = (await opened) ?? page;
+    await showsGame(tab, GAMES[0], site);
+    await expect(tab.getByText("The Analysis board shows the position after the last move of the game.")).toBeVisible({ timeout: 60_000 });
+  });
+
   test(`${site.name}'s ${tool}: it sends nothing to strategyjam.org and reads nothing of the login, on the list and in the new tab`, async ({ page }) => {
     await needs(page, site);
     // The game's page itself reads one key, which shows that the notes work in the new tab.
@@ -213,8 +237,7 @@ for (const site of SITES) for (const tool of TOOLS) {
   test(`${site.name}'s ${tool}: at 390 and 1,100 pixels, each game with a move has one button with the site's picture, at its row's right end`, async ({ page }) => {
     await needs(page, site);
     await openList(page, tool, { site });
-    const wanted = GAMES.map(g => ({ id: g.id, more: 0, button: g.moves ? label(g, site) : "none" })); // none with no move
-    await expect.poll(async () => (await rows(page)).slice(0, GAMES.length)).toEqual(wanted);
+    await expect.poll(() => firstRows(page)).toEqual(wantedRows(GAMES, site));
     await expect(hosts(page, site)).toHaveCount(49);
     const shapes = site.picture.map(([tag, own]) => [tag, Object.fromEntries(Object.entries(own).map(([k, v]) => [k, String(v)]))]);
     for (const width of [390, 1100]) {
@@ -295,17 +318,16 @@ for (const tool of TOOLS) {
     page.on("pageerror", e => errors.push(e.message));
     const { start } = await openList(page, tool);
     const all = (await page.evaluate(() => (0, eval)("games") as (Game & { verb: string })[]));
-    const wanted = (games: Game[]) => games.map(g => ({ id: g.id, more: 0, button: g.moves ? label(g) : "none" })); // none with no move
-    await expect.poll(() => rows(page)).toEqual(wanted(all.slice(0, 50)));
+    await expect.poll(() => rows(page)).toEqual(wantedRows(all.slice(0, 50)));
     await start(); // a second run adds none
     await page.getByRole("button", { name: "Show more" }).click();
-    await expect.poll(() => rows(page), "50 more").toEqual(wanted(all.slice(0, 100)));
+    await expect.poll(() => rows(page), "50 more").toEqual(wantedRows(all.slice(0, 100)));
     await page.getByRole("combobox").selectOption("draw");
     const draws = all.filter(g => g.verb === "drew with");
-    await expect.poll(() => rows(page), "the draws").toEqual(wanted(draws));
+    await expect.poll(() => rows(page), "the draws").toEqual(wantedRows(draws));
     await page.getByPlaceholder("Player").fill("alder");
     await page.getByPlaceholder("Player").press("Enter");
-    await expect.poll(() => rows(page), "one player's draws").toEqual(wanted(draws.filter(g => `${g.first} ${g.second}`.includes("alder"))));
+    await expect.poll(() => rows(page), "one player's draws").toEqual(wantedRows(draws.filter(g => `${g.first} ${g.second}`.includes("alder"))));
     expect(page.url()).toBe(`${LIST}?result=draw&player=alder`);
     await page.getByPlaceholder("Player").fill("nobody");
     await page.getByPlaceholder("Player").press("Enter");
@@ -314,7 +336,7 @@ for (const tool of TOOLS) {
     await expect(page.getByRole("heading", { name: "Players" })).toBeVisible();
     await expect(hosts(page)).toHaveCount(0);
     await page.getByRole("link", { name: "History" }).click();
-    await expect.poll(() => rows(page), "the list again, from its start").toEqual(wanted(all).slice(0, 50));
+    await expect.poll(() => rows(page), "the list again, from its start").toEqual(wantedRows(all.slice(0, 50)));
     expect(errors, "the page found each of its elements where it put it").toEqual([]);
   });
 
@@ -352,9 +374,8 @@ for (const site of SITES) {
 
   test(`${site.name}'s userscript: on the sandbox, which has the round button's row too, the page stays as it is`, async ({ page }) => {
     await needs(page, site);
-    await openList(page, "userscript", { site }); // the script's stubs and the routes
-    await page.context().route(`${site.page}sandbox`, route => route.fulfill({ contentType: "text/html", body: site.html }));
-    const script = await (await page.request.get(new URL(`/${site.id}.user.js`, site.base()).href)).text();
+    const script = await toolCode(page, site, "userscript", JAM_ORIGIN);
+    await servePage(page, JAM, `${site.page}sandbox`, site.html);
     await page.goto(`${site.page}sandbox`);
     const row = () => page.locator(site.row).evaluate(el => [el.children.length, el.getBoundingClientRect().height]);
     const before = await row();
@@ -376,16 +397,14 @@ for (const site of SITES)
     expect(runs.map(({ own }) => own.name)).toEqual([site.name]);
     await servePage(page, JAM, site.page, listHtml);
     await page.goto(site.list);
-    const wanted = GAMES.map(g => ({ id: g.id, more: 0, button: g.moves ? label(g, site) : "none" }));
-    const seen = async () => (await rows(page)).slice(0, GAMES.length);
     await page.addScriptTag({ content: runs[0].run });
-    await expect.poll(seen).toEqual(wanted);
+    await expect.poll(() => firstRows(page)).toEqual(wantedRows(GAMES, site));
     // The other script adds nothing here, also when it runs.
     const other = scripts.find(({ own }) => own !== site)!;
     await page.addScriptTag({ content: other.run });
     await expect(page.locator(other.own.round), "it runs: its notes and its round button").toHaveCount(2);
     await page.waitForTimeout(1200); // two looks of the scripts' timers
-    expect(await seen()).toEqual(wanted);
+    expect(await firstRows(page)).toEqual(wantedRows(GAMES, site));
     await expect(page.locator(other.own.beside)).toHaveCount(0);
   });
 

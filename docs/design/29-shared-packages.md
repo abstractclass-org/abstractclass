@@ -411,6 +411,7 @@ edit in the same commit), so their changes still apply.
       imports `historyButtons.ts` for each site, and leaves it out of a script whose page code finds no rows.
     - **Data does not count:** the picture and the names, which the script holds as text (`logo.ts`, `collie.ts`). An
       edit of a picture alone tells no player to update. The test names these files, so a new one needs a decision.
+      Other data of the script, such as the button's places, belongs in a file that counts.
     - **Not a hash of the script itself:** the build would have to run `tools.ts` before it builds, and a new version of
       the compiler could change the text and mark each installed script as out of date.
     The engine's package holds the error text as a sentence's end (`errorSentence`). It also holds a

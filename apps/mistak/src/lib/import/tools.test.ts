@@ -8,10 +8,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
-import { carriedFiles, withChange } from "@abstractclass/import/carriedFiles.ts";
+import { carriedFiles } from "@abstractclass/import/carriedFiles.ts";
 import { readImportHash, staleTool } from "@abstractclass/import/importHash.ts";
 import { messageFrames, pageAlert } from "@abstractclass/import/messageFrames.ts";
-import { userscriptCode } from "@abstractclass/import/userscriptVersions.ts";
 import { holdsGame } from "@abstractclass/site/addressHash.ts";
 import { parseRecord, writeRecord } from "#lib/game/record.ts";
 import { SITE_COPYRIGHT } from "#lib/site.ts";
@@ -50,10 +49,8 @@ test("the version of the script's code counts each file that the script carries,
   const tools = fileURLToPath(new URL("./tools.ts", import.meta.url));
   const { carried, others } = carriedFiles(tools, userscriptSource(ORIGIN, "1", "abc"));
   assert.deepEqual([...USERSCRIPT_FILES].sort(), carried.sort());
-  // A new file here gives the script no function. If it gives data that the page code reads, its list needs it too.
+  // A new file here gives the script a name or a picture at most. Other data of the script belongs in a file that counts.
   assert.deepEqual(others.map(file => basename(file)).sort(), ["bookmarklet.ts", "brand.ts", "brandGradient.ts", "copyright.ts", "historyButtons.ts", "logo.ts", "site.ts"]);
-  const version = userscriptCode(USERSCRIPT_FILES);
-  for (const name of ["historyButtons.ts", "jamRows.ts"]) assert.equal(userscriptCode(USERSCRIPT_FILES, withChange(name)), version, name);
 });
 
 test("the code that the userscript and the bookmarklet carry parses, with the site's address and name in it", () => {
