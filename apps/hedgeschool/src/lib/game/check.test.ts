@@ -1,6 +1,7 @@
 // Checks what the checks of a record and of a position answer when the engine does not start (check.ts): each throws
 // the engine's failure in the site's line, and answers no game or position unchecked, so nothing is kept. The browser's
-// fetch and Worker are stand-ins. And the words for a start that the engine cannot read, by who shows them. The checks by the engine's rules themselves run in the browser tests. Run: npm test.
+// fetch and Worker are stand-ins. And the words for a start that the engine cannot read, by where the start stands. The
+// checks by the engine's rules themselves run in the browser tests. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EngineError } from "@abstractclass/engine/client.ts";
@@ -35,12 +36,12 @@ test("a manifest that the caller gives (a review file's load) and that names no 
   await assert.rejects(checkMoves(RECORD, { artifacts: [] }), unstarted(NO_MODULE));
 });
 
-test("a start that the engine cannot read: the Import's words are those of a position with no moves", () => {
+test("a start that the engine cannot read: one that the Import gives apart has the words of a position with no moves", () => {
   const error = "a position has 5 fields, not 3", refused = new EngineError({ id: "", error, field: "position" });
-  assert.deepEqual(gameRefused(refused),
+  assert.deepEqual(gameRefused(refused, true),
                    { problem: `Hedge School cannot read the position: ${refused.message}`, cuts: null, about: "position" });
-  assert.deepEqual(gameRefused(refused, "its start"), // a link's and a kept game's
+  assert.deepEqual(gameRefused(refused), // in the record's own tag: the Import's, a link's and a kept game's
                    { problem: `The engine refused the game: ${refused.message}`, cuts: null, about: "position" });
   const other = new EngineError({ id: "", error: "too many moves", field: "moves" });
-  assert.equal(gameRefused(other).problem, `The engine refused the game: ${other.message}`);
+  assert.equal(gameRefused(other, true).problem, `The engine refused the game: ${other.message}`);
 });

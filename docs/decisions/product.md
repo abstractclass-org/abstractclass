@@ -16289,6 +16289,10 @@ abscls-4qajt, for four later steps from the review of abscls-xy4mz, and two text
   the player's change was lost. A site's `onimport` now checks and gives the call that opens. The dialog makes that
   call only when both boxes hold what was sent. Else the dialog stays with the new text and no line, and the next
   Import takes it.
+- **A dialog closed while its check runs:** the check of right texts still opened them, after Escape, Cancel or a click
+  beside the dialog. A problem that came later stood in the dialog when it opened again. Now a dialog that closes, or
+  whose page goes, leaves its check (`check` in `ImportDialog.svelte`): the answer opens nothing and shows nothing. The
+  texts stay in the boxes, and a dialog that opens again can send them at once.
 - **The words of a position's problem:** with a position and moves, each site now says of the position what it says
   with no moves, beside the marked box: "Cyanotype cannot open this position: ...", "Hedge School cannot read the
   position: ..." and "Mistak cannot open this position: ...". On Cyanotype and Mistak this holds also for a position

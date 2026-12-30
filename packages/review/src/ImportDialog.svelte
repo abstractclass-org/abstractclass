@@ -18,7 +18,10 @@
   } = $props();
 
   const texts = $state<Record<ImportBox, string>>({ position: "", moves: "" }); // what each box holds
-  let checking = $state(false);
+  /** The texts of the check that runs, or null. A dialog that closes, or whose page goes, leaves its check: the answer
+   *  then opens nothing and shows nothing, also when the player has opened the dialog again. */
+  let check = $state.raw<Record<ImportBox, string> | null>(null);
+  $effect(() => (open ? () => { check = null; } : undefined));
   /** The last Import's problem, and the boxes that it marks: the one that it is about, else each that held text. */
   let problem = $state.raw<{ text: string; boxes: ImportBox[] } | null>(null);
   const marks = (box: ImportBox) => !!problem?.boxes.includes(box);
@@ -27,21 +30,20 @@
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
-    const sent = { ...texts };
+    const sent = check = { ...texts };
     problem = null; // the old line leaves the page during the await, so a screen reader says the same problem again
-    checking = true;
     try {
       const opens = await onimport(sent.position.trim().replace(/\s+/g, " "), sent.moves);
       // A change of a box during the check: the answer is about a text that is gone, and the dialog keeps the new one
-      if (texts.position === sent.position && texts.moves === sent.moves) opens();
+      if (check === sent && texts.position === sent.position && texts.moves === sent.moves) opens();
     } catch (e) {
       const { message, box } = e as Error & { box?: ImportBox };
       const held = (["position", "moves"] as const).filter(b => sent[b].trim());
       const boxes = box && held.includes(box) ? [box] : held;
       // A change of a marked box during the check takes the problem away too: the text that was wrong is gone.
-      if (boxes.every(b => texts[b] === sent[b])) problem = { text: message, boxes };
+      if (check === sent && boxes.every(b => texts[b] === sent[b])) problem = { text: message, boxes };
     } finally {
-      checking = false;
+      if (check === sent) check = null;
     }
   }
 </script>
@@ -71,7 +73,7 @@
                   placeholder={movesExample}></textarea>
         {#if problem}<p id="board-problem" class="mt-1.5 text-sm error-quote" role="alert">{problem.text}</p>{/if}
         <div class="flex flex-wrap items-center gap-3 mt-2">
-          <button class="btn-primary" type="submit" disabled={(!texts.moves.trim() && !texts.position.trim()) || checking}>{checking ? "Checking…" : "Import"}</button>
+          <button class="btn-primary" type="submit" disabled={(!texts.moves.trim() && !texts.position.trim()) || !!check}>{check ? "Checking…" : "Import"}</button>
           <Dialog.Close type="button" class="ml-auto px-3 py-1 text-sm">Cancel</Dialog.Close> <!-- not the form's submit -->
         </div>
       </form>

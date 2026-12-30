@@ -7,7 +7,8 @@
 // MISTAK_BASE_URL.
 import { expect, test } from "./page-log.ts";
 import { testRecord } from "./cyanotype-review.ts";
-import { QUIET, type SiteName } from "./quiet-site.ts";
+import type { SiteName } from "./engine-page.ts";
+import { QUIET } from "./quiet-site.ts";
 import { SITES } from "./three-sites.ts";
 
 const OF: Record<SiteName, { record: () => string; threat: string }> = {

@@ -4,9 +4,11 @@
 // that no game reaches marks the position, and moves that do not read or that the rules refuse mark the moves. A record
 // whose own start is another position is about both boxes, and marks both. So does a first number in the moves that is
 // not the position's. A change of a marked box takes the line and each mark away, also while the check runs. The same
-// problem again is a new line. A problem of the position has the same words with moves as with none. A box changed while
-// a check of right texts runs opens nothing: the dialog keeps what the player typed. The boards' engine is off: the check runs in a rules worker of its own. Cyanotype's cases
-// skip when CYANOTYPE_BASE_URL gives no preview, and Mistak's when MISTAK_BASE_URL gives none. Run:
+// problem again is a new line. A problem of the position has the same words with moves as with none, and a start in the
+// moves' own tag has the words of the moves. A box changed while a check of right texts runs opens nothing: the dialog
+// keeps what the player typed. A dialog closed while its check runs, and a page left, open nothing and show nothing of
+// that check. The boards' engine is off: the check runs in a rules worker of its own. Cyanotype's cases skip when
+// CYANOTYPE_BASE_URL gives no preview, and Mistak's when MISTAK_BASE_URL gives none. Run:
 // npm run test:layout -- tests/import-dialog-problem.spec.ts --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and
 // MISTAK_BASE_URL.
 import { readFileSync } from "node:fs";
@@ -14,10 +16,11 @@ import { expect, test, type Locator, type Page } from "./page-log.ts";
 import type { SitePosition } from "../../cyanotype/src/lib/board/position.ts";
 import { moveText } from "../../cyanotype/src/lib/game/notation.ts";
 import { STANDARD_START, writePosition } from "../../cyanotype/src/lib/game/position.ts";
+import type { SiteName } from "./engine-page.ts";
 import { expectErrorColour } from "./error-colour.ts";
 import { newMenu } from "./keep-board.ts";
 import { markOld, newLine } from "./new-line.ts";
-import { QUIET, type SiteName } from "./quiet-site.ts";
+import { QUIET } from "./quiet-site.ts";
 import { SITES } from "./three-sites.ts";
 
 interface Site {
@@ -27,32 +30,39 @@ interface Site {
   illegal: string; // a move that the rules refuse there
   other: string; // another position
   unread: string; // what the line says of "not a position"
+  unreadTag: string; // and of moves whose own tag gives that start
   unreached?: string; // a position that reads and that no game reaches (Cyanotype's: cyanotype-editor.spec.ts)
 }
 const middle = (JSON.parse(readFileSync("../cyanotype/src/lib/board/fixtures.json", "utf8")).fixtures as
   { name: string; position: SitePosition; legal: string[] }[]).find(f => f.name === "A middle game")!;
+const SEVEN_FIELDS = "a position has seven fields: Blue's cells, Red's cells, Blue's hand, Red's hand, the mover, "
+  + "the scores and the moves played.";
 const OF: Record<SiteName, Site> = {
   "Hedge School": {
     tag: "Position", start: "A10-D10,D10-E13* Q10-T10 r2 0/0 1", legal: "N11-Q10", illegal: "A10-D10",
     other: "A10-D10 Q10-T10 r1 0/0 0", unreached: "A1-B2,A10-D10 Q10-T10 b1 0/0 0",
     unread: "Hedge School cannot read the position: a position has 5 fields, not 3 (position)",
+    unreadTag: "The engine refused the game: a position has 5 fields, not 3 (position)",
   },
   Cyanotype: {
     tag: "Position", start: writePosition(middle.position), legal: moveText(middle.legal[0], null),
     illegal: `1@${Object.keys(middle.position.cells)[0]}`, other: STANDARD_START,
-    unread: "Cyanotype cannot open this position: a position has seven fields: Blue's cells, Red's cells, Blue's hand, Red's hand, the mover, the scores and the moves played.",
+    unread: `Cyanotype cannot open this position: ${SEVEN_FIELDS}`,
+    unreadTag: `Cyanotype cannot open these moves: ${SEVEN_FIELDS}`,
   },
   Mistak: {
     tag: "TPS", start: "x6/x6/x6/x6/x6/2,1,x4 1 2", legal: "c3", illegal: "a1",
     other: "x6/x6/x6/x6/x6/x6 1 1", unreached: "x5/x5/x5/x5/1,1,x3 1 2",
     unread: "Mistak cannot open this position: a position must look like x5/x5/x5/x5/x5 1 1.",
+    unreadTag: 'the TPS tag "not a position": a position must look like x5/x5/x5/x5/x5 1 1 (line 1, column 1).',
   },
 };
 
-/** The Import's dialog, open on the site's Analysis board, with its boxes, their hints and its line. */
-async function openImport(page: Page, site: (typeof SITES)[number]) {
+/** The Import's dialog, open on the site's Analysis board, with its boxes, their hints and its line. `go`: the way to
+ *  the board, its address when not given. */
+async function openImport(page: Page, site: (typeof SITES)[number], go?: () => Promise<unknown>) {
   await QUIET[site.name](page);
-  await page.goto(site.at("/analysis"));
+  await (go ? go() : page.goto(site.at("/analysis")));
   await newMenu(page, /^Import/);
   const dialog = page.getByRole("dialog", { name: "Import a position or moves" });
   const boxes: Record<string, Locator> = { Position: dialog.getByLabel("Position"), Moves: dialog.getByLabel("Moves") };
@@ -67,7 +77,7 @@ async function openImport(page: Page, site: (typeof SITES)[number]) {
     await button.click();
   };
   return {
-    boxes, line, button, fill,
+    dialog, boxes, line, button, fill,
     send: async (position: string, moves: string) => {
       await fill(position, moves);
       await expect(line).toBeVisible({ timeout: 120_000 });
@@ -84,6 +94,21 @@ async function openImport(page: Page, site: (typeof SITES)[number]) {
   };
 }
 
+/** Each address that the Import opens on `page`, from before its load: openPage (packages/site/src/tabPage.svelte.ts)
+ *  sets it before the check's end shows in the page. */
+async function recordOpens(page: Page) {
+  const opened: string[] = [];
+  await page.exposeFunction("importOpens", (url: string) => { opened.push(url); });
+  await page.addInitScript(() => {
+    const { replaceState } = history;
+    history.replaceState = (state, title, url) => {
+      if (String(url).includes("via=")) (window as unknown as { importOpens(url: string): void }).importOpens(String(url));
+      replaceState.call(history, state, title, url);
+    };
+  });
+  return opened;
+}
+
 /** Holds the Import's next checks until `answer`. `asked`: the first one has started. Each check loads one engine file,
  *  the manifest: the page has compiled the module already (client.ts). */
 async function holdCheck(page: Page) {
@@ -91,6 +116,15 @@ async function holdCheck(page: Page) {
   const held = new Promise<void>(r => (answer = r)), asked = new Promise<void>(r => (ask = r));
   await page.route("**/engine/manifest.json", async route => { ask(); await held; await route.continue(); });
   return { asked, answer };
+}
+
+/** Lets a held check go and waits for its end, for a page that shows no end: its rules worker closes with the check
+ *  (packages/engine/src/ownWorker.ts), and each address that the check opened has come by then (recordOpens). */
+async function endCheck(page: Page, answer: () => void) {
+  const ended = new Promise<void>(r => page.on("worker", w => w.once("close", () => r())));
+  answer();
+  await ended;
+  await page.evaluate(() => {}).catch(() => {}); // a page that loads again has no answer
 }
 
 for (const site of SITES) {
@@ -142,12 +176,16 @@ for (const site of SITES) {
 
     test("the Import: a problem of the position has the same words with moves as with none", async ({ page }) => {
       const { line, send, marked } = await openImport(page, site);
-      const { legal, unread, unreached } = OF[site.name];
+      const { tag, legal, unread, unreadTag, unreached } = OF[site.name];
       await send("not a position", "");
       await expect(line).toHaveText(unread);
       await send("not a position", legal);
       await expect(line).toHaveText(unread);
       await marked(["Position"]);
+      // The same start in the moves' own tag, with no position given apart: the words of the moves
+      await send("", `[${tag} "not a position"]\n\n${legal}`);
+      await expect(line).toHaveText(unreadTag);
+      await marked(["Moves"]);
       if (!unreached) return;
       await send(unreached, "");
       const alone = (await line.textContent())!;
@@ -179,16 +217,7 @@ for (const site of SITES) {
     });
 
     test("the Import: a box changed while its check runs opens nothing, and the next Import opens the new text", async ({ page }) => {
-      // Each address that the Import opens: openPage (packages/site/src/tabPage.svelte.ts) sets it before the button is back
-      const opened: string[] = [];
-      await page.exposeFunction("importOpens", (url: string) => { opened.push(url); });
-      await page.addInitScript(() => {
-        const { replaceState } = history;
-        history.replaceState = (state, title, url) => {
-          if (String(url).includes("via=")) (window as unknown as { importOpens(url: string): void }).importOpens(String(url));
-          replaceState.call(history, state, title, url);
-        };
-      });
+      const opened = await recordOpens(page);
       const { boxes, line, button, fill, marked } = await openImport(page, site);
       const { asked, answer } = await holdCheck(page);
       const { start, legal } = OF[site.name];
@@ -206,6 +235,65 @@ for (const site of SITES) {
       await button.click();
       await expect.poll(() => opened, { timeout: 120_000 })
         .toEqual([`/analysis#${new URLSearchParams({ position: start, via: "pasted_position" })}`]);
+    });
+
+    test("the Import: a dialog closed while its check runs opens nothing and shows no line, also when it is open again", async ({ page }) => {
+      const opened = await recordOpens(page);
+      const { dialog, boxes, line, button, fill, marked } = await openImport(page, site);
+      const { start, legal, illegal } = OF[site.name];
+      /** Sends `moves` from the start, and closes the dialog by `close` while their check is held. */
+      const leave = async (moves: string, close: () => Promise<unknown>) => {
+        const { asked, answer } = await holdCheck(page);
+        await fill(start, moves);
+        await asked;
+        await close();
+        await expect(dialog).toHaveCount(0);
+        return answer;
+      };
+      const escape = () => page.keyboard.press("Escape");
+      const ways: [way: string, close: () => Promise<unknown>][] = [
+        ["Escape", escape],
+        ["Cancel", () => dialog.getByRole("button", { name: "Cancel" }).click()],
+        ["a click beside the dialog", () => page.mouse.click(5, 5)],
+      ];
+      for (const [way, close] of ways) {
+        await test.step(way, async () => {
+          await endCheck(page, await leave(legal, close));
+          expect(opened).toEqual([]);
+          await newMenu(page, /^Import/);
+          await expect(boxes.Moves).toHaveValue(legal); // the texts stay for the next Import
+        });
+      }
+      await test.step("moves that the rules refuse", async () => {
+        await endCheck(page, await leave(illegal, escape));
+        await newMenu(page, /^Import/);
+        await expect(line).toHaveCount(0);
+        await marked([]);
+      });
+      await test.step("open again before the check's end", async () => {
+        const answer = await leave(legal, escape);
+        await newMenu(page, /^Import/);
+        await expect(button).toBeEnabled(); // no check of this dialog runs
+        await endCheck(page, answer);
+        expect(opened).toEqual([]);
+        await button.click();
+        await expect.poll(() => opened.length, { timeout: 120_000 }).toBe(1);
+      });
+    });
+
+    test("the Import: a page left while its check runs opens nothing", async ({ page }) => {
+      const opened = await recordOpens(page);
+      const { fill } = await openImport(page, site, async () => {
+        await page.goto(site.at("/notation"));
+        await page.getByRole("banner").getByRole("link", { name: "Analysis", exact: true }).click();
+      });
+      const { asked, answer } = await holdCheck(page);
+      await fill(OF[site.name].start, OF[site.name].legal);
+      await asked;
+      await page.goBack();
+      await expect(page).toHaveURL(site.at("/notation"));
+      await endCheck(page, answer);
+      expect(opened).toEqual([]);
     });
   });
 }

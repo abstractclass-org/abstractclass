@@ -693,10 +693,11 @@
   const noThreat = $derived(view.noPass?.(position));
   // The threat's line is the other player's turn: a move, where each turn is one (Tak's)
   const threatTurnWord = $derived(view.oneMoveATurn ? view.words.move : "turn");
+  const threatWords = $derived(`the ${view.words.opponent}'s best ${threatTurnWord} if you ${passWords.you}`);
   // The switch's title: why there is no threat here, what a review snapshot shows, or what the threat is
   const threatTitle = $derived(noThreat ? `Show threat: none here. ${noThreat[0].toUpperCase()}${noThreat.slice(1)}.`
     : snapshot ? "Show threat: a review snapshot shows only a threat that was saved. It does no searches."
-    : `Show threat: the ${view.words.opponent}'s best ${threatTurnWord} if you ${passWords.you}`);
+    : `Show threat: ${threatWords}`);
   function toggleThreat() {
     if (hidden) return;
     threatAsked = !threatAsked;
@@ -1931,7 +1932,7 @@
     [["Home / End"], "The start, and the line's end"],
     [["Space"], "Play the pinned candidate, or rank 1"],
     [["e", "l"], "Set the engine switch to on or off"],
-    [["x"], `Show or hide the threat: the ${view.words.opponent}'s best ${threatTurnWord} if you ${passWords.you}`],
+    [["x"], `Show or hide the threat: ${threatWords}`],
     ...(view.map ? MAP_KEYS : []),
     ...(view.walls ? [[["w"], `Show or hide the ${view.walls.name.toLowerCase()}`] as [string[], string]] : []),
     ...(book?.ready ? BOOK_KEYS : []),

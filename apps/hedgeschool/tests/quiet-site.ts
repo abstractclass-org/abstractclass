@@ -5,12 +5,11 @@ import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { LITE } from "./cyanotype-review.ts";
+import type { SiteName } from "./engine-page.ts";
 import { keepBefore } from "./keep-before.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { keepEngineOff } from "./mistak-review.ts";
-import type { SITES } from "./three-sites.ts";
 
-export type SiteName = (typeof SITES)[number]["name"];
 export const QUIET: Record<SiteName, (page: Page) => Promise<unknown>> = {
   "Hedge School": async page => {
     await keepBefore(page, CONSENT_KEY, { games: "denied" });

@@ -246,7 +246,7 @@
     if (position) record = { ...record, tags: { ...record.tags, Position: position } };
     const variant = variantProblem(record, "analysis");
     if (variant) throw aboutBox(new BoardProblem(variant, "rejected"), "moves");
-    const { problem, about } = await checkMoves(record, undefined, what);
+    const { problem, about } = await checkMoves(record, undefined, what, !what && !!position);
     if (problem) throw aboutBox(new BoardProblem(problem, "rejected"), about);
     return { board: boardOfRecord(record), at: linkAt(at) };
   }
