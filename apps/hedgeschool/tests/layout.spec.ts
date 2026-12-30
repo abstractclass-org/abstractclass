@@ -1357,9 +1357,9 @@ test("layout of a review with the gauge, at the game's end", async ({ page }) =>
   await expect(page.locator("main.review")).toHaveClass(/\bgauge-mode\b/);
   await page.keyboard.press("End");
   await expect(page.getByText(/^Game over/).first()).toBeVisible();
-  const cards = page.locator("[data-player-card]");
+  const cards = page.locator("[data-player-card]").filter({ visible: true });
   await expect(cards.filter({ hasText: /Score \d,\d{3}\s*·\s*Area \d/ }).first()).toBeVisible();
-  expect(await sweep(page, "/review with the gauge, at the game's end")).toBe("");
+  expect(await sweep(page, "/review with the gauge, at the game's end", bothCards(cards))).toBe("");
 });
 
 // The card of learning from mistakes (design 35) above the move list, by made-up results (learn-review.ts): with its most
