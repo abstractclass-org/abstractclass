@@ -15,7 +15,8 @@
 // package's CSS defines and that the using package neither defines nor reaches through its @abstractclass dependencies,
 // peer and optional ones included (FIELDS). A devDependency does not count: it serves the package's tests, and an app
 // does not get its CSS through it. The check reads a name only where the code writes it whole: a class that the code
-// computes (`var(--${label})`) it cannot see.
+// computes (`var(--${label})`) it cannot see. It can also miss a class in a template literal inside another
+// one (NESTED gives the limit).
 //
 // In a Git work tree the check reads only the files that Git does not ignore (gitKept): the files of a checkout, and a
 // new file before its commit. A worktree's saved builds (apps/*/runs/) hold compiled CSS with Tailwind's utilities,
@@ -171,37 +172,17 @@ function usePattern(key) {
  *  file's attribute values (`class="…"`) span lines. */
 const STRING = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`/g;
 
-/** The index after the template literal that opens at `start` in `text`, or null when none closes it there. Each `${…}`
- *  in it holds code, which can hold braces, strings and further template literals. */
-function templateEnd(text, start) {
-  const open = ["`"]; // what closes each part that is open, the innermost last
-  const quoted = /(["'])(?:\\.|(?!\1)[^\\\n])*\1/y;
-  for (let i = start + 1; i < text.length; i++) {
-    const c = text[i], code = open.at(-1) === "}";
-    if (c === "\\") i++;
-    else if (c === open.at(-1)) { open.pop(); if (open.length === 0) return i + 1; }
-    else if (!code) { if (c === "$" && text[i + 1] === "{") open.push("}"), i++; }
-    else if (c === "{") open.push("}");
-    else if (c === "`") open.push("`");
-    else if (c === '"' || c === "'") { // a string of the code: its braces and backticks close nothing
-      quoted.lastIndex = i;
-      if (quoted.test(text)) i = quoted.lastIndex - 1;
-    }
-  }
-  return null;
-}
+/** A template literal in a `${…}` of another one, from that `${`: STRING ends the outer literal where the inner one
+ *  opens. A match ends at the outer literal's end at the latest, so the code after it stays code. After a `}` in the
+ *  same `${…}`, it finds no literal. */
+const NESTED = /\$\{[^}]*`[^`]*`/g;
 
 /** Whether each character of `text` (code, comments blanked) is in a string or in a Svelte `class:` directive's name:
  *  the places where code writes a class. A word of the code itself (`{ raised: 1 }`, `<kbd>`) is no class. */
 function classPlaces(text) {
   const inside = new Uint8Array(text.length);
-  const string = new RegExp(STRING);
-  for (let m; (m = string.exec(text));) {
-    // STRING ends a template literal at the next backtick, which can open another one inside it.
-    if (m[0][0] === "`") string.lastIndex = templateEnd(text, m.index) ?? string.lastIndex;
-    inside.fill(1, m.index, string.lastIndex);
-  }
-  for (const m of text.matchAll(/\bclass:([\w-]+)/g)) inside.fill(1, m.index, m.index + m[0].length);
+  for (const pattern of [STRING, NESTED, /\bclass:([\w-]+)/g])
+    for (const m of text.matchAll(pattern)) inside.fill(1, m.index, m.index + m[0].length);
   return inside;
 }
 
