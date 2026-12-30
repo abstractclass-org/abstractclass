@@ -62,10 +62,12 @@ learn one, and remove a note when it stops being true. The work itself is in bea
     `ci/<name>` for a test of a workflow. `dev`, `main` and `partner_test` pass too. `NEW_BRANCH_OK=1` before the
     command lets another name through. A branch that origin has, a tag and a deletion pass.
   - The pre-push hook also refuses a private word, because the repository is public and a pushed word stays public. It
-    reads the message, the added lines and the paths of each commit that is new to origin, so a word that a later commit
-    takes out is refused too. It names the commit, the file and the line. Take the word out in that commit, with
+    reads the message, the added lines and the paths of each commit that is new to the remote, so a word that a later
+    commit takes out is refused too. It names the commit, the file and the line. Take the word out in that commit, with
     `git commit --amend` or a rebase. It skips the check where the two other hooks do, and refuses the push when the
-    check did not run. It does not read the name of a branch or a tag, or a tag's message.
+    check did not run. It does not read the content of a binary file, a commit's author, the name of a branch or a tag,
+    or a tag's message. Push to `origin` by its name: for a new branch at a URL the hook reads the whole history, and
+    refuses the words that are public there since before the list.
   - The pre-push hook's last part never refuses a push. For a push to `dev` while a run of the workflow Tests on `dev`
     is not completed, it names each such run (its id, its commit and its start) and the command that watches it. A push
     to `dev` cancels no run, because Tests has a group for each commit, so each commit keeps its result. When `gh`

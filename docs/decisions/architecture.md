@@ -1465,23 +1465,31 @@ started a Deploy, only the owner can delete the branch, and nobody had looked fo
   `abscls-jxc5.35-skip`, two `probe/...` and `deploy-test`), and `ci/<name>` is their form now. A test of Deploy itself
   needs the switch, as `ci/` starts no Deploy. The sixth is `abscls-gpaeg-packages`.
 - **The private words, commit by commit.** A word that a later commit takes out stays public. A commit is new when
-  neither origin's refs of the push nor a branch of origin's that the clone knows holds it. This differs from the
-  conflict markers' range on `dev`, which reads again what only another branch of origin's holds: such a word is public
-  already.
+  neither the remote's refs of the push nor a branch of that remote's that the clone knows holds it. This differs from
+  the conflict markers' range on `dev`, which reads again what only another branch of origin's holds: such a word is
+  public already. The remote is the one of the push, not always origin: the origin of a clone of a clone is a folder on
+  the same disk, which holds commits that nobody pushed.
+- **No `--diff-filter` in that `git log`.** With it, Git leaves out a commit that only deletes a file or changes none,
+  and its message was not read. The paths come from `--raw`, as a merge's own pure rename has no diff.
 - **One call of private-check for a push.** Its rule for the sites' copyright line takes exactly `path:number`, so the
   commit cannot go in there. The number counts the lines of the whole push, and the hook turns it back into the commit
   and the line for a refusal.
+- **No word in an error either.** The text of an error can hold a path with a login. private-check reads that text
+  first, and the hook leaves it out when private-check itself failed.
+- **A new branch at a URL** is read from its first commit on, as Git knows no branch of a URL's. On the Windows machine
+  that took 22 seconds, and it was refused for 19 old lines with the copyright holder's name. So push to `origin` by its
+  name.
 - **The time** on the Windows machine: the median of ten runs of the hook alone, the old and the new in turn, with a
-  fake `gh` and the real private-check. A release starts no program for the new parts.
+  fake `gh` and the real private-check.
 
   | Push | Before | After |
   | --- | --- | --- |
-  | 1 commit to `dev` | 248 ms | 513 ms |
-  | 20 commits to `dev` | 444 ms | 964 ms |
-  | 1 commit on an issue's branch | 227 ms | 469 ms |
-  | 20 commits on an issue's branch | 266 ms | 750 ms |
-  | A release, with no new commit | 64 ms | 57 ms |
+  | 1 commit to `dev` | 239 ms | 547 ms |
+  | 20 commits to `dev` | 364 ms | 971 ms |
+  | 1 commit on an issue's branch | 198 ms | 503 ms |
+  | 20 commits on an issue's branch | 297 ms | 1138 ms |
+  | A release, with no new commit | 123 ms | 566 ms |
 
-- **Checked** on Windows, not on GitHub's Linux: `scripts/pre-push.test.sh` passed its 171 checks with the real
-  private-check and 170 with the stand-in. With the old hook, each refusal's cases failed. Over the last 200 commits of
-  `dev`, the check refused none. With a common word on the list, it named 199 of them.
+- **Checked** on Windows, not on GitHub's Linux: `scripts/pre-push.test.sh` passed its 197 checks with the real
+  private-check and 196 with the stand-in. With the old hook, each refusal's cases failed. Over the last 200 commits of
+  `dev`, the check refused none.

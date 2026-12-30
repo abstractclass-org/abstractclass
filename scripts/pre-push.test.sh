@@ -44,7 +44,10 @@ g config core.autocrlf false
 save() {
 	printf '%s' "$2" > "$repo/$1"
 	g add -- "$1"
-	g commit -q --no-verify -m "${3:-A commit}"
+	commit -m "${3:-A commit}"
+}
+commit() {  # commit <argument of git commit> ...: a commit of what is staged, which $head then names
+	g commit -q --no-verify "$@"
 	head=$(g rev-parse HEAD)
 }
 save doc.md "one
@@ -57,15 +60,16 @@ tag="refs/tags/v1 $sha refs/tags/v1 $zero"
 run1="123 abcdef0 2026-11-07T10:00:00Z"
 run2="124 fedcba9 2026-11-07T10:05:00Z"
 
-# push <ref lines> [VAR=value ...]: runs $hook in the throwaway repository, with the remote's name and URL as its
-# arguments and the ref lines on stdin. It leaves the hook's exit status in $status, its messages in $dir/err, and gh's
-# calls in $dir/log.
+# push <ref lines> [VAR=value ...]: runs $hook in the throwaway repository, with the name of the remote ($remote) and
+# its URL as its arguments and the ref lines on stdin. It leaves the hook's exit status in $status, its messages in
+# $dir/err, and gh's calls in $dir/log.
+remote=origin
 push() {
 	refs=$1
 	shift
 	: > "$dir/log"
 	(cd "$repo" && printf '%s\n' "$refs" |
-		env PATH="$dir/bin:$PATH" FAKE_GH_LOG="$dir/log" "$@" "$shell" "$hook" origin "$url" 2> "$dir/err")
+		env PATH="$dir/bin:$PATH" FAKE_GH_LOG="$dir/log" "$@" "$shell" "$hook" "$remote" "$url" 2> "$dir/err")
 	status=$?
 }
 
@@ -453,13 +457,12 @@ A body on HostBox."
 	check "a word in the path of an empty file is refused" worded "$head" "a <private>.txt"
 	back "$head"
 	g mv "a hostbox.txt" "a name.txt"
-	g commit -q --no-verify -m "A rename"
-	push "$(to "$topic" "$(g rev-parse HEAD)")"
+	commit -m "A rename"
+	push "$(to "$topic")"
 	check "a rename that takes a word out of a path passes" passes
 	back
 	g mv doc.md hostbox.md
-	g commit -q --no-verify -m "A rename"
-	head=$(g rev-parse HEAD)
+	commit -m "A rename"
 	push "$(to "$topic")"
 	check "a pure rename to a path with a word is refused" worded "$head" "<private>.md"
 	back
@@ -472,10 +475,81 @@ A body on HostBox."
 	printf 'ours\nhostbox\n' > "$repo/ours.txt"
 	printf 'hostbox\n' > "$repo/new.txt"
 	g add side.txt ours.txt new.txt
-	g commit -q --no-verify -m "A merge"
-	head=$(g rev-parse HEAD)
+	commit -m "A merge"
 	push "$(to "$topic")"
 	check "a word that a merge itself adds is refused" worded "$head" new.txt:1
+
+	# Lines and paths in the forms that a walk of a diff can take for something else, in one push.
+	back
+	printf 'one\r\nhostbox\r\n' > "$repo/crlf.txt"
+	printf 'one\rhostbox\rthree' > "$repo/cr.txt"
+	printf 'one\nhostbox' > "$repo/no-end.txt"
+	printf '@@ -1 +1 @@ hostbox\n' > "$repo/hunk.txt"
+	printf 'diff --git hostbox hostbox\n' > "$repo/diff.txt"
+	printf ':100644 hostbox\n' > "$repo/raw.txt"
+	printf 'hostbox\n' > "$repo/a blank.txt"
+	g mv doc.md "b blank.md"
+	printf 'hostbox\n' >> "$repo/b blank.md"
+	g add -A
+	commit -m "Forms"
+	push "$(to "$topic")"
+	for at in crlf.txt:2 cr.txt:1 no-end.txt:2 hunk.txt:1 diff.txt:1 raw.txt:1 "a blank.txt:1" "b blank.md:2"; do
+		check "a word is refused at $at" worded "$head" "$at"
+	done
+	check "  and each is named once" words 8
+
+	# What git log leaves out by itself, or shows in another form than the repository holds it.
+	back
+	g rm -q doc.md
+	commit -m "Delete it from hostbox"
+	push "$(to "$topic")"
+	check "a word in the message of a commit that only deletes a file is refused" worded "$head" "the message:1"
+	back
+	commit --allow-empty -m "Nothing for hostbox"
+	push "$(to "$topic")"
+	check "  and of an empty commit" worded "$head" "the message:1"
+	back
+	commit --allow-empty -m "Before a merge"
+	g merge -q --no-ff --no-commit "$side" > /dev/null 2>&1
+	g mv doc.md hostbox.md
+	commit -m "A merge with a rename for hostbox"
+	push "$(to "$topic")"
+	check "a merge's own pure rename to a path with a word is refused" worded "$head" "<private>.md"
+	check "  and a word in its message" worded "$head" "the message:1"
+	back
+	save hostbox.txt "ssh to hostbox$nl"
+	g rm -q hostbox.txt
+	commit -m "Delete it"
+	push "$(to "$topic" "$head" "$(g rev-parse "$head~")")"
+	check "the deletion of a file with a word in its path and its lines passes" passes
+	back
+	tree=$(g rev-parse "HEAD^{tree}")
+	marked=$(printf 'Subject\n\n\001commit 0\n\001end\nssh to hostbox\n' | g commit-tree "$tree" -p HEAD)
+	push "$(to "$topic" "$marked")"
+	check "a message with an odd byte is read to its end" worded "$marked" "the message:5"
+	blob=$(echo one | g hash-object -w --stdin)
+	tree=$(printf '100644 blob %s\t%s\0' "$blob" "a	hostbox" | g mktree -z)  # Windows cannot check this name out
+	tabbed=$(echo "A tab in a path" | g commit-tree "$tree" -p HEAD)
+	push "$(to "$topic" "$tabbed")"
+	check "a word after a tab in a path is refused" worded "$tabbed" '"a <private>"'
+	save word.txt "ssh to hostbox$nl"
+	bad=$head
+	g replace "$bad" "$sha"
+	push "$(to "$topic" "$bad")"
+	check "a commit is read as the push sends it, not as git replace shows it" worded "$bad" word.txt:1
+	g replace -d "$bad" > /dev/null
+
+	# A clone whose origin is another clone on this disk knows as origin's what no public repository holds yet.
+	back "$bad"
+	for remote in "$url" elsewhere; do
+		push "$(to refs/heads/main "$bad" "$sha")"
+		check "a word that origin holds is refused at a push to $remote" worded "$bad" word.txt:1
+	done
+	g update-ref refs/remotes/elsewhere/dev "$bad"
+	push "$(to "$topic" "$bad" "$sha")"
+	check "  and passes where that remote's own branch holds it" passes
+	g update-ref -d refs/remotes/elsewhere/dev
+	remote=origin
 
 	if [ -n "$source" ]; then
 		back
@@ -497,11 +571,24 @@ A body on HostBox."
 		check "a check of private words that could not run refuses the push ($tool)" exits 1
 		check "  it says so" has "$dir/err" "$stopped"
 	done
-	printf 'raise SystemExit("private-check stopped")\n' > "$dir/scripts/private-check"
+	mkdir "$dir/log-fails"  # its git fails for the log of this check alone, with a word in the error's text
+	printf '#!%s\nfor a; do [ "$a" != --raw ] || { echo "fatal: no hostbox" >&2; exit 128; }; done\nexec "%s" "$@"\n' \
+		"$shell" "$(command -v git)" > "$dir/log-fails/git"
+	chmod +x "$dir/log-fails/git"
+	push "$(to "$topic")" PATH="$dir/log-fails:$dir/bin:$PATH"
+	check "a git that fails with a word in its error refuses the push" exits 1
+	check "  it says so" has "$dir/err" "$stopped"
+	check "  it prints the error" has "$dir/err" "fatal: no <private>"
+	check "  with no word in it" hides
+	mkdir -p "$dir/a\\tb"  # on Windows two folders, as in a TMPDIR of its own form
+	push "$(to "$topic")" TMPDIR="$dir/a\\tb"
+	check "a folder for temporary files with a backslash in its path passes" passes
+	printf 'raise SystemExit("private-check stopped at hostbox")\n' > "$dir/scripts/private-check"
 	push "$(to "$topic")"
 	check "a private-check that stops with an error refuses the push" exits 1
 	check "  it says so" has "$dir/err" "$stopped"
-	check "  it prints the error" has "$dir/err" "private-check stopped"
+	check "  it says that the error's text is left out" has "$dir/err" "pre-push: an error's text is left out"
+	check "  and prints no word" hides
 	rm -r "$dir/scripts"
 fi
 
