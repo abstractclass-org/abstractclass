@@ -1496,3 +1496,19 @@ started a Deploy, only the owner can delete the branch, and nobody had looked fo
 - **Checked** on Windows, not on GitHub's Linux: `scripts/pre-push.test.sh` passed its 200 checks with the real
   private-check and 199 with the stand-in. With the old hook, each refusal's cases failed. Over the last 200 commits of
   `dev`, the check refused none.
+
+### A partner's exchange runs in the Tests workflow, and its script is gone (2026-12-30)
+
+abscls-l05f.82. A script checked a partner's whole exchange with Cyanotype by hand, on a build with the partners' test
+on. It ran only when somebody thought of it, and never for Mistak.
+
+- **Its checks are browser cases** in `apps/hedgeschool/tests/partner-exchange.spec.ts`, for both sites, from one
+  description of each site (`partner-sites.ts`). They have the tag `@partner-build`, so "test (long)" runs them on the
+  builds that it makes for that tag. Two of the 13 checks had a whole case before, and two a part of one.
+- **The partner that does not answer** takes no minute now: Playwright's clock moves on by twice 30 seconds, and the
+  case checks that no message shows after the first.
+- **The kept review is the stored one,** not the file that the save page got. The two halves of the exchange are then
+  two cases, and a failure names its half. The save page's message is checked by its type, its protocol, its file's name
+  and its file's format.
+- **A full store has its own case** for a kept review on the two sites (`partner-keep-failure.spec.ts`). With blocked
+  site data the store does not open. With a full store it opens and refuses each write, the save page's own too.

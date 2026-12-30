@@ -1,10 +1,10 @@
 // The partners' test builds of Cyanotype and Mistak, for the cases that open a partner's page there
-// (partner-keep-failure.spec.ts and load-failure.spec.ts). The two sites have no partner site: only a build with
-// VITE_PARTNER_TEST=1 takes a partner's pages, those of the local test site on localhost. The suite's builds are as a
-// release's, so they take none. Each of these cases has the tag PARTNER_TAG and runs on a second build of its site, at
-// an address of its own. With no address, the case skips with the reason and the commands that make it run. In CI it
-// fails: there the job "test (long)" of the Tests workflow makes the two builds. The jobs on Windows leave the tag out
-// by their pattern.
+// (partner-exchange.spec.ts, partner-keep-failure.spec.ts and load-failure.spec.ts). The two sites have no partner
+// site: only a build with VITE_PARTNER_TEST=1 takes a partner's pages, those of the local test site on localhost. The
+// suite's builds are as a release's, so they take none. Each of these cases has the tag PARTNER_TAG and runs on a
+// second build of its site, at an address of its own. With no address, the case skips with the reason and the commands
+// that make it run. In CI it fails: there the job "test (long)" of the Tests workflow makes the two builds. The jobs on
+// Windows leave the tag out by their pattern.
 
 /** A partners' test build: the site's name (in lower case, its folder in apps/), and the variable that gives the
  *  address. */

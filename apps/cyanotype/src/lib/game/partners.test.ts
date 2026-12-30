@@ -1,8 +1,8 @@
 // Checks Cyanotype's list of partners (partners.ts, design 33, "Partner sites"): it holds no site yet, and the build
 // that Node runs (no Vite variables, as on the live site and the dev preview) counts no test site. Checks too which
 // builds turn the partners' test on. The shared checks, the partners' test switch too, are in
-// packages/import/src/partners.test.ts, and the browser check of a whole exchange on the partners' test build is
-// apps/hedgeschool/scripts/cyanotype-partner-check.mjs.
+// packages/import/src/partners.test.ts, and the browser cases of a whole exchange on the partners' test build in
+// apps/hedgeschool/tests/partner-exchange.spec.ts.
 // Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";

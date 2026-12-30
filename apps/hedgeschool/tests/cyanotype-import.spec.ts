@@ -6,8 +6,8 @@
 // the import page, with why. The Analysis board opens at the position that the game's page showed, and asks before the
 // game replaces an analysis kept there. An out-of-date tool gets its notice. Another site's link (`record=`, design 33,
 // "Partner sites") asks no choice: its game is kept and reviewed at once, and its `save=` is kept only on a partner's
-// host (Cyanotype has none: scripts/cyanotype-partner-check.mjs checks a partner's whole exchange on the partners' test
-// build). A link with no `record=` says so, and a kept review sent from a site that is not a partner (`from=`) gets
+// host (Cyanotype has none: partner-exchange.spec.ts has a partner's whole exchange, on the partners' test build). A
+// link with no `record=` says so, and a kept review sent from a site that is not a partner (`from=`) gets
 // its message on the review and on the import page. Each test opens a fresh browser context, so its store starts
 // empty. The tests that need the engine skip, with a message, when the preview has no engine files.
 // Run: npx playwright test tests/cyanotype-import.spec.ts, with CYANOTYPE_BASE_URL.

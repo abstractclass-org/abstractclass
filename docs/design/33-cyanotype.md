@@ -1490,8 +1490,8 @@ Enclosure's alone.
 `partner_test`, and a local build with `VITE_PARTNER_TEST=1`, count `127.0.0.1` and `localhost` as "the local test
 site". Cyanotype's `vite.config.ts` sets it for that branch, as Hedge School's does. The deploy already builds a
 preview of Cyanotype for each branch that is not `main` or a `ci/` branch, `partner_test` too. `docs/hosting.md` gives
-the steps for the three projects. On a local build with the switch,
-`apps/hedgeschool/scripts/cyanotype-partner-check.mjs` runs a partner's whole exchange ("Where it is").
+the steps for the three projects. On a build with the switch, `apps/hedgeschool/tests/partner-exchange.spec.ts` runs
+a partner's whole exchange ("Where it is").
 
 **Enclosure's alone, and not in Cyanotype:** enclosuregame.com as a partner, and the tools for meaf.us and
 Constellation's export ("The gaps from Hedge School"). Hedge School's history stays its own too: the
@@ -2204,20 +2204,16 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
   back, on the review and on the import page), with Cyanotype's parts in `src/lib/review/arrival.ts`.
   `apps/hedgeschool/tests/cyanotype-import.spec.ts` tests a link's game and a kept review sent from a site that is
   not a partner.
-- `apps/hedgeschool/scripts/cyanotype-partner-check.mjs`: the check of a partner's whole exchange ("Partner sites",
-  items 1 to 7), on a build of Cyanotype made with `VITE_PARTNER_TEST=1`. A partner's game page opens its link, the
-  review opens with no choice, and the game keeps the save page. "Save to the local test site" then sends the review
-  file, and the save page answers `cyanotype:saved`. In a new browser context with no game, the partner's page then
-  opens `/review#from=…` with `window.open` and sends that file back: the review opens with its results, with the
-  engine on and no search. In another context with no game, a review by an earlier engine, sent to
-  `/import#from=…`, opens as its review snapshot. A partner's page that answers `cyanotype:failed`, or that does not
-  answer in a minute, gets its message. Playwright's routes serve the partner's pages on `http://localhost`, so no
-  request leaves the browser.
-  The layout test's build has the switch off, so the check is a script that runs by hand, on the CPU, with the layout
-  test's launch options. Run it in `apps/hedgeschool`:
-  `CYANOTYPE_BASE_URL=http://127.0.0.1:4174 node scripts/cyanotype-partner-check.mjs`. It took 68 seconds on the
-  owner's machine, most of it the minute that the late answer waits. Run it after a change to the partner code, to
-  the review's Export menu or to the review's way in.
+- `apps/hedgeschool/tests/partner-exchange.spec.ts`: a partner's whole exchange ("Partner sites", items 1 to 7), for
+  Cyanotype and for Mistak, on builds made with `VITE_PARTNER_TEST=1`. A partner's link opens the review with no
+  choice, and the game keeps the save page. "Save to the local test site" sends the review file, and the save page
+  answers `saved`. A kept review opens from its file's results, with the engine on and no search. A kept review by an
+  earlier engine, sent to `/import#from=…`, opens as its review snapshot. A partner that does not answer in a minute
+  gets its line: the browser's clock is moved on, so the case does not wait. Playwright's routes serve the partner's
+  pages on `http://localhost`, and each case checks that no request goes to another site.
+  `partner-keep-failure.spec.ts` has the games that the browser does not keep, and `load-failure.spec.ts` a partner
+  that answers `failed`. The suite's builds have the switch off, so the job "test (long)" of the Tests workflow makes
+  the two builds with the switch for these cases (`tests/partner-build.ts`).
 - `apps/hedgeschool/scripts/measure/pool-start.mjs`: the start of the engine's pool on the Analysis board of a build
   of either site, on the CPU: each worker's start and memory, the time of the search's answers and of a visit, and the
   memory of the browser's renderers ([decisions/engine.md](../decisions/engine.md), "Cyanotype's engine pool at Hedge
