@@ -29,6 +29,15 @@ export class EngineError extends Error {
   }
 }
 
+/** The move that the engine's answer `e` refuses, or null when `e` refuses no move: another refusal, or a failure of
+ *  the engine. The engine names the field `moves`, and its text is "move 12: why", with the moves counted from 0. `at`
+ *  is that number, or null when the text gives none, and `why` is the text after it. */
+export function refusedMove(e: unknown): { at: number | null; why: string } | null {
+  if (!(e instanceof EngineError) || e.field !== "moves") return null;
+  const named = /^move (\d+): (.*)$/s.exec(e.error);
+  return named ? { at: Number(named[1]), why: named[2] } : { at: null, why: e.error };
+}
+
 /** The rejection of each request of a worker that failed as a whole (its onerror): its script did not load, or it ran
  *  out of memory. Also of a worker that threw on too many requests in a row (WorkerChannel, failsAfterErrors). */
 export class WorkerFailed extends Error {

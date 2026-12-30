@@ -3,13 +3,27 @@
 // load sends its request only once the page has checked the network (client.ts, checked), and the pool can end
 // meanwhile. A channel that asks for it takes a worker that threw on two requests in a row as failed for good. And the
 // worker's side of a search in slices (searchInSlices): it yields between slices without a timer, a stop ends it at the
-// next slice, and its time limit at the end of the slice in which the limit passes. Run: npm test.
+// next slice, and its time limit at the end of the slice in which the limit passes. And which move an engine's answer
+// refuses (refusedMove). Run: npm test.
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { Stopped, WorkerChannel, searchInSlices } from "./channel.ts";
+import { EngineError, Stopped, WorkerChannel, refusedMove, searchInSlices } from "./channel.ts";
 
 /** A worker that takes every message and never replies. */
 const silent = () => ({ postMessage() {}, terminate() {} }) as unknown as Worker;
+
+test("an answer that refuses a move gives the move's number, counted from 0, and why", () => {
+  const read = (error: string, field?: string) => refusedMove(new EngineError({ id: "", error, field }));
+  assert.deepEqual(read("move 0: a1 is not empty", "moves"), { at: 0, why: "a1 is not empty" });
+  assert.deepEqual(read("move 12: no: the edge\ncrosses", "moves"), { at: 12, why: "no: the edge\ncrosses" });
+  // A refusal of the moves with no number at its start is still one
+  for (const error of ["too many moves", "Illegal move 0: F7-G8"])
+    assert.deepEqual(read(error, "moves"), { at: null, why: error });
+  assert.equal(read("move 3: no", "position"), null);
+  assert.equal(read("move 3: no"), null);
+  assert.equal(refusedMove(new Error("move 3: no")), null); // a failure of the engine, whatever its text
+  assert.equal(refusedMove(null), null);
+});
 
 test("a request still waiting when the worker ends rejects with Stopped", async () => {
   const channel = new WorkerChannel<{ id: number; type: "call" }>(silent());

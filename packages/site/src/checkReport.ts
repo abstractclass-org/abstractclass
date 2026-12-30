@@ -1,6 +1,6 @@
 // The error report of an engine that failed in a check of what a player brings (a record, a position, a file or a
-// link), or as a game or a board opened: in the check of the kept board's start, at its start, or at a kept line (Hedge
-// School's design 17, "Error reports").
+// link), or as a game or a board opened: in the check of the kept board's start or of a brought board's main line, at
+// its start, or at a kept line (Hedge School's design 17, "Error reports").
 // The page shows the site's line for it (engineLines.ts), and counts the import or the load that a check fails as
 // `engine`. The engine's own words go in this report only.
 import { Stopped } from "@abstractclass/engine/channel.ts";
@@ -32,11 +32,11 @@ export function reviewOpens(g: { rulesReady: boolean; refused: boolean; openFail
 }
 
 /** Sends the one report of an Analysis board's opening, `g` (GameAnalysis), once its kept lines have loaded. An engine
- *  that fails in the check of the kept board's start (`keptFailure`, else null) refuses nothing, so the board opens and
- *  shows no line for it: that failure goes here, unless the start or a kept line failed too, whose report stands for
- *  both. An engine that failed in the check of what the player brought (`broughtFailed`) has sent the report already,
- *  which stands for all of them. */
-export function boardOpens(g: { openFailure: EngineFailed | null }, keptFailure: unknown, broughtFailed: boolean,
+ *  that fails in the check of the kept board's start, or of the main line of a link or a file, refuses nothing, so the
+ *  board opens and shows no line for it. That failure (`uncheckedFailure`, else null) goes here, unless the start or a
+ *  line of the board failed too, whose report stands for both. An engine that failed in the check of what the player
+ *  brought (`broughtFailed`) has sent the report already, which stands for all of them. */
+export function boardOpens(g: { openFailure: EngineFailed | null }, uncheckedFailure: unknown, broughtFailed: boolean,
                            engineError: SendsLoad): void {
-  if (!broughtFailed) reportCheck(g.openFailure ?? keptFailure, engineError);
+  if (!broughtFailed) reportCheck(g.openFailure ?? uncheckedFailure, engineError);
 }

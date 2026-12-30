@@ -5,7 +5,8 @@
 // (@abstractclass/engine's startCheck.ts, answered): a failure of the engine throws an EngineFailed, in the site's line
 // for the failure (inSiteWords), which the page shows. It is no refusal of the game. A site with no engine files is an
 // engine that did not start: no game and no position passes unchecked.
-import { EngineError, neededManifest, type EngineWorker, type Manifest } from "@abstractclass/engine/client.ts";
+import { neededManifest, type EngineError, type EngineWorker, type Manifest } from "@abstractclass/engine/client.ts";
+import { refusedMove } from "@abstractclass/engine/channel.ts";
 import { setUpStart } from "#lib/engine/notation.ts";
 import { errorText } from "@abstractclass/engine/errors.ts";
 import { inOwnWorker } from "@abstractclass/engine/ownWorker.ts";
@@ -64,7 +65,7 @@ async function movesChecked(rules: Rules, record: GameRecord, what?: Unreached):
   try {
     positions = (await rules.describeGame<GamePosition>(positionQuery(start, moves))).reply.positions;
   } catch (e) {
-    const i = refusedMove(e);
+    const i = refusedMove(e)?.at ?? null;
     if (i === null) throw e;
     return { problem: illegalMoveProblem("Edge", i, moves[i], moveTurn(record, i)), cuts: null, about: "moves" };
   }
@@ -77,19 +78,12 @@ async function movesChecked(rules: Rules, record: GameRecord, what?: Unreached):
   return { problem: null, cuts };
 }
 
-/** The move that the engine's error `e` refuses, counted from 0, or null for another error. The engine names an illegal
- *  move in the moves field: "move 12: why". */
-function refusedMove(e: unknown): number | null {
-  const m = e instanceof EngineError && e.field === "moves" ? /^move (\d+)/.exec(e.error) : null;
-  return m && Number(m[1]);
-}
-
 /** What is wrong with the main line of a link or of an analysis file by the engine's rules, or null
  *  (@abstractclass/analysis's broughtCheck.ts): the move that they refuse, named as a record's. An engine that fails
  *  throws an EngineFailed. */
 export const lineProblem = (rules: Pick<EngineWorker, "describeGame">, { main, start }: BroughtLine): Promise<string | null> =>
   shared.answered(async () => { await rules.describeGame<GamePosition>(positionQuery(start ?? null, main)); return null; }, e => {
-    const i = refusedMove(e);
+    const i = refusedMove(e)?.at ?? null;
     return i === null ? errorText(e)
       : moveRefused("Edge", i, main[i], moveTurn({ tags: startTags(start), moves: main }, i));
   });

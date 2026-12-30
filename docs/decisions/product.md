@@ -17817,6 +17817,23 @@ same move was refused, with the move's name.
 - **The words:** a record's refusal ends with "Check the record from there." A link and a file hold no record that the
   player can read, so their refusal leaves that sentence out.
 
+### One reader of a refused move, and a name for a failure that refuses nothing (2026-12-31)
+
+abscls-3ta1w, for three later steps from the review of abscls-bvkgn. No page changes.
+
+- **One reader:** `refusedMove` (`packages/engine/src/channel.ts`) says whether the engine's answer refuses a move, and
+  gives the move's number and the reason. The three engines write "move 12: why" in the field `moves`, from 0. Hedge
+  School's and Mistak's checks take the number. Cyanotype's check and the Learn page's line take only that a move is
+  refused: Cyanotype still finds the move by its own search ([design 33](../design/33-cyanotype.md)), as the message
+  is for the engine's users.
+- **`uncheckedFailure`** is the new name of `keptFailure` in `boardOpens` and in the three Analysis pages. It holds the
+  engine's failure in the check of the kept board's start, or of the main line of a link or a file.
+- **A rare gap stays.** The engine fails in the main line's check and then works as the board loads, and that line does
+  hold a refused move. The page asks "Replace your analysis?" and opens the board cut short, with the notice for a
+  variation. A refusal after the load would need the kept board again, with its own start and komi, after the analysis
+  is made from the link's. That is a second opening on each of the three pages, for a damaged link and a passing failure
+  at once.
+
 ### The book's numbers on both edges of a mirror pair (2026-12-30)
 
 abscls-tpaj.14. At the start, the opening book's table and the board's numbers now follow the candidates' rule for

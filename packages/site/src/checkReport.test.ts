@@ -61,9 +61,9 @@ test("a review that opens sends nothing, and neither does one whose engine the p
 });
 
 /** The errors that an Analysis board's page reports as its board opens. */
-function boardReports(openFailure: EngineFailed | null, keptFailure: unknown, broughtFailed = false): unknown[] {
+function boardReports(openFailure: EngineFailed | null, uncheckedFailure: unknown, broughtFailed = false): unknown[] {
   const sent: unknown[] = [];
-  boardOpens({ openFailure }, keptFailure, broughtFailed, e => sent.push(e));
+  boardOpens({ openFailure }, uncheckedFailure, broughtFailed, e => sent.push(e));
   return sent;
 }
 const keptTrap = new EngineFailed("error", new Error("RuntimeError: in the kept board's check"));

@@ -227,7 +227,7 @@
       let board: KeptBoard | null = null, brought: Brought | undefined, keptAt: string[] = [];
       let why: unknown = null; // why what was brought cannot open: an EngineFailed has sent its own report
       // The engine's failure in a check that refuses nothing: of the kept board's start, or of a link's or a file's main line
-      let keptFailure: unknown = null;
+      let uncheckedFailure: unknown = null;
       // The analysis starts from the board's start, so the engine's rules check a board brought first, once they work:
       // a record's moves from its start, or a start alone. Only a board that they accept replaces the board kept here.
       const g = await session.start(async pool => {
@@ -238,7 +238,8 @@
         // as before the check, and the failure goes in the opening's report (boardOpens).
         let kept = chosen.kept;
         const keptProblem = kept?.start
-          ? await answeredStartProblem(rules, kept.start, "its start").catch(e => { keptFailure = e; return null; })
+          ? await answeredStartProblem(rules, kept.start, "its start")
+            .catch(e => { uncheckedFailure = e; return null; })
           : null;
         if (keptProblem) {
           keptGone = keptProblem;
@@ -253,7 +254,7 @@
         }, e => {
           reportCheck(e, engineError); // the engine's own words go in the report only
           return errorText(inSiteWords(e, ENGINE_NAME, again));
-        }, e => { keptFailure ??= e; });
+        }, e => { uncheckedFailure ??= e; });
         why = cause;
         if (b && problem) refuse(problem, b.kind, why);
         brought = b && !problem && (!(keptUnread || kept?.nodes.length) || await question.ask()) ? b : undefined;
@@ -271,7 +272,7 @@
         await g.start();
         const lost = board ? await g.loadBoard(board) : [];
         notice = leftOutNotice(notice, brought?.kind, lost);
-        boardOpens(g, keptFailure, why instanceof EngineFailed, engineError); // one report for one failure
+        boardOpens(g, uncheckedFailure, why instanceof EngineFailed, engineError); // one report for one failure
         const model = modelOf(session.manifest!, session.network)?.sha256;
         if (g.rulesReady && pool.search && model) await g.fromStore(pool.search, model).catch(() => {});
         // A brought board is now this browser's, unless the browser refuses it: a new load would lose it then

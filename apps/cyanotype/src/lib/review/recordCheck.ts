@@ -7,6 +7,7 @@
 // read (startInEngineForm). Else only the engine's answer refuses a record or a position (@abstractclass/engine's
 // startCheck.ts, answered): a failure of the engine throws an EngineFailed, in StampDuty's line for the failure
 // (inSiteWords), which the page shows. It is no refusal of the game.
+import { refusedMove } from "@abstractclass/engine/channel.ts";
 import { EngineError, neededManifest, type EngineWorker, type Manifest } from "@abstractclass/engine/client.ts";
 import { errorText } from "@abstractclass/engine/errors.ts";
 import { inOwnWorker } from "@abstractclass/engine/ownWorker.ts";
@@ -90,16 +91,14 @@ const failed = (e: unknown): never => { throw inSiteWords(e, ENGINE_NAME); };
  *  before. */
 export const manifestToLoad = (load?: Promise<Manifest | null>): Promise<Manifest> => neededManifest(load).catch(failed);
 
-/** Whether an error is the engine's refusal of a move of the query's moves. */
-const refusesMove = (e: unknown): boolean => e instanceof EngineError && e.field === "moves";
-
 /** The first move of `moves` that the engine refuses, counted from 0, or null when it refuses none. The engine's
  *  refusal does not give the move's number in a field, and its message is for the engine's users, so the site does
- *  not read it: the engine plays the moves up to each move, and the shortest run that it refuses ends with that
- *  move. A run that holds a refused move is refused, so a binary search finds it: about 7 runs for 120 moves. */
+ *  not read it (refusedMove's `at`): the engine plays the moves up to each move, and the shortest run that it refuses
+ *  ends with that move. A run that holds a refused move is refused, so a binary search finds it: about 7 runs for 120
+ *  moves. */
 async function firstRefused(rules: Rules, moves: string[], start?: string): Promise<number | null> {
   const refused = (n: number): Promise<boolean> => rules.describeGame(moves.slice(0, n), start).then(() => false, e => {
-    if (!refusesMove(e)) throw e;
+    if (!refusedMove(e)) throw e;
     return true;
   });
   let lo = 1, hi = moves.length + 1; // the shortest refused run has from lo to hi - 1 moves, or none when it is hi
@@ -118,7 +117,7 @@ async function playLine(rules: Rules, moves: string[], start?: string):
   try {
     return { positions: await rules.describeGame(moves, start) };
   } catch (e) {
-    const refused = refusesMove(e) ? await firstRefused(rules, moves, start) : null;
+    const refused = refusedMove(e) ? await firstRefused(rules, moves, start) : null;
     if (refused === null) throw e;
     return { refused };
   }

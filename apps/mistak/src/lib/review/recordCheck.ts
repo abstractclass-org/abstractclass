@@ -10,6 +10,7 @@
 // The end of the game: when the rules end it, their result counts, as on Hedge School and Cyanotype, and the record's
 // `Result` tag does not refuse the record (Checked.outcome). The shared reader already refuses a `Result` tag that
 // differs from the result after the moves.
+import { refusedMove } from "@abstractclass/engine/channel.ts";
 import { EngineError, neededManifest, type EngineWorker, type Manifest } from "@abstractclass/engine/client.ts";
 import { errorSentence, errorText } from "@abstractclass/engine/errors.ts";
 import { inOwnWorker } from "@abstractclass/engine/ownWorker.ts";
@@ -45,9 +46,8 @@ export const takQuery = (start: string | undefined, size: number, moves: string[
  *  the move's place in the query's moves), where the engine counts the moves from 0. */
 export function engineProblem(e: unknown, label?: (i: number) => string): string {
   if (!(e instanceof EngineError)) return errorText(e);
-  const moved = /^move (\d+): (.*)$/s.exec(e.error);
-  const text = label && e.field === "moves" && moved ? `the rules refuse move ${label(Number(moved[1]))}: ${moved[2]}`
-    : e.error;
+  const { at, why } = refusedMove(e) ?? { at: null, why: "" };
+  const text = label && at !== null ? `the rules refuse move ${label(at)}: ${why}` : e.error;
   const more = (e.reasons ?? []).map(r => r.text).filter(reason => reason !== e.error);
   return more.length ? [text, ...more].map(errorSentence).join(" ") : text;
 }

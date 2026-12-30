@@ -158,15 +158,15 @@
   }
   // The engine's failure in a check that refuses nothing: of the kept board's start (reachedKept), or of the main line
   // of a link or a file (packedBoard)
-  let keptFailure: unknown = null;
+  let uncheckedFailure: unknown = null;
   /** The kept board (`kept`, from keptBoard), once the engine's `rules` find that a game can reach its set-up start:
    *  one kept before the check does not open (design 21). An engine that fails in the check says nothing of the start
    *  (answeredStartProblem): the board opens, as before the check, and the failure goes in the opening's report
-   *  (`keptFailure`, boardOpens). */
+   *  (`uncheckedFailure`, boardOpens). */
   async function reachedKept(kept: KeptOpening, rules: Promise<EngineWorker>): Promise<KeptOpening> {
     const setUp = kept.board?.start;
     if (!setUp) return kept;
-    const gone = await answeredStartProblem(await rules, setUp).catch(e => { keptFailure ??= e; return null; });
+    const gone = await answeredStartProblem(await rules, setUp).catch(e => { uncheckedFailure ??= e; return null; });
     return gone ? { board: null, gone, unread: false } : kept;
   }
   /** The analysis to open: one imported after the `#`, else the one kept in this browser (`stored`, from keptBoard). An
@@ -267,7 +267,7 @@
     const read = readBoardLink(packed, at), worker = await rules;
     const problem = await linesProblem(read.board, read.board.start, {
       start: (start, what) => answeredStartProblem(worker, start, what), line: line => lineProblem(worker, line),
-    }, e => { keptFailure ??= e; });
+    }, e => { uncheckedFailure ??= e; });
     if (problem) throw refusedGame(new BoardProblem(problem, "rejected"));
     return read;
   }
@@ -296,7 +296,7 @@
         await g.start();
         const refused = chosen.board ? await g.loadBoard(chosen.board) : [];
         if (chosen.loaded) notice = leftOutNotice(notice, chosen.loaded === "analysis_file" ? "file" : "link", refused);
-        boardOpens(g, keptFailure, !!chosen.checkFailed, engineError); // one report for one failure
+        boardOpens(g, uncheckedFailure, !!chosen.checkFailed, engineError); // one report for one failure
         // The stored results of the board's lines, read before the board shows, as the review reads its own: the labels
         // and notes of the moves evaluated, and the hard positions' marks, come in the first frame, and do not move the
         // bar under the moves when they come (the layout shift). Reads only: the engine searches nothing more. The
