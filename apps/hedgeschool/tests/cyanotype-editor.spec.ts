@@ -47,9 +47,8 @@ const NO_GAME = "No game reaches this position:";
 /** The reason of UNREACHED, in the engine's words, as a pattern. */
 const TOUCH = "Blue's cell on \\S+ touches Red's cell on \\S+, and neither is a wall: a placement captures each cell "
   + "of the opponent that touches it, except walls\\.";
-/** The site's words before it, by what cannot open: a position alone, a link's or a file's start, or the moves' start. */
-const WHY = { it: `no game can reach it\\. ${TOUCH}`, its: `no game can reach its start\\. ${TOUCH}`,
-              their: `no game can reach their start\\. ${TOUCH}` };
+/** The site's words before it, by what cannot open: a position, or a link's or a file's start. */
+const WHY = { it: `no game can reach it\\. ${TOUCH}`, its: `no game can reach its start\\. ${TOUCH}` };
 
 const at = (path: string) => new URL(path, CYANOTYPE).href;
 test.beforeEach(async ({ page }) => {
@@ -231,7 +230,7 @@ test("the Analysis board does not open a position that no game reaches: from the
                                                      { timeout: 120_000 });
   await dialog.getByLabel("Moves").fill(MOVE);
   await dialog.getByRole("button", { name: "Import" }).click();
-  await expect(dialog.getByRole("alert")).toHaveText(new RegExp(`^Cyanotype cannot open these moves: ${WHY.their}$`),
+  await expect(dialog.getByRole("alert")).toHaveText(new RegExp(`^Cyanotype cannot open this position: ${WHY.it}$`),
                                                      { timeout: 120_000 });
 });
 

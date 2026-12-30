@@ -1316,8 +1316,8 @@ This document is the plan. The engine's plan is in the engine repository's `game
 - **The threat** (abscls-shfz.18.30, design 31, after the engine's `pass`, abscls-shfz.30): the switch in the
   engine header and the key x, in the review and on the Analysis board, as on the two other sites. The engine
   searches the position after the move `pass`: the other player to move, with the draw clock kept. The site's words
-  for the pass are a skipped move (`WORDS.pass` in `apps/mistak/src/lib/review/tak.ts`): "Show threat: the other
-  player's best move if you skip your move", and the second row "If Black skips a move:".
+  for the pass are a skipped move (`WORDS.pass` in `apps/mistak/src/lib/review/tak.ts`): "Show threat: the
+  opponent's best move if you skip your move", and the second row "If Black skips a move:".
   - **The line on the board:** each number of the threat's line is in a warning triangle in its disc's place
     (`trianglePlace` and `NUMBER_TRIANGLE` in `lib/board/lines.ts`). Its corners are rounded, with an outline in the
     piece's line colour, as the disc's. The triangle's shape is `packages/review/src/warningTriangle.ts`, which Hedge

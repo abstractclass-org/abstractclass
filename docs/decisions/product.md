@@ -16277,6 +16277,30 @@ abscls-xy4mz, for two later steps from the review of abscls-d2y2f.
 - **Tests:** `import-dialog-problem.spec.ts`, and a case in `review-error-lines.spec.ts`, on the three sites. The unit
   tests of `record.ts` and of the sites' `paste.ts` check the box of each kind of error.
 
+### The Import opens only the text that the dialog shows, and the editor's field says a problem again (2026-12-31)
+
+abscls-4qajt, for four later steps from the review of abscls-xy4mz, and two texts of abscls-71o7.
+
+- **The board editor's field:** a second text that failed for the same reason changed nothing in the page. `readField`
+  (`packages/review/src/editor.svelte.ts`) now takes the reason away, waits for the page's update (`tick`), and sets
+  it. It uses no `flushSync`: Chromium sends the field's change also while an update takes an edited field out of the
+  page. A later text, a button that sets up a position, or the page's end drops the reason that waits.
+- **A box that changes while the Import's check runs:** the check of right texts opened the text that was sent, and
+  the player's change was lost. A site's `onimport` now checks and gives the call that opens. The dialog makes that
+  call only when both boxes hold what was sent. Else the dialog stays with the new text and no line, and the next
+  Import takes it.
+- **The words of a position's problem:** with a position and moves, each site now says of the position what it says
+  with no moves, beside the marked box: "Cyanotype cannot open this position: ...", "Hedge School cannot read the
+  position: ..." and "Mistak cannot open this position: ...". On Cyanotype and Mistak this holds also for a position
+  that no game reaches ("no game can reach it"). A start in the moves' own tag, with no position given, keeps the
+  words of the moves.
+- **One type for the boxes:** `ImportDialog.svelte` takes `ImportBox` of `packages/record/src/record.ts`, so
+  `packages/review` lists that package.
+- **The threat's words:** the switch's title and its line in the list of keys take `GameWords.opponent`: "the enemy's
+  best turn" on Hedge School, and "the opponent's best" on Cyanotype and Mistak. They said "the other player's best".
+- **Tests:** cases in `review-error-lines.spec.ts` and `import-dialog-problem.spec.ts`, and `threat-words.spec.ts`, on
+  the three sites. Unit tests in `editor.test.ts` and in Hedge School's `check.test.ts`.
+
 ### One window size gives one layout of the review (2026-12-26)
 
 - **The problem:** the measured height of the row above the board set the board's size, and the board's width sets how

@@ -165,7 +165,7 @@ test("the Import takes a TPS, moves from it and a record with its komi, and refu
   await expect(dialog.getByRole("alert")).toHaveText(new RegExp(`^Mistak cannot open this position: no game can reach it\\. ${NO_BLACK}`),
                                                      { timeout: 120_000 });
   await submit(UNREACHED, "2. c3");
-  await expect(dialog.getByRole("alert")).toHaveText(new RegExp(`^Mistak cannot open these moves: no game can reach their start\\. ${NO_BLACK}`),
+  await expect(dialog.getByRole("alert")).toHaveText(new RegExp(`^Mistak cannot open this position: no game can reach it\\. ${NO_BLACK}`),
                                                      { timeout: 120_000 });
   // A komi beyond 5x5's limit of 3 flats
   await submit("", '[Size "5"]\n[Komi "4"]\n\n1. a1 e5');

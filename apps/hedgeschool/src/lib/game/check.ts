@@ -29,16 +29,22 @@ export interface Checked {
 
 /** Checks `record`'s moves, in a rules worker of its own. `given`: the engine's files, when the caller has them already.
  *  Without them, the check fetches them. `what` names a start that no game reaches in the problem's words
- *  (positionProblem). An engine that does not start or that fails throws (inOwnWorker). */
+ *  (positionProblem, gameRefused). An engine that does not start or that fails throws (inOwnWorker). */
 export const checkMoves = (record: GameRecord, given?: Manifest, what?: Unreached): Promise<Checked> =>
-  inOwnWorker(rules => movesChecked(rules, record, what), gameRefused, given).catch(failed);
+  inOwnWorker(rules => movesChecked(rules, record, what), e => gameRefused(e, what), given).catch(failed);
 /** checkMoves's problem by the rules of `rules`, a rules worker that has started, as Practice's: what is wrong with a
  *  record brought, or null. An engine that fails throws an EngineFailed. */
 export const recordProblem = async (rules: Rules, record: GameRecord): Promise<string | null> =>
-  (await shared.answered(() => movesChecked(rules, record, "its start"), gameRefused)).problem;
-/** The engine's refusal of a game for another cause than a move: a start that it cannot read. */
-const gameRefused = (e: EngineError): Checked =>
-  ({ problem: `The engine refused the game: ${errorText(e)}`, cuts: null, about: refusedBox(e) });
+  (await shared.answered(() => movesChecked(rules, record, "its start"), e => gameRefused(e, "its start"))).problem;
+/** The engine's refusal of a game for another cause than a move: a start that it cannot read. Without `what`, the
+ *  refusal of a start has the words of a position with no moves, as the Import shows it alone (positionProblem). */
+export function gameRefused(e: EngineError, what?: Unreached): Checked {
+  const about = refusedBox(e);
+  const problem = !what && about === "position" ? unread(e) : `The engine refused the game: ${errorText(e)}`;
+  return { problem, cuts: null, about };
+}
+/** The engine's refusal of a position that it cannot read. */
+const unread = (e: EngineError): string => `Hedge School cannot read the position: ${errorText(e)}`;
 /** Throws an engine's failure in a check in the site's words (inSiteWords). */
 const failed = (e: unknown): never => { throw inSiteWords(e); };
 /** The engine's files for a load of the Review tab: a review file, a shared review, or a partner's. With none, the
@@ -111,4 +117,4 @@ export const answeredStartProblem = (rules: Pick<EngineWorker, "describe">, star
  *  (positionProblem). An engine that does not start or that fails throws, as in checkMoves. */
 export const checkPosition = (position: string, what?: Unreached): Promise<string | null> =>
   inOwnWorker(async rules => positionProblem(await describeStart(rules, position), what),
-              e => `Hedge School cannot read the position: ${errorText(e)}`).catch(failed);
+              unread).catch(failed);

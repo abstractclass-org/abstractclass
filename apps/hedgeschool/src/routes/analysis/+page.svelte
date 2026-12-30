@@ -347,11 +347,11 @@
   function importAddress(hash: string) {
     void openPage(`/analysis#${hash}`);
   }
-  /** The Import's position and moves (ImportDialog), checked: a problem throws, and the dialog shows it. An engine that
-   *  fails in the check sends its report too. */
+  /** The Import's position and moves (ImportDialog), checked: the call that opens them. A problem throws, and the dialog
+   *  shows it. An engine that fails in the check sends its report too. */
   async function importPasted(position: string, pasted: string) {
     try {
-      await importChecked(position, pasted);
+      return await importChecked(position, pasted);
     } catch (e) {
       reportCheck(e, engineError);
       throw e;
@@ -360,12 +360,11 @@
   async function importChecked(position: string, pasted: string) {
     if (!pasted.trim()) {
       await positionBoard(position);
-      importAddress(String(new URLSearchParams({ position, via: "pasted_position" })));
-      return;
+      return () => importAddress(String(new URLSearchParams({ position, via: "pasted_position" })));
     }
     const read = readPasted(pasted, position || null);
     await recordBoard(read.recordText, null, position || null);
-    importAddress(String(new URLSearchParams({ record: read.recordText, ...(position ? { position } : {}), via: position ? "pasted_position" : read.source })));
+    return () => importAddress(String(new URLSearchParams({ record: read.recordText, ...(position ? { position } : {}), via: position ? "pasted_position" : read.source })));
   }
   async function loadFile(file: File) {
     notice = "";

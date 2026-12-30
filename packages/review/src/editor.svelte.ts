@@ -41,11 +41,12 @@ export class BoardEditor<A> {
   private engine = $state.raw<EngineWorker | null>(null); // once it has started
   private worker: EngineWorker | null = null; // from before its start, so that a page that goes meanwhile ends it
   private left = false;
+  private reads = 0; // the field's texts read, and what took their place: only the latest text's reason shows
   private position = ""; // the latest one that counts, which the browser keeps: Copy and Analyze take it
 
   constructor(private readonly site: EditorSite<A>) {
     onMount(() => this.open()); // before the effects below, which write the field and the browser's copy
-    onDestroy(() => { this.left = true; this.worker?.terminate(); });
+    onDestroy(() => { this.left = true; this.reads++; this.worker?.terminate(); });
     // A link with a position that the player opens in this tab, such as one pasted over the page, changes the `#`
     // alone: the page loads again for it. The shell listens, not EditorPosition: no site shows that when the engine did
     // not start, and Hedge School shows it only after the engine's first answer.
@@ -86,6 +87,7 @@ export class BoardEditor<A> {
     if (n === null) return;
     this.position = this.field = n;
     this.fieldError = "";
+    this.reads++;
     writeLocal(this.site.key, n);
   }
 
@@ -121,8 +123,14 @@ export class BoardEditor<A> {
     }
   }
 
-  /** Enter in the field, or its change: sets up its position, or shows why it does not read. */
-  readField = () => { this.fieldError = this.site.read(this.field, "typed") ?? ""; };
+  /** Enter in the field, or its change: sets up its position, or shows why it does not read. The page draws the field
+   *  with no reason first, so that a screen reader says the same reason again. It waits for the page's own update
+   *  (tick), with no flushSync: Chromium sends the change also while an update takes an edited field out of the page. */
+  readField = () => {
+    const reason = this.site.read(this.field, "typed"), read = ++this.reads;
+    this.fieldError = "";
+    if (reason) void tick().then(() => { if (read === this.reads) this.fieldError = reason; });
+  };
 
   /** A button that sets up a position by `set`. The field shows that position, also when the board holds it already:
    *  the effect above does not run then, and a text that did not read would stay with its reason. */

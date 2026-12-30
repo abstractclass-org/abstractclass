@@ -25,7 +25,7 @@ const ROAD_NEXT = '[Size "5"]\n[TPS "x4,2/2,x,2,x2/x5/1,1,1,x2/x5 1 4"]\n\n4. d2
 const ROAD_MADE = '[Size "5"]\n[TPS "x4,2/2,x,2,x2/x5/1,1,1,x2/x5 1 4"]\n\n4. d2 a3\n5. e2 *\n';
 const REFUSED_OPENING = "No threat: each of the first two plies places the opponent's flat";
 // The switch's title where the threat can be searched
-const SHOW_THREAT = "Show threat: the other player's best move if you skip your move";
+const SHOW_THREAT = "Show threat: the opponent's best move if you skip your move";
 
 const threatSwitch = (page: Page) => page.getByRole("button", { name: "Show threat", exact: true });
 

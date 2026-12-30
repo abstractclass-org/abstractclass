@@ -4,66 +4,54 @@
 // that no game reaches marks the position, and moves that do not read or that the rules refuse mark the moves. A record
 // whose own start is another position is about both boxes, and marks both. So does a first number in the moves that is
 // not the position's. A change of a marked box takes the line and each mark away, also while the check runs. The same
-// problem again is a new line. The boards' engine is off: the check runs in a rules worker of its own. Cyanotype's cases
+// problem again is a new line. A problem of the position has the same words with moves as with none. A box changed while
+// a check of right texts runs opens nothing: the dialog keeps what the player typed. The boards' engine is off: the check runs in a rules worker of its own. Cyanotype's cases
 // skip when CYANOTYPE_BASE_URL gives no preview, and Mistak's when MISTAK_BASE_URL gives none. Run:
 // npm run test:layout -- tests/import-dialog-problem.spec.ts --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and
 // MISTAK_BASE_URL.
 import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "./page-log.ts";
-import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 import type { SitePosition } from "../../cyanotype/src/lib/board/position.ts";
 import { moveText } from "../../cyanotype/src/lib/game/notation.ts";
 import { STANDARD_START, writePosition } from "../../cyanotype/src/lib/game/position.ts";
-import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
-import { LITE } from "./cyanotype-review.ts";
 import { expectErrorColour } from "./error-colour.ts";
-import { keepBefore } from "./keep-before.ts";
 import { newMenu } from "./keep-board.ts";
-import { declineMistakGames } from "./mistak-consent.ts";
-import { keepEngineOff } from "./mistak-review.ts";
 import { markOld, newLine } from "./new-line.ts";
+import { QUIET, type SiteName } from "./quiet-site.ts";
 import { SITES } from "./three-sites.ts";
 
-type Name = (typeof SITES)[number]["name"];
 interface Site {
-  /** The site's engine turned off, and no card over the board. */
-  quiet: (page: Page) => Promise<unknown>;
   tag: string; // a record's tag for its start
   start: string; // a position that a game reaches
   legal: string; // a move there
   illegal: string; // a move that the rules refuse there
   other: string; // another position
+  unread: string; // what the line says of "not a position"
   unreached?: string; // a position that reads and that no game reaches (Cyanotype's: cyanotype-editor.spec.ts)
 }
 const middle = (JSON.parse(readFileSync("../cyanotype/src/lib/board/fixtures.json", "utf8")).fixtures as
   { name: string; position: SitePosition; legal: string[] }[]).find(f => f.name === "A middle game")!;
-const OF: Record<Name, Site> = {
+const OF: Record<SiteName, Site> = {
   "Hedge School": {
     tag: "Position", start: "A10-D10,D10-E13* Q10-T10 r2 0/0 1", legal: "N11-Q10", illegal: "A10-D10",
     other: "A10-D10 Q10-T10 r1 0/0 0", unreached: "A1-B2,A10-D10 Q10-T10 b1 0/0 0",
-    quiet: async page => {
-      await keepBefore(page, CONSENT_KEY, { games: "denied" });
-      await keepBefore(page, ENGINE_KEY, { on: false, gpu: "off" });
-    },
+    unread: "Hedge School cannot read the position: a position has 5 fields, not 3 (position)",
   },
   Cyanotype: {
     tag: "Position", start: writePosition(middle.position), legal: moveText(middle.legal[0], null),
     illegal: `1@${Object.keys(middle.position.cells)[0]}`, other: STANDARD_START,
-    quiet: page => keepBefore(page, CYANOTYPE_ENGINE_KEY, { ...LITE, on: false }),
+    unread: "Cyanotype cannot open this position: a position has seven fields: Blue's cells, Red's cells, Blue's hand, Red's hand, the mover, the scores and the moves played.",
   },
   Mistak: {
     tag: "TPS", start: "x6/x6/x6/x6/x6/2,1,x4 1 2", legal: "c3", illegal: "a1",
     other: "x6/x6/x6/x6/x6/x6 1 1", unreached: "x5/x5/x5/x5/1,1,x3 1 2",
-    quiet: async page => {
-      await declineMistakGames(page.context());
-      await keepEngineOff(page);
-    },
+    unread: "Mistak cannot open this position: a position must look like x5/x5/x5/x5/x5 1 1.",
   },
 };
 
 /** The Import's dialog, open on the site's Analysis board, with its boxes, their hints and its line. */
 async function openImport(page: Page, site: (typeof SITES)[number]) {
-  await OF[site.name].quiet(page);
+  await QUIET[site.name](page);
   await page.goto(site.at("/analysis"));
   await newMenu(page, /^Import/);
   const dialog = page.getByRole("dialog", { name: "Import a position or moves" });
@@ -94,6 +82,15 @@ async function openImport(page: Page, site: (typeof SITES)[number]) {
       }
     },
   };
+}
+
+/** Holds the Import's next checks until `answer`. `asked`: the first one has started. Each check loads one engine file,
+ *  the manifest: the page has compiled the module already (client.ts). */
+async function holdCheck(page: Page) {
+  let answer = () => {}, ask = () => {};
+  const held = new Promise<void>(r => (answer = r)), asked = new Promise<void>(r => (ask = r));
+  await page.route("**/engine/manifest.json", async route => { ask(); await held; await route.continue(); });
+  return { asked, answer };
 }
 
 for (const site of SITES) {
@@ -143,6 +140,22 @@ for (const site of SITES) {
       }
     });
 
+    test("the Import: a problem of the position has the same words with moves as with none", async ({ page }) => {
+      const { line, send, marked } = await openImport(page, site);
+      const { legal, unread, unreached } = OF[site.name];
+      await send("not a position", "");
+      await expect(line).toHaveText(unread);
+      await send("not a position", legal);
+      await expect(line).toHaveText(unread);
+      await marked(["Position"]);
+      if (!unreached) return;
+      await send(unreached, "");
+      const alone = (await line.textContent())!;
+      await send(unreached, legal);
+      await expect(line).toHaveText(alone);
+      await marked(["Position"]);
+    });
+
     test("the Import: the same problem twice gives a new line, which a screen reader says again", async ({ page }) => {
       const { line, button, send } = await openImport(page, site);
       await send("", "not a game");
@@ -155,10 +168,7 @@ for (const site of SITES) {
 
     test("the Import: a box changed while its check runs gets no mark for the text from before", async ({ page }) => {
       const { boxes, line, button, fill, marked } = await openImport(page, site);
-      let answer = () => {}, ask = () => {};
-      const held = new Promise<void>(r => (answer = r)), asked = new Promise<void>(r => (ask = r));
-      // The one engine file that each check loads: the page has compiled the module already (client.ts)
-      await page.route("**/engine/manifest.json", async route => { ask(); await held; await route.continue(); });
+      const { asked, answer } = await holdCheck(page);
       await fill(OF[site.name].start, OF[site.name].illegal);
       await asked;
       await boxes.Moves.press("x");
@@ -166,6 +176,36 @@ for (const site of SITES) {
       await expect(button).toBeEnabled({ timeout: 120_000 }); // the check has ended
       await expect(line).toHaveCount(0);
       await marked([]);
+    });
+
+    test("the Import: a box changed while its check runs opens nothing, and the next Import opens the new text", async ({ page }) => {
+      // Each address that the Import opens: openPage (packages/site/src/tabPage.svelte.ts) sets it before the button is back
+      const opened: string[] = [];
+      await page.exposeFunction("importOpens", (url: string) => { opened.push(url); });
+      await page.addInitScript(() => {
+        const { replaceState } = history;
+        history.replaceState = (state, title, url) => {
+          if (String(url).includes("via=")) (window as unknown as { importOpens(url: string): void }).importOpens(String(url));
+          replaceState.call(history, state, title, url);
+        };
+      });
+      const { boxes, line, button, fill, marked } = await openImport(page, site);
+      const { asked, answer } = await holdCheck(page);
+      const { start, legal } = OF[site.name];
+      await fill(start, legal);
+      await asked;
+      await boxes.Moves.fill("");
+      answer();
+      // The check has ended: the button has its name again, or the page went and the dialog with it
+      await expect.poll(async () => await button.count() || !await boxes.Position.count(), { timeout: 120_000 }).toBeTruthy();
+      expect(opened).toEqual([]);
+      await expect(boxes.Position).toHaveValue(start);
+      await expect(boxes.Moves).toHaveValue("");
+      await expect(line).toHaveCount(0);
+      await marked([]);
+      await button.click();
+      await expect.poll(() => opened, { timeout: 120_000 })
+        .toEqual([`/analysis#${new URLSearchParams({ position: start, via: "pasted_position" })}`]);
     });
   });
 }

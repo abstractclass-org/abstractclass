@@ -2,12 +2,14 @@
 // the file's line (a file that is not a review file). Each line takes the error's colour (`text-error`, --error in
 // packages/site/src/site.css), in both themes, and so does the border of the game record field (aria-invalid). The
 // field's description starts with the form's line. The line and the border go when the player types. The same
-// text again gives a new line. The Import dialog's line is in import-dialog-problem.spec.ts. Cyanotype's cases skip when
+// text again gives a new line, and so does a second text in the board editor's field that fails for the same reason. The
+// Import dialog's line is in import-dialog-problem.spec.ts. Cyanotype's cases skip when
 // CYANOTYPE_BASE_URL gives no preview, and Mistak's when MISTAK_BASE_URL gives none. Run:
 // npx playwright test tests/review-error-lines.spec.ts --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and
 // MISTAK_BASE_URL.
 import { expect, test } from "./page-log.ts";
 import { expectErrorColour } from "./error-colour.ts";
+import { openEditorPage } from "./editor-page.ts";
 import { markOld, newLine } from "./new-line.ts";
 import { fileInput, loadReviewFile } from "./review-file.ts";
 import { SITES } from "./three-sites.ts";
@@ -52,6 +54,20 @@ for (const site of SITES) {
       await expect(newLine(line)).toHaveText(problem);
       await expect(line).toHaveCount(1);
       await expect(review).toBeFocused();
+    });
+
+    test("the board editor: a second text that fails for the same reason gives a new line", async ({ page }) => {
+      const field = await openEditorPage(page, site.at("/editor")), line = page.locator("p[role=alert]");
+      const read = async (text: string) => { await field.fill(text); await field.press("Enter"); };
+      await read("not a position");
+      await expect(line).toBeVisible();
+      const problem = (await line.textContent())!;
+      await markOld(line);
+      await read("nor a position");
+      await expect(newLine(line)).toHaveText(problem);
+      await expect(line).toHaveCount(1);
+      await expect(field).toBeFocused();
+      await expect(field).toHaveValue("nor a position");
     });
 
     test("the Review tab: the file's error line has the error's colour, in both themes", async ({ page }) => {

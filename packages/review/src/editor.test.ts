@@ -125,6 +125,37 @@ test("a button's position takes the place of a text that did not read, also when
   assert.deepEqual(page.asked, ["start", "other"]);
 });
 
+test("a second text that fails for the same reason takes the reason away first, and then says it again", async t => {
+  const page = open(t), { editor } = page, reason = "not a word: no word";
+  await settle();
+  const read = (text: string) => { editor.field = text; editor.readField(); };
+  read("no word");
+  await settle();
+  assert.equal(editor.fieldError, reason);
+  read("no word");
+  assert.equal(editor.fieldError, "", "the page draws the field with no reason first");
+  await settle();
+  assert.equal(editor.fieldError, reason);
+});
+
+test("a reason that waits for the page's update does not come back over a later text, a button or the page's end", async t => {
+  const page = open(t), { editor } = page;
+  await settle();
+  const read = (text: string) => { editor.field = text; editor.readField(); };
+  read("no word");
+  read("start"); // the position that the board holds, so no change of the position clears the reason
+  await settle();
+  assert.deepEqual([editor.field, editor.fieldError], ["start", ""], "a later text that reads");
+  read("no word");
+  editor.press(() => { page.word = "start"; });
+  await settle();
+  assert.deepEqual([editor.field, editor.fieldError], ["start", ""], "a button");
+  read("no word");
+  page.leave();
+  await settle();
+  assert.equal(editor.fieldError, "", "a page left");
+});
+
 test("Copy and Analyze take the position, not the field's text", async t => {
   const page = open(t), { editor } = page;
   editor.field = "no word";

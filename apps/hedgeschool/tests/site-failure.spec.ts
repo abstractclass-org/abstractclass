@@ -13,6 +13,7 @@ import { keepBefore } from "./keep-before.ts";
 import { deleteGame, failDeletes, heldGame, keptRows, letDeletes, openKeptGames } from "./kept-game.ts";
 import { testRecord } from "./cyanotype-review.ts";
 import { generateImage } from "./line-image.ts";
+import { markOld, newLine } from "./new-line.ts";
 import { BROWSER_NUMBER_KEY, CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 import { BROWSER_NUMBER_KEY as CYANOTYPE_NUMBER_KEY, ENGINE_KEY as CYANOTYPE_ENGINE_KEY }
   from "../../cyanotype/src/lib/site.ts";
@@ -121,10 +122,10 @@ for (const { site, missing = false, base, engineKey, record, number } of SITES) 
       expect(reportMessages(sent, "delete")).toEqual([NO_GAME_DELETE]);
       expect(sent.filter(e => e.event === "game_delete")).toEqual([]);
       // A second try that fails gives a new line, not the first one's element: a screen reader then says it again
-      await line.evaluate(p => { p.dataset.said = ""; });
+      await markOld(line);
       await deleteGame(page);
-      await expect(page.locator("[role=alert]:not([data-said])")).toHaveText(GAME_NOT_DELETED);
-      await expect(page.locator("[data-said]")).toHaveCount(0);
+      await expect(newLine(line)).toHaveText(GAME_NOT_DELETED);
+      await expect(page.getByRole("alert")).toHaveCount(1);
       await expect.poll(() => reports(sent, "delete"), { timeout: 15_000 }).toEqual(["$exception", "$exception"]);
       // The next try, which the browser takes: the row and the line go, and the delete counts
       await letDeletes(page);

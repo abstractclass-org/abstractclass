@@ -359,25 +359,26 @@
     return importRefusal(what, e);
   }
   async function importPasted(position: string, pasted: string) {
+    let start = "";
+    try {
+      if (position) start = givenStart(position);
+    } catch (e) {
+      throw aboutBox(importRefusal("this position", e), "position"); // with moves too
+    }
     if (!pasted.trim()) {
-      let start: string;
-      try {
-        start = givenStart(position);
-      } catch (e) {
-        throw importRefusal("this position", e);
-      }
       // An engine that fails in the check refuses nothing: its line, in the same frame (recordCheck.ts)
       const problem = setUpStart(start)
         ? await checkStart(start).catch(e => { throw failedCheck("this position", e); }) : null;
       if (problem) throw importRefusal("this position", problem);
-      importAddress(new URLSearchParams({ position: start, via: "pasted_position" }));
-      return;
+      return () => importAddress(new URLSearchParams({ position: start, via: "pasted_position" }));
     }
-    const read = readPasted(pasted, position || null, boardSize);
-    const { problem, about } = await checkRecord(read.record, "their start")
+    const read = readPasted(pasted, start || null, boardSize);
+    const { problem, about } = await checkRecord(read.record, start ? "it" : "their start")
       .catch(e => { throw failedCheck("these moves", e); });
-    if (problem) throw aboutBox(importRefusal("these moves", problem), about);
-    importAddress(new URLSearchParams({ record: read.recordText, via: position ? "pasted_position" : "pasted_record" }));
+    // A problem of the position given apart: its words with no moves
+    const what = start && about === "position" ? "this position" : "these moves";
+    if (problem) throw aboutBox(importRefusal(what, problem), about);
+    return () => importAddress(new URLSearchParams({ record: read.recordText, via: position ? "pasted_position" : "pasted_record" }));
   }
   function importAddress(hash: URLSearchParams) {
     void openPage(`/analysis#${hash}`);

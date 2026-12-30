@@ -326,15 +326,16 @@
       // An engine that fails in the check refuses nothing: its line, in the same frame (recordCheck.ts)
       const start = setUpStart(position), problem = start ? await checkStart(start).catch(failedCheck) : null;
       if (problem) throw new Error(`${SITE_NAME} cannot open this position: ${errorSentence(problem)}`);
-      importAddress(new URLSearchParams({ position: start ?? STANDARD_START, via: "pasted_position" }));
-      return;
+      return () => importAddress(new URLSearchParams({ position: start ?? STANDARD_START, via: "pasted_position" }));
     }
     const read = readPasted(pasted, position || null);
-    const { problem, about } = await checkRecordMarks(read.record, undefined, "their start")
+    const { problem, about } = await checkRecordMarks(read.record, undefined, position ? "it" : "their start")
       .catch(e => ({ problem: failedCheck(e), about: undefined }));
-    if (problem) throw aboutBox(new Error(`${SITE_NAME} cannot open these moves: ${errorSentence(problem)}`), about);
-    importAddress(new URLSearchParams({ record: read.recordText, ...(position ? { position } : {}),
-                                        via: position ? "pasted_position" : "pasted_record" }));
+    // A problem of the position given apart: its words with no moves
+    const what = position && about === "position" ? "this position" : "these moves";
+    if (problem) throw aboutBox(new Error(`${SITE_NAME} cannot open ${what}: ${errorSentence(problem)}`), about);
+    return () => importAddress(new URLSearchParams({ record: read.recordText, ...(position ? { position } : {}),
+                                                     via: position ? "pasted_position" : "pasted_record" }));
   }
   function importAddress(hash: URLSearchParams) {
     void openPage(`/analysis#${hash}`);
