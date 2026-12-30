@@ -401,14 +401,16 @@ test.describe("phone", () => {
   });
 });
 
+// Both sides of each width where the table takes a narrower form (BookTable.svelte's container queries): its box is 96
+// pixels narrower than the window, with scroll bars that take room
+const BOOK_WIDTHS = [320, 339, 340, 359, 360, 390];
 for (const judge of ["edge", "turn"] as const) {
-  test(`by ${judge}, the table fits its box at 320, 340 and 390 pixels, each head on one line`, async ({ page }) => {
+  test(`by ${judge}, the table fits its box from 320 to 390 pixels, each head on one line`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await setUp(page, { on: false }, { judge });
     await open(page);
     const problems: string[] = [];
-    for (const width of [320, 340, 390]) for (let k = 0; k <= MAIN.length; k++) {
-      await page.setViewportSize({ width, height: 844 });
+    for (let k = 0; k <= MAIN.length; k++) {
       const path = MAIN.slice(0, k).join(" ");
       if (k) await moveAt(page, path).click();
       else await page.keyboard.press("Home");
@@ -418,18 +420,21 @@ for (const judge of ["edge", "turn"] as const) {
       // Every row, with those of more than one digit
       const more = table(page).getByRole("button", { name: /^Show \d+ more/ });
       if (await more.count()) await more.click();
-      problems.push(...await table(page).locator("table").evaluate(async (t, where) => {
-        await document.fonts.ready;
-        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-        const box = t.parentElement!, out: string[] = [], over = box.scrollWidth - box.clientWidth;
-        if (over > 0) out.push(`${where}: the table is ${over} px wider than its box`);
-        const range = document.createRange();
-        for (const th of t.querySelectorAll("thead th")) {
-          range.selectNodeContents(th);
-          if (range.getClientRects().length > 1) out.push(`${where}: the head "${th.textContent}" is on more than one line`);
-        }
-        return out;
-      }, `${width} px, after "${path}"`));
+      for (const width of BOOK_WIDTHS) {
+        await page.setViewportSize({ width, height: 844 });
+        problems.push(...await table(page).locator("table").evaluate(async (t, where) => {
+          await document.fonts.ready;
+          await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+          const box = t.parentElement!, out: string[] = [], over = box.scrollWidth - box.clientWidth;
+          if (over > 0) out.push(`${where}: the table is ${over} px wider than its box`);
+          const range = document.createRange();
+          for (const th of t.querySelectorAll("thead th")) {
+            range.selectNodeContents(th);
+            if (range.getClientRects().length > 1) out.push(`${where}: the head "${th.textContent}" is on more than one line`);
+          }
+          return out;
+        }, `${width} px, after "${path}"`));
+      }
     }
     expect(problems).toEqual([]);
   });

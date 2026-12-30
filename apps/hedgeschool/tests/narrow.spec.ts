@@ -33,7 +33,7 @@ import { learnFile } from "./cyanotype-learn-data.ts";
 import { CYANOTYPE, LITE, reviewStoredFile, toolLink } from "./cyanotype-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { MISTAK, MISTAK_REVIEW, NO_MISTAK, THREE_MOVES, atMistak, keepEngineOff, openMistakReview } from "./mistak-review.ts";
-import { tableBox } from "./move-header.ts";
+import { tableBox, toMove } from "./move-header.ts";
 import { openKeptReview, servePartner } from "./partner-page.ts";
 import { loadReviewFile, openReviewFile } from "./review-file.ts";
 import { sidewaysScroll } from "./sideways-scroll.ts";
@@ -381,9 +381,7 @@ async function showPosition(page: Page, width: number, moves: number) {
   await settled(page);
   const tab = page.getByRole("tab", { name: "Analysis", exact: true });
   if (await tab.isVisible()) await tab.click();
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.keyboard.press("Home");
-  for (let k = 0; k < moves; k++) await page.keyboard.press("ArrowRight");
+  await toMove(page, moves);
   await settled(page);
 }
 

@@ -1338,14 +1338,16 @@
     const width = (el: HTMLElement) => { range.selectNodeContents(el); return range.getBoundingClientRect().width; };
     const names = [...table.querySelectorAll<HTMLElement>("[data-name]")];
     const marks = names.map(el => el.nextElementSibling as HTMLElement | null);
-    marks.forEach((mark, i) => {
-      names[i].style.maxWidth = "";
-      names[i].removeAttribute("title");
+    // The writes and the reads in turn, not a name at a time, so that the page lays out the table twice where a name's
+    // width is proportional to its size: each name at its full size, then each at its own size. Where a mark goes, once
+    // more, for all the rows together.
+    names.forEach((el, i) => {
+      const mark = marks[i];
+      el.style.fontSize = "1em";
+      el.style.width = el.style.maxWidth = "";
+      el.removeAttribute("title");
       if (mark) mark.hidden = false;
     });
-    // The writes and the reads in turn, not a name at a time, so that the page lays out the table twice where a name's
-    // width is proportional to its size: each name at its full size, then each at its own size.
-    for (const el of names) { el.style.fontSize = "1em"; el.style.width = ""; }
     const full = names.map(width), room = names.map(el => el.clientWidth), widest = Math.ceil(Math.max(0, ...full));
     // In glyphs, the widest name that the table has shown (measureNames measures the text's names)
     if (glyphs) growNameEm(widest);
@@ -1358,23 +1360,21 @@
     else if (!view.fitName) for (const el of names) el.style.fontSize = "";
     else fit(names, room, full, view.fitName);
     // The marks: the open column has room for the widest one
-    const after = Math.max(0, ...marks.map(mark => mark
-      ? mark.getBoundingClientRect().width + parseFloat(getComputedStyle(mark.parentElement!).columnGap) : 0));
+    const at = marks.map(mark => mark?.getBoundingClientRect());
+    const after = Math.max(0, ...marks.map((mark, i) => mark
+      ? at[i]!.width + parseFloat(getComputedStyle(mark.parentElement!).columnGap) : 0));
     const out = movesOpen ? [] : names.flatMap((el, i) => {
       const mark = marks[i];
-      return mark && (isCut(el) || mark.getBoundingClientRect().right > mark.closest("td")!.getBoundingClientRect().right + 0.05)
-        ? [i] : [];
+      return mark && (isCut(el) || at[i]!.right > mark.closest("td")!.getBoundingClientRect().right + 0.05) ? [i] : [];
     });
+    // A fitted name's room without its mark is its row of flex's width, read before the writes
+    const alone = view.fitName ? out.map(i => names[i].parentElement!.clientWidth) : [];
     for (const i of out) {
       marks[i]!.hidden = true;
       names[i].title = marks[i]!.title;
       names[i].style.maxWidth = "100%";
-      if (view.fitName) names[i].style.fontSize = "1em";
     }
-    if (view.fitName && out.length) {
-      const els = out.map(i => names[i]);
-      fit(els, els.map(el => el.clientWidth), out.map(i => full[i]), view.fitName);
-    }
+    if (view.fitName) fit(out.map(i => names[i]), alone, out.map(i => full[i]), view.fitName);
     let short = false;
     const cuts = names.map(el => {
       const cut = isCut(el), cell = getComputedStyle(el.parentElement!);
