@@ -232,7 +232,10 @@ cut edges that are on the board, so a line drawn over the board can show edges t
    - **A rank is a distinct move.** In a position that is its own image (the start, under the mirror of row r to row
      20 - r), the engine searches one edge of each mirror pair and lists the other with the same numbers (protocol
      0.4, its "symmetric twins"). The table has one row for the pair, with a mirror mark (⇅) whose note names the
-     twin ("Mirror: A10-D11"). The marks stand in one column, after a slot as wide as the widest edge's name. The board
+     twin ("Mirror: A10-D11"). The marks stand in one column, after a slot as wide as the widest edge's name.
+     A mark shows whole or not at all, and the move comes first: where the cell has no room for both, as in a phone's
+     window, the mark goes and the move has the whole cell (`fitNames`). The open column ("Edge ›") has room for the
+     marks. The move's title then has the mark's words, because the board numbers only the rows that it draws. The board
      draws both edges with the pair's rank. Pointing lights one edge: the row is the searched edge, and on the board the
      edge under the pointer, with its own line. While that line shows, the other edge of the pair leaves the board, as
      the other candidates do. The ranks count the distinct moves, so the start's first five moves are ranks 1 to 5, not

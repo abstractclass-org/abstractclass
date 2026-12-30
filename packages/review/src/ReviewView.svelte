@@ -1160,7 +1160,8 @@
   // have their number in a badge, as the board draws it.
   const onBoard = $derived(new Set(candidates.map(c => c.rank)));
   const tableRows = $derived(choices ? distinctCandidates(choices).map((c, k) => ({ c, rank: k + 1, twins: twinsOf(view, choices, c) })) : []);
-  const tableNames = $derived(tableRows.map(r => view.moveName(r.c.edge)).join(" "));
+  // The names, with the rows that have a twins' mark: what fitNames measures
+  const tableNames = $derived(tableRows.map(r => view.moveName(r.c.edge) + (r.twins.length ? "⇅" : "")).join(" "));
   let tableBox = $state<HTMLElement | null>(null);
   let table = $state<HTMLTableElement | null>(null);
   // The Move header opens its column (movesOpen): each move at its full size, in a column as wide as the widest move,
@@ -1326,31 +1327,58 @@
    *  it is wider than the cell, down to the game's least size, where it is cut. It is measured again at that size, and
    *  made smaller again where it is still wider (fitSizes: a renderer can draw a font at whole-pixel advances, as
    *  Linux's Chromium draws Fira Code). Else its class (`nameText`) gives its
-   *  size. Open, each name is at its full size, as wide as the widest. A cut name fades at its end (data-cut). */
+   *  size. Open, each name is at its full size, as wide as the widest. A cut name fades at its end (data-cut).
+   *
+   *  A twins' mark shows whole or not at all, and the name comes first. Closed, the mark goes where it would pass its
+   *  cell, or where the name is cut beside it: the name then has the whole cell. The board's number on each twin says
+   *  the same where the board draws the row, and the name's title takes the mark's words. */
   function fitNames() {
     if (!table) return;
     const range = document.createRange();
     const width = (el: HTMLElement) => { range.selectNodeContents(el); return range.getBoundingClientRect().width; };
     const names = [...table.querySelectorAll<HTMLElement>("[data-name]")];
+    const marks = names.map(el => el.nextElementSibling as HTMLElement | null);
+    marks.forEach((mark, i) => {
+      names[i].style.maxWidth = "";
+      names[i].removeAttribute("title");
+      if (mark) mark.hidden = false;
+    });
     // The writes and the reads in turn, not a name at a time, so that the page lays out the table twice where a name's
     // width is proportional to its size: each name at its full size, then each at its own size.
     for (const el of names) { el.style.fontSize = "1em"; el.style.width = ""; }
     const full = names.map(width), room = names.map(el => el.clientWidth), widest = Math.ceil(Math.max(0, ...full));
     // In glyphs, the widest name that the table has shown (measureNames measures the text's names)
     if (glyphs) growNameEm(widest);
+    const isCut = (el: HTMLElement) => width(el) > el.clientWidth + 0.5;
+    const fit = (els: HTMLElement[], rooms: number[], fulls: number[], least: number) => fitSizes(rooms, fulls, least, sizes => {
+      els.forEach((el, i) => { el.style.fontSize = sizes[i] < 1 ? `${sizes[i]}em` : ""; });
+      return els.map(el => [width(el), el.clientWidth]);
+    });
     if (movesOpen) for (const el of names) el.style.width = `${widest}px`;
     else if (!view.fitName) for (const el of names) el.style.fontSize = "";
-    else fitSizes(room, full, view.fitName, sizes => {
-      names.forEach((el, i) => { el.style.fontSize = sizes[i] < 1 ? `${sizes[i]}em` : ""; });
-      return names.map(el => [width(el), el.clientWidth]);
+    else fit(names, room, full, view.fitName);
+    // The marks: the open column has room for the widest one
+    const after = Math.max(0, ...marks.map(mark => mark
+      ? mark.getBoundingClientRect().width + parseFloat(getComputedStyle(mark.parentElement!).columnGap) : 0));
+    const out = movesOpen ? [] : names.flatMap((el, i) => {
+      const mark = marks[i];
+      return mark && (isCut(el) || mark.getBoundingClientRect().right > mark.closest("td")!.getBoundingClientRect().right + 0.05)
+        ? [i] : [];
     });
-    let short = false, after = 0;
+    for (const i of out) {
+      marks[i]!.hidden = true;
+      names[i].title = marks[i]!.title;
+      names[i].style.maxWidth = "100%";
+      if (view.fitName) names[i].style.fontSize = "1em";
+    }
+    if (view.fitName && out.length) {
+      const els = out.map(i => names[i]);
+      fit(els, els.map(el => el.clientWidth), out.map(i => full[i]), view.fitName);
+    }
+    let short = false;
     const cuts = names.map(el => {
-      const cut = width(el) > el.clientWidth + 0.5, cell = getComputedStyle(el.parentElement!);
+      const cut = isCut(el), cell = getComputedStyle(el.parentElement!);
       short ||= cut || parseFloat(getComputedStyle(el).fontSize) < parseFloat(cell.fontSize) - 0.05;
-      // A mark after the name (a twin's): the open column has room for it
-      const mark = el.nextElementSibling;
-      if (mark) after = Math.max(after, mark.getBoundingClientRect().width + parseFloat(cell.columnGap));
       return cut;
     });
     const head = table.querySelector<HTMLElement>("[data-move-head]")!, { paddingLeft, paddingRight } = getComputedStyle(head);
@@ -2470,7 +2498,8 @@
             title={analysis && !trusted(c) ? "Too few visits to show the engine's line" : undefined}>
           <!-- A candidate on the board has its number in a badge, as the board draws it. The others have a plain number. -->
           <td>{@render rankBadge(rank, onBoard.has(rank) ? "On the board" : undefined)}</td>
-          <!-- A name never passes its cell. A name that fits its cell (`fitName`) leaves room for the twins' mark. -->
+          <!-- A name never passes its cell. A name that fits its cell (`fitName`) leaves room for the twins'
+               mark, which goes where the two do not fit (fitNames). -->
           <td><div class="@container flex items-center gap-1 min-w-0"><span data-name class="flex-none overflow-hidden whitespace-nowrap {view.nameText} {twins.length && view.fitName ? 'max-w-[calc(100%_-_1.25em)]' : 'max-w-full'} [--on-text:var(--panel)]
                 data-cut:text-clip data-cut:[mask-image:linear-gradient(to_right,#000_calc(100%_-_1.25em),transparent)]">{#if glyphs}<glyphs.Label played={glyphs.asPlayed(c.edge, mover, position)} />{:else}{view.moveName(c.edge)}{/if}</span>{#if twins.length}<TwinsMark {view} {twins} />{/if}</div></td>
           <td>{chances.win}</td>{#if drawColumn}<td>{chances.draw ?? "–"}</td>{/if}
@@ -3013,7 +3042,9 @@
   {:else if shownMap && !wallNoteShown}
     <div class="map-legend flex flex-1 min-w-0 justify-center items-center gap-3 pr-1 text-xs text-muted whitespace-nowrap overflow-hidden" aria-label="Area map">
       {#if mapReading}
-        <span>{mapReading}</span>
+        <!-- Too long for the board's width, it keeps its start (the point and its value) and ends in an ellipsis.
+             The pixel at each end is room for the letters' soft edges, which the clip would cut -->
+        <span class="min-w-0 -mx-px px-px truncate">{mapReading}</span>
       {:else}
         <span class="min-w-0 truncate">{mapLegend.lead}</span>
         {#each mapLegend.marks as m (m.kind)}

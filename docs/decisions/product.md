@@ -17868,3 +17868,26 @@ mirror pairs. The design is in [design 32](../design/32-book-explorer.md), item 
   font (277 on Linux itself), and 265 in Segoe UI. A window 360 pixels wide with scroll bars gives it 264, so CI's
   layout test found 13 pixels hidden sideways. The gaps and the padding have no 16 pixels to give. The mark now shows
   from a box of 284 pixels (17.75rem), by a container query. That is a window of 380 pixels with scroll bars.
+
+### Three faults at a phone's width: the mirror mark, the map's reading and the book's table (2026-12-31)
+
+abscls-5istp. Measured in Chromium in windows of 320, 340, 360 and 390 pixels, in Segoe UI and in DejaVu Sans (Linux's
+font), with scroll bars that take room. The designs are in [design 07](../design/07-lines-and-variations.md), item 8,
+[design 30](../design/30-area-maps.md), item 4, and [design 32](../design/32-book-explorer.md), item 3.
+
+- **The mirror mark in the candidates' table** passed its cell on Hedge School and Mistak: by its whole width (11 pixels
+  in Segoe UI, 11.7 in DejaVu Sans) at 320 to 360 pixels, and by 5 to 11.7 at 390, where Segoe UI showed half of it. On
+  Cyanotype the mark had its room, and the move beside it was cut for it.
+- **Now the mark shows whole or not at all, and the move comes first.** The page measures each marked row. Where the
+  mark passes its cell, or the move is cut beside it, the mark goes and the move has the whole cell. No mark shows from
+  320 to 390 pixels, and every mark that had its room at 1,100 pixels still shows.
+- **One row changed at 1,100 pixels:** in DejaVu Sans, a turn of Cyanotype needs 85.5 pixels and had 80 beside its mark.
+  Both do not fit in its cell, so the mark went and the turn is whole.
+- **The mark's words move to the move's title** where the mark goes. The board gives each twin the row's number, but it
+  draws the best rows only: the Cyanotype row above is the eighth, and the board does not draw it.
+- **The area map's reading** was centred in a line narrower than itself, so it lost both ends: "Q10" and a part of the
+  value, up to 35 pixels in Segoe UI and 55 in DejaVu Sans. It now keeps its start and ends in an ellipsis, as the map's
+  legend and the walls' reading do. A touch gives no reading, so a narrow window with a mouse is the only case.
+- **The book's table** scrolled sideways at 320 pixels, by 21 to 24 pixels in Segoe UI and 34 to 40 in DejaVu Sans, and
+  at 340 by 1 to 4 and 14 to 20. Half the space between the columns gives 20 pixels, and the badge nearer to its
+  edge gives 2. At 320 only, the badge goes under its edge and gives 21 more. The heads do not change.

@@ -104,8 +104,8 @@ site asks for the root's alone (item 6).
    the line gives that point's numbers in its place: its ownership, its state now and the change, for example
    "E5 · Blue 0.62 · now open · change 0.62 to Blue" (`pointReading`). In after vs before, it gives the two forecasts
    and the fall or the rise with its sign, for example "E5 · before Blue 0.80 · after Red 0.60 · fell 1.40 for Blue"
-   (`differenceReading`). Touch gives no numbers: a touch on the board is edge input. A legend too long for the
-   board's width ends in an ellipsis.
+   (`differenceReading`). Touch gives no numbers: a touch on the board is edge input. A legend or a
+   point's numbers too long for the board's width end in an ellipsis, so the point and its value always show.
 5. **The map is always the map of the position that the board shows,** but for the one of learning from mistakes
    (item 11). That is the position on screen, or, while a line or a preview shows, the position after its last drawn
    edge (`mapLine`, `mapStep` and `drawnBoard`):

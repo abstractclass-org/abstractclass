@@ -400,3 +400,37 @@ test.describe("phone", () => {
     await expect(here(page)).toHaveCount(0);
   });
 });
+
+for (const judge of ["edge", "turn"] as const) {
+  test(`by ${judge}, the table fits its box at 320, 340 and 390 pixels, each head on one line`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await setUp(page, { on: false }, { judge });
+    await open(page);
+    const problems: string[] = [];
+    for (const width of [320, 340, 390]) for (let k = 0; k <= MAIN.length; k++) {
+      await page.setViewportSize({ width, height: 844 });
+      const path = MAIN.slice(0, k).join(" ");
+      if (k) await moveAt(page, path).click();
+      else await page.keyboard.press("Home");
+      await expect(here(page)).toHaveCount(k ? 1 : 0);
+      if (k) await expect(here(page)).toHaveAttribute("data-path", path);
+      await expect(table(page).locator("tr[data-move]").first()).toBeVisible();
+      // Every row, with those of more than one digit
+      const more = table(page).getByRole("button", { name: /^Show \d+ more/ });
+      if (await more.count()) await more.click();
+      problems.push(...await table(page).locator("table").evaluate(async (t, where) => {
+        await document.fonts.ready;
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const box = t.parentElement!, out: string[] = [], over = box.scrollWidth - box.clientWidth;
+        if (over > 0) out.push(`${where}: the table is ${over} px wider than its box`);
+        const range = document.createRange();
+        for (const th of t.querySelectorAll("thead th")) {
+          range.selectNodeContents(th);
+          if (range.getClientRects().length > 1) out.push(`${where}: the head "${th.textContent}" is on more than one line`);
+        }
+        return out;
+      }, `${width} px, after "${path}"`));
+    }
+    expect(problems).toEqual([]);
+  });
+}

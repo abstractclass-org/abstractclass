@@ -90,7 +90,8 @@ explorers that people use in chess and Go is [../research/03-opening-explorers.m
      move and the position symbol at the end of the move's line. The edge takes the width of the longest edge
      (A10-D10, 7 characters), so the badges line up in a column. By turn, each of a row's two edges takes that width.
      Where the column has no room for both on one line, the second edge and the badge go under the first edge, so the
-     heads stay on one line and the badges line up there too. A last line has words only, where the row has
+     heads stay on one line and the badges line up there too. In a box narrower than 244 pixels, as in a window 320
+     pixels wide, each badge goes under its edge. A last line has words only, where the row has
      them: "a trap" or "the book ends here". So a row with none is one line. The badge and the symbol show no words, as
      Lichess shows its position symbols: the label's word ("Excellent") and the symbol's name ("Blue is slightly
      better") are their titles and their accessible names. The title row's symbol keeps its words, on one line, so
@@ -532,6 +533,14 @@ its own choice of "Book" or "Candidates", handles the key o, and plays the moves
   box, each head stays on one line, and the rows' badges start at one place. The sweep runs in full by edge too. The
   move list by edge fits from 360 pixels wide: where a turn's two moves do not fit side by side, the second move goes
   under the first (beads abscls-8n02).
+- **The widths below 360 pixels:** with the columns of a wider box, the table needs 245 to 248 pixels in
+  Segoe UI and 258 to 264 in DejaVu Sans. A window 340 pixels wide with its scroll bars gives the table's box 244
+  pixels, and one of 320 gives it 224. The heads stay as they are. The room comes from two steps, each a container
+  query of the table's box:
+  - Below 264 pixels (16.5rem), the space between two columns is 4 pixels in place of 8. The first and the last column
+    reach the box's edges. The badge is 4 pixels from its edge in place of 6.
+  - Below 244 pixels (15.25rem), the badge goes under its edge, by edge and by turn. The edge's column then needs the
+    edge's width only, and the rows are higher.
 - **The sentence under the table** is the page's: the lab page gives it from `sentences.ts`, the sentence of the row
   pointed at or focused (`moveSentence`), else the best move's (`bestMoveSentence`). By turn, the review gives the
   turns' sentences of the same templates (`turnSentence`, `bestTurnSentence`): "D10-G9 Q11-T10 is the best of the 3

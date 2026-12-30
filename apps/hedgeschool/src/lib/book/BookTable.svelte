@@ -206,7 +206,10 @@
     {#if !position.moves.length}<p class="py-2">{endSentence(position)}</p>{/if}
     <div class="@container/book min-h-0 overflow-y-auto [scrollbar-gutter:stable]" bind:this={box} role="presentation"
          onpointerenter={() => (inside = true)} onpointerleave={() => { inside = false; pointed = null; }}>
-      <table class="w-full border-collapse [&_:is(th,td)]:px-1 [&_:is(th,td)]:py-1 [&_:is(th,td)]:align-top [&_:is(th,td)]:text-left">
+      <!-- In a box narrower than 16.5rem (264 pixels: a window 360 pixels wide with its scroll bars), the columns stand
+           closer, and the first and the last one reach the box's edges -->
+      <table class="w-full border-collapse [&_:is(th,td)]:px-1 [&_:is(th,td)]:py-1 [&_:is(th,td)]:align-top [&_:is(th,td)]:text-left
+                    @max-[16.5rem]/book:[&_:is(th,td)]:px-0.5 @max-[16.5rem]/book:[&_:is(th,td):first-child]:pl-0 @max-[16.5rem]/book:[&_:is(th,td):last-child]:pr-0">
         <thead>
           <tr class="[&>th]:sticky [&>th]:top-0 [&>th]:z-1 [&>th]:bg-panel [&>th]:font-medium [&>th]:text-muted [&>th]:border-b [&>th]:border-line [&>th]:whitespace-nowrap">
             <!-- Each head stays on one line. "Line ends" is as narrow as it can be on one line: its symbols are narrower
@@ -259,7 +262,8 @@
      position symbol at its line's end, in a shade of its side's colour. Each edge takes the width of the longest edge
      (A10-D10, 7 characters of the monospaced font), so the badges line up. By turn, the row names its two edges. When
      the column has no room for both on one line, as in a window 360 pixels wide, the second edge and the badge go
-     under the first edge: so the heads stay on one line, and the badges line up there too. The badge and the symbol
+     under the first edge: so the heads stay on one line, and the badges line up there too. In a box narrower than
+     15.25rem (244 pixels), as in a window 320 pixels wide, the badge goes under its edge. The badge and the symbol
      show no words: their words are their titles and their names (design 32, item 3). At the start, the candidates' mark
      ⇅ after the badge names the other edge of the row's mirror pair. With the mark, the table needs 280 pixels in
      DejaVu Sans, Linux's font. So the mark shows from 17.75rem (284 pixels) of the table's box. In a narrower box, as
@@ -279,7 +283,7 @@
       <div class="flex flex-col">
         <span class="flex flex-wrap items-center gap-x-1.5">
           {#if byTurn}<span class={edge}>{row.edges[0]}</span>{/if}
-          <span class="flex items-center gap-1.5">
+          <span class="flex items-center gap-1.5 @max-[16.5rem]/book:gap-1 @max-[15.25rem]/book:flex-col @max-[15.25rem]/book:items-start">
             <span class={edge}>{row.edges[byTurn ? 1 : 0] ?? ""}</span>
             <LabelBadge label={row.label} named />
             {#if row.twin}

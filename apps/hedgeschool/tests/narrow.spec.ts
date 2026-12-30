@@ -17,6 +17,10 @@
 //     (packages/import, ToolChoice.svelte), and the board editor's of a position (packages/review,
 //     EditorPosition.svelte). These cases fail in Segoe UI too. A partner's own message has its case in
 //     load-failure.spec.ts, which runs on the partners' test builds of Cyanotype and Mistak.
+//   - The candidates' table, at 320 to 390 pixels: a mirror mark was cut in half at its cell's edge (Hedge School and
+//     Mistak), or took its room from a move that was then cut (Cyanotype). In both fonts (packages/review, fitNames).
+//   - The area map's line over the board, at 320 to 390 pixels: the reading under the pointer lost its start, the
+//     point's name. In both fonts (packages/review, ReviewView.svelte).
 // Run: npx playwright test tests/narrow.spec.ts (the previews running first).
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
@@ -25,11 +29,13 @@ import { openEditorPage } from "./editor-page.ts";
 import { newMenu } from "./keep-board.ts";
 import { answeredAndOff, keepBefore } from "./keep-before.ts";
 import { keptRows, openKeptGames } from "./kept-game.ts";
-import { CYANOTYPE, LITE, toolLink } from "./cyanotype-review.ts";
+import { learnFile } from "./cyanotype-learn-data.ts";
+import { CYANOTYPE, LITE, reviewStoredFile, toolLink } from "./cyanotype-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
-import { MISTAK, NO_MISTAK, THREE_MOVES, atMistak, keepEngineOff } from "./mistak-review.ts";
+import { MISTAK, MISTAK_REVIEW, NO_MISTAK, THREE_MOVES, atMistak, keepEngineOff, openMistakReview } from "./mistak-review.ts";
+import { tableBox } from "./move-header.ts";
 import { openKeptReview, servePartner } from "./partner-page.ts";
-import { loadReviewFile } from "./review-file.ts";
+import { loadReviewFile, openReviewFile } from "./review-file.ts";
 import { sidewaysScroll } from "./sideways-scroll.ts";
 import { ENGINE_KEY } from "../src/lib/keys.ts";
 import { encodeShare } from "../src/lib/game/share.ts";
@@ -354,3 +360,100 @@ test("a partner's refusal to save, at 320 pixels, breaks a long word inside the 
   await settled(review);
   expect(await toast.evaluate(e => e.scrollWidth - e.clientWidth), "past the toast's box").toBe(0);
 });
+
+/** Each site's review whose candidates' table has a row with a mirror mark, and the moves from the start to it. The
+ *  mark of Cyanotype's row is that of a turn that gives the same position. */
+const HEDGE_SCHOOL_REVIEW = "tests/fixtures/hedgefund-review.json";
+const MARKED = [
+  { site: "Hedge School", moves: 0, open: (page: Page) =>
+    openReviewFile(page, HEDGE_SCHOOL_REVIEW, { engine: { on: false }, consent: { games: "denied" } }) },
+  { site: "Cyanotype", moves: 11, open: async (page: Page) => {
+    await declineGames(page.context());
+    await reviewStoredFile(page, learnFile("twin"));
+  } },
+  { site: "Mistak", moves: 0, open: (page: Page) => openMistakReview(page, MISTAK_REVIEW) },
+];
+
+/** Shows the position after the review's first `moves` moves at this width, with the Analysis tab open where the panel
+ *  has tabs. */
+async function showPosition(page: Page, width: number, moves: number) {
+  await page.setViewportSize({ width, height: 844 });
+  await settled(page);
+  const tab = page.getByRole("tab", { name: "Analysis", exact: true });
+  if (await tab.isVisible()) await tab.click();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press("Home");
+  for (let k = 0; k < moves; k++) await page.keyboard.press("ArrowRight");
+  await settled(page);
+}
+
+/** The table's rows with a mirror mark: how many there are, how many show it, and each one's fault. A mark passes its
+ *  cell, a move is cut while its mark takes room, or a mark is gone and the move's title does not have its words. */
+const readMarks = (page: Page) => tableBox(page).evaluate(box => {
+  const range = document.createRange(), problems: string[] = [];
+  let marked = 0, shown = 0;
+  for (const name of box.querySelectorAll<HTMLElement>("[data-name]")) {
+    const mark = name.nextElementSibling as HTMLElement | null;
+    if (!mark) continue;
+    marked++;
+    const text = name.textContent, cell = name.closest("td")!.getBoundingClientRect(), at = mark.getBoundingClientRect();
+    range.selectNodeContents(name);
+    const cut = range.getBoundingClientRect().width - name.clientWidth, room = name.parentElement!.clientWidth;
+    if (at.width) {
+      shown++;
+      if (at.right > cell.right + 0.05) problems.push(`${text}: the mark is cut by ${(at.right - cell.right).toFixed(1)} px`);
+      if (cut > 0.5) problems.push(`${text}: the move is cut by ${cut.toFixed(1)} px beside its mark`);
+    } else {
+      if (cut > 0.5 && name.clientWidth < room - 0.5) problems.push(`${text}: the move is cut in ${name.clientWidth} of ${room} px`);
+      if (!mark.title || name.title !== mark.title) problems.push(`${text}: the move's title is "${name.title}"`);
+    }
+  }
+  return { marked, shown, problems };
+});
+
+for (const m of MARKED) for (const width of [320, 390]) {
+  test(`${m.site} at ${width} pixels shows a mirror mark whole or not at all, and cuts no move for it`, async ({ page }) => {
+    const { skip } = SITES.find(s => s.site === m.site)!;
+    test.skip(Boolean(skip), skip);
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width, height: 844 });
+    await m.open(page);
+    await showPosition(page, width, m.moves);
+    const narrow = await readMarks(page);
+    expect(narrow.marked, "the position has a row with a mark").toBeGreaterThan(0);
+    expect(narrow.problems, "narrow").toEqual([]);
+    // With room for both, each mark shows
+    await showPosition(page, 1920, m.moves);
+    expect(await readMarks(page), "with room").toEqual({ marked: narrow.marked, shown: narrow.marked, problems: [] });
+  });
+}
+
+for (const width of [320, 390]) {
+  test(`Hedge School at ${width} pixels keeps the start of the area map's reading`, async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width, height: 844 });
+    await openReviewFile(page, HEDGE_SCHOOL_REVIEW, { engine: { on: false }, consent: { games: "denied" },
+      display: { areaMap: { review: true, board: true }, mapStyle: "ownership" } });
+    await showPosition(page, width, 0);
+    // The mouse on Q10, a point with no number of the engine's on its edges: its column is the 16th, its row the 10th
+    const board = page.locator("svg[aria-label='Enclosure board']");
+    await board.scrollIntoViewIfNeeded();
+    const at = await board.evaluate((svg: SVGSVGElement) => {
+      const p = new DOMPoint(15, 9).matrixTransform(svg.getScreenCTM()!);
+      return { x: p.x, y: p.y };
+    });
+    await page.mouse.move(at.x, at.y);
+    const line = page.locator(".map-legend");
+    await expect(line).toHaveText(/^\s*Q10 · /);
+    const read = await line.evaluate(el => {
+      const box = el.getBoundingClientRect(), span = el.firstElementChild!, range = document.createRange();
+      range.setStart(span.firstChild!, 0);
+      range.setEnd(span.firstChild!, 1);
+      const first = range.getBoundingClientRect();
+      return { startCut: Math.max(0, box.left - first.left), endCut: Math.max(0, span.getBoundingClientRect().right - box.right),
+               tooLong: span.scrollWidth > span.clientWidth, end: getComputedStyle(span).textOverflow };
+    });
+    expect(read, "the first letter is in the line's box, and the end has the ellipsis")
+      .toEqual({ startCut: 0, endCut: 0, tooLong: true, end: "ellipsis" });
+  });
+}
