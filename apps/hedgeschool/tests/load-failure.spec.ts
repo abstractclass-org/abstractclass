@@ -24,7 +24,8 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type BrowserContext, type Page } from "./page-log.ts";
 import { keepAll, keepBefore } from "./keep-before.ts";
-import { boardMoves, failFirstDescribe, failFirstGame, failLineOnce, keepBoard, loadAnalysisFile, trapped } from "./keep-board.ts";
+import { boardMoves, failBroughtLine, failFirstDescribe, failFirstGame, failLineOnce, keepBoard, loadAnalysisFile, trapped }
+  from "./keep-board.ts";
 import { blockStorage, expectReported, expectTabReview, FAULT, faultWrites, fillStorage, fillStorageAfterWrites }
   from "./not-kept.ts";
 import { keptReview, openFromPartner, servePartner } from "./partner-page.ts";
@@ -82,7 +83,7 @@ interface Site {
   /** The first moves of a game, which a link brings to Practice, and the same moves as an Analysis board's link. */
   brought: string;
   board: string;
-  /** The board's main line in the engine's form (failLineOnce). */
+  /** The board's main line in the engine's form (failBroughtLine). */
   line: string;
   /** Before each page of `context` loads: the visitor has answered the consent notice, and the engine is off. */
   before: (context: BrowserContext) => Promise<unknown>;
@@ -270,10 +271,9 @@ for (const site of SITES) {
          async ({ page, baseURL }) => {
       await page.goto(at("/", baseURL));
       await fillStorage(page);
-      await failFirstGame(page); // the board's own start: a link with no set-up start has no check before it
+      await failDescribes(page); // the main line's check, which refuses nothing, and then the board's own start
       await page.goto(at(site.board, baseURL));
       await expectLine(page, failed(site, "Open the link"), 120_000);
-      expect(await trapped(page)).toBe(true);
       await expectNoHash(page);
       await expectOneBoardReport(page, sent);
     });
@@ -283,7 +283,7 @@ for (const site of SITES) {
          async ({ page, baseURL }) => {
       await page.goto(at("/", baseURL));
       await fillStorage(page);
-      await failLineOnce(page, site.line);
+      await failBroughtLine(page, site.line);
       await page.goto(at(site.board, baseURL));
       await expect(alert(page).filter({ hasText: site.engine })).toHaveText(failed(site, "Open the link"), { timeout: 120_000 });
       expect(await trapped(page)).toBe(true);
@@ -422,7 +422,7 @@ for (const site of SITES) {
       { title: "the engine measure's line for a site with no engine", says: "The measure cannot run here: ",
         before: noManifest, open: (page, at) => page.goto(at("/lab/measure")) },
       { title: "the panel's line for a link's board whose line the engine fails to read",
-        says: failed(site, "Load the page"), before: page => failLineOnce(page, site.line),
+        says: failed(site, "Load the page"), before: page => failBroughtLine(page, site.line),
         open: (page, at) => page.goto(at(site.board)) },
       { title: "the Analysis board's notice of a kept board that it cannot open",
         says: "The Analysis board cannot open your own analysis",

@@ -120,6 +120,24 @@ engine does by itself.
        stay behind: the record's reader keeps the line only.
      - **Load an analysis file,** with the file chooser. An analysis file dropped in the Review tab comes here too. A
        file that cannot be read leaves the board as it was, with a line that says why.
+   - **A link or a file with a move that the rules refuse** never opens cut short with no word, on the three sites:
+     - **In the main line,** the board refuses the whole link or file, as it refuses a record. The notice names the
+       move in the words of a record's refusal: "The Analysis board cannot load this link: Edge 4 (A10-D9), in turn 3,
+       is not legal in its position. Your own analysis is here instead.", or "this file". Cyanotype says "Move" in the
+       place of "Edge", and Mistak says "the rules refuse move 2... a1: a1 is not empty." The words do not say to check
+       the record, because the player has none. The link leaves the address, and the player's own analysis stays. The
+       check comes before the question "Replace your analysis?" (item 6), so the board never asks for a link or a file
+       that it then refuses.
+     - **In a variation,** the board opens with all the rest, and the notice says: "This link has a move that the rules
+       do not allow. The board left out that move and the moves after it.", or "This file". Several such variations get
+       this one notice. The game that the sender shows is whole, so a refusal of it all would take more than the fault
+       does.
+     - **An engine that fails** in the main line's check refuses nothing. The board opens, and reads the line again
+       as it loads. An engine that fails there too gives the engine's line (item 6), and one error report goes for
+       both.
+     - The main line's check is `linesProblem` (`packages/analysis/src/broughtCheck.ts`), with each site's words
+       (`lineProblem`). The moves left out come from the board's load (`GameAnalysis.loadBoard`), and
+       `leftOutNotice` (`kept.ts`) gives the notice.
 6. **One board in each browser:** its main line, its variations and the moves evaluated, in the browser's store (the
    `branches` store, under `board`), and the position on screen, in the browser's local storage. It stays when the
    player leaves, as the review's variations stay. A link or a record brought in replaces it. The page asks first when
@@ -132,6 +150,10 @@ engine does by itself.
      again." The line stays for that visit, also after a change of the network. A kept move whose name the site's own
      code cannot read is no failure of the engine: it drops, as a refused move does. Else a damaged name would show the
      engine's line at each visit.
+   - **A refused move of the kept board drops with no word.** The rules allowed each of its moves when the board took
+     it, so a refusal there means a damaged store or changed rules. The player brought nothing, and has nothing to open
+     again. A link or a
+     file is another case: its notice (item 5) tells the player that the sender's analysis is not whole.
    - **What the browser keeps in that visit** is the kept tree as it was, with the player's new moves after it, and the
      kept main line. So a new load of the page brings the analysis back whole, with the new moves. The board stays open
      because a module that fails at one kept line each time would else lock the player out of the board and its New
@@ -217,15 +239,16 @@ engine does by itself.
      it." for a position, and "cannot import this record: no game can reach its start." for a record (`unreached` in
      `packages/engine/src/protocol.ts`). The Import shows the problem alone, so it says "No game can reach this
      position." (`src/lib/game/check.ts`). Each of the engine's reasons follows, as a sentence of its own.
-     A shared analysis and an analysis file get the same check of their start: "cannot load this link: no game can
-     reach its start.", or "this file". The player's own analysis stays. The board kept in this browser gets it too,
-     because it can come from a visit before the check. A new board then opens in its place, as for a kept board beyond
-     the komi's limit (design 24, item 15): "cannot open your own analysis: no game can reach its start." The browser
-     keeps the old board until the first change on the new one, or until a link, a file or New brings another. Only the
-     engine's answer on the start refuses it: its check, or its refusal of a start that it cannot read. An engine that
-     fails in the check (a worker that fails or ends, a trap of its module) gives no answer. The kept board then opens,
-     because its loss cannot be undone. A link or a file does not open, and its notice gives the site's line for the
-     failure: "The engine has an error.", then "Open the link again." for a link, or "Load the page again." for a file.
+     A shared analysis and an analysis file get the same check of their start, before their main line's (item 5):
+     "cannot load this link: no game can reach its start.", or "this file". The player's own analysis stays. The board
+     kept in this browser gets it too, because it can come from a visit before the check. A new board then opens in
+     its place, as for a kept board beyond the komi's limit (design 24, item 15): "cannot open your own analysis: no
+     game can reach its start." The browser keeps the old board until the first change on the new one, or until a
+     link, a file or New brings another. Only the engine's answer on the start refuses it: its check, or its refusal
+     of a start that it cannot read. An engine that fails in the check (a worker that fails or ends, a trap of its
+     module) gives no answer. The kept board then opens, because its loss cannot be undone. A link or a file does not
+     open, and its notice gives the site's line for the failure: "The engine has an error.", then "Open the link
+     again." for a link, or "Load the page again." for a file.
 10. **The board editor** (`/editor`, Lichess's board editor):
     - **Its entries:** the board's New menu and the Import's link, which start it from the position on screen, as
       Lichess's editor starts from its Analysis board, and a card on the home page. Its address is `/editor#position=…`.

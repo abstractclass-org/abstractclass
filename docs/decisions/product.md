@@ -17736,3 +17736,24 @@ Both Tools pages, both userscripts' descriptions and one message changed. The de
   new message is true in both cases. It says that the page has no moves at this time, and to wait and click again. It
   adds that a game which ended before its first move has none.
 - **The layout test** sweeps Cyanotype's tools page too. It swept Hedge School's and Mistak's alone.
+
+### A refused move in a shared analysis or an analysis file (2026-12-30)
+
+The issue abscls-bvkgn. The design is in [design 21](../design/21-analysis.md), item 5. A link or an analysis file with
+a move that the rules refuse opened cut short at that move, with no word, on the three sites. A `record=` link with the
+same move was refused, with the move's name.
+
+- **A refused move in the main line refuses the whole,** as in a record. Half of the sender's game, with nothing to say
+  so, reads as the sender's whole game.
+- **A refused move in a variation leaves the board open** without that move and the moves after it, and one notice says
+  so for all of them. The notice does not name the moves: the player cannot repair them, and the rest of the analysis is
+  what the sender showed.
+- **The main line is checked before the board loads,** by one more request to the rules. The load comes after "Replace
+  your analysis?", so its own answer would come too late: the player would agree to replace the board, and then get a
+  refusal.
+- **An engine that fails in this check refuses nothing.** The start's check is different: there, a link or a file does
+  not open. For the main line, the load asks the engine again, and shows the failure if it stays. After a failure that
+  does not come again, the player gets the board.
+- **The board that the browser keeps** still drops a refused move with no word.
+- **The words:** a record's refusal ends with "Check the record from there." A link and a file hold no record that the
+  player can read, so their refusal leaves that sentence out.

@@ -96,21 +96,29 @@ export const failNextGame = (page: Page) => page.evaluate(failFirst, { action: "
  *  the page gets the engine's answer, and its `startTrapped` stays false (trapped). */
 export const failLineOnce = (page: Page, line: string) =>
   page.addInitScript(failFirst, { action: "describe_game", line });
+/** Fails the tab's first two requests to describe the main line `line` of a link's or a file's board, as failLineOnce
+ *  fails one: the page checks the main line before the board opens (@abstractclass/analysis/broughtCheck.ts), and the
+ *  board asks for it again as it loads. After the first alone, the board opens whole. */
+export const failBroughtLine = (page: Page, line: string) =>
+  page.addInitScript(failFirst, { action: "describe_game", line, times: 2 });
 /** In the page: fails the first request of `action` to a worker from now on (for a `start`, only a describe of that
- *  start with no moves, and for a `line`, only one of those moves, once for the tab), with the engine's "error" reply.
+ *  start with no moves, and for a `line`, only the first `times` of those moves in the tab), with the engine's "error"
+ *  reply.
  *  `startTrapped` is false until then, and true after. It runs in the page, so it uses nothing from this module. */
-function failFirst({ action, start, line }: { action: string; start?: string; line?: string }) {
+function failFirst({ action, start, line, times = 1 }: { action: string; start?: string; line?: string; times?: number }) {
   const post = Worker.prototype.postMessage;
   let failed = false;
   (window as { startTrapped?: boolean }).startTrapped = false;
   Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
     const m = args[0] as { id?: number; request?: { action?: string; position?: string; moves?: unknown[] } };
     const r = m?.request;
-    if (failed || r?.action !== action || (start !== undefined && (r.position !== start || r.moves?.length))
-        || (line !== undefined && (r.moves?.join(" ") !== line || sessionStorage.getItem("line-trapped"))))
+    const before = Number(sessionStorage.getItem("line-trapped"));
+    if ((line === undefined && failed) || r?.action !== action
+        || (start !== undefined && (r.position !== start || r.moves?.length))
+        || (line !== undefined && (r.moves?.join(" ") !== line || before >= times)))
       return Reflect.apply(post, this, args);
     failed = true;
-    if (line !== undefined) sessionStorage.setItem("line-trapped", "1");
+    if (line !== undefined) sessionStorage.setItem("line-trapped", `${before + 1}`);
     (window as { startTrapped?: boolean }).startTrapped = true;
     const data = { type: "error", id: m.id, message: "RuntimeError: unreachable" };
     setTimeout(() => this.dispatchEvent(new MessageEvent("message", { data })));

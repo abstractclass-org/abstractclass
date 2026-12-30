@@ -135,6 +135,9 @@ searching it again, and to share it as text that others can read.
      `packages/engine/src/startCheck.ts`). An engine that fails in the check (a worker that does not start, fails or
      ends, a trap of its module) refuses nothing: the page gives the line "The engine has an error. Load the page
      again." (`engineLine`), and the analytics count the import as `engine` (design 17).
+   - **A shared analysis or an analysis file** whose main line has a refused move does not open on the Analysis board.
+     The notice names the edge in the same words, without "Check the record from there." A refused move in a variation
+     leaves out that move and the moves after it, and a notice says so (design 21, item 5).
 6. **Another engine:** the browser's store keys the results by the engine's search and the network's SHA-256 (design 05,
    item 3). An import keeps the file's mark when the site ships its network file, whatever the engine, and a mark of the
    site's engine stays over an earlier engine's. A file from an earlier engine therefore opens as a review snapshot of
