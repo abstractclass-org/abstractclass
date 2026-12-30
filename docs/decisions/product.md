@@ -17686,3 +17686,24 @@ abscls-fk68x, in Node.
 
   The dark values of Great and Blunder are 3.001 and 3.003. Great's 2.59 in the issue is the light theme's violet on the
   dark board, which no page shows.
+
+### Buttons in Blueprints' history list, and what a script's version counts (2026-12-30)
+
+Cyanotype's two tools put a button beside each game of strategyjam.org's list of Blueprints, as Hedge School's do on
+Enclosure's. The design is in [design 11](../design/11-early-access.md), "Buttons in the history lists". The shared code
+of the list took no change: Cyanotype gives it the rows of `blueprints`, its logo and its words. Three things in
+Cyanotype's own part came with it:
+
+- **The id of a game is its page's address,** as the rows give it. Cyanotype's reader gave the last part of the address,
+  and the wait goes on only for the same id.
+- **A player who is not logged in** gets the message at once, not after 30 seconds.
+- **The round button shows on a game's page alone.** The wider match covers the sandbox, which has the same row of
+  buttons.
+
+**The words for a set-up start** (abscls-9kjdp): Cyanotype's tools now say "this game starts from another position.
+Cyanotype reviews only games from the standard start.", as Hedge School's do.
+
+**A script's version counts the files that the script carries, and no other.** Before, each of the three versions
+counted the list's two files, Mistak's too, whose script carries neither. Each edit of the list would tell Mistak's
+players to update for nothing. Each site names its files, and a test compares the names with the script itself
+([design 29](../design/29-shared-packages.md), item 11).

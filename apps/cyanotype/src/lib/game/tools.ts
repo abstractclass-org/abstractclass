@@ -1,12 +1,14 @@
 // Cyanotype's tools for strategyjam.org (design 33): the bookmarklet and the userscript, on the tools' frame
 // (@abstractclass/import's bookmarklet.ts and userscript.ts), as Hedge School's (design 11), with Cyanotype's
 // parts: its names and texts, the button's picture and place, and its page code. The page code reads a strategyjam.org
-// game of Blueprints (strategyjamPage.ts) and writes its record (strategyjam.ts). The site serves the tools' files at
-// /bookmarklet.js, /cyanotype.user.js and /cyanotype.meta.js (src/routes), and its tools page gives the
-// bookmark (src/routes/tools). The texts are strict Simplified Technical English: the player follows them.
+// game of Blueprints (strategyjamPage.ts) and writes its record (strategyjam.ts). In strategyjam.org's history list of
+// Blueprints, both tools put a button beside each game (@abstractclass/import's historyButtons.ts and jamRows.ts). The
+// site serves the tools' files at /bookmarklet.js, /cyanotype.user.js and /cyanotype.meta.js (src/routes), and its tools
+// page gives the bookmark (src/routes/tools). The texts are strict Simplified Technical English: the player follows them.
 import { bookmarkletHref as href, bookmarkletScript as script } from "@abstractclass/import/bookmarklet.ts";
 import type { Tool } from "@abstractclass/import/importHash.ts";
-import type { Found } from "@abstractclass/import/pageCode.ts";
+import { jamRows } from "@abstractclass/import/jamRows.ts";
+import type { Found, HistoryRow } from "@abstractclass/import/pageCode.ts";
 import { userscriptHeader as header, userscriptSource as source, type ButtonPlace,
          type UserscriptSite } from "@abstractclass/import/userscript.ts";
 import { COPYRIGHT_HOLDER } from "@abstractclass/site/copyright.ts";
@@ -15,20 +17,28 @@ import { SITE_NAME } from "#lib/site.ts";
 import { jamRecord } from "./strategyjam.ts";
 import { explain, findJamGame, jamShownMove } from "./strategyjamPage.ts";
 
-/** The functions that `read` reaches through its page: each self-contained. */
-const PAGE = { findJamGame, jamShownMove, jamRecord, explain };
+/** The functions that `read` and `rows` reach through their page: each self-contained. */
+const PAGE = { findJamGame, jamShownMove, jamRecord, explain, jamRows };
 
 /** Reads the player's page on a click (@abstractclass/import's pageCode.ts): a strategyjam.org game of Blueprints, or
- *  why it has none. The record refuses a game of other rules, or from another start (strategyjam.ts). Self-contained:
- *  it reaches the other functions through `page`. */
+ *  why it has none. The record refuses a game of other rules, or from another start (strategyjam.ts). The game's id is
+ *  its page's address, as the list's rows give it (jamRows.ts). Self-contained: it reaches the other functions through
+ *  `page`. */
 function read(page: typeof PAGE, _tool: Tool, click: string, origin: string): Found {
   const game = page.findJamGame();
-  if (typeof game === "string") return { say: page.explain(game, click, origin) };
-  return { id: game.id, record: () => page.jamRecord(game), at: page.jamShownMove() };
+  if (typeof game === "string") return { say: page.explain(game, click, origin), last: game === "login" };
+  return { id: location.origin + location.pathname, record: () => page.jamRecord(game), at: page.jamShownMove(),
+           empty: !game.history.length };
+}
+
+/** The games of Blueprints' history list that the page shows, for the buttons (@abstractclass/import's pageCode.ts).
+ *  Self-contained, as `read`. */
+function rows(page: typeof PAGE): HistoryRow[] {
+  return page.jamRows("blueprints");
 }
 
 /** The page code that the tools carry. */
-const PAGE_CODE = { read, ...PAGE };
+const PAGE_CODE = { read, rows, ...PAGE };
 
 /** The bookmark's name, and the userscript's in Tampermonkey's lists. */
 export const TOOL_NAME = `Open in ${SITE_NAME}`;
@@ -39,11 +49,13 @@ export const TOOL_NAME = `Open in ${SITE_NAME}`;
  *  in a narrow one: both draw it inside the stage (`.stage .actions`). So the button is in the page's own layout in
  *  both, and covers nothing. In a wide window the column at the window's right holds the player's own hand, which a
  *  button fixed in the corner would cover. Before the game comes, the page has no row, and the button is fixed in the
- *  window's lower right corner. */
+ *  window's lower right corner. The userscript also runs on Blueprints' page with the lobby, the sandbox and the history
+ *  list, where this button does not show (`path`). */
 const BUTTON_PLACES: Record<string, ButtonPlace> = {
   "strategyjam.org": {
     css: "display: flex; justify-content: flex-end; margin-left: auto; order: 99; align-self: center; --size: 36px",
     into: ".stage .actions",
+    path: "/blueprints/game/",
   },
 };
 
@@ -56,7 +68,7 @@ const SITE: UserscriptSite<typeof PAGE_CODE> = {
   name: SITE_NAME, toolName: TOOL_NAME, id: "cyanotype", icon: svg, places: BUTTON_PLACES,
   description: "Opens the game of Blueprints on the strategyjam.org page in Cyanotype. It reads the game from the page. It sends no request to strategyjam.org, and it does not use your login.",
   author: COPYRIGHT_HOLDER, homepage: "https://yhkao.com",
-  matches: ["https://strategyjam.org/blueprints/game/*"],
+  matches: ["https://strategyjam.org/blueprints/*"], // the game pages, and the page with the history list
   page: PAGE_CODE,
 };
 

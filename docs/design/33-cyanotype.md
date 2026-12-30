@@ -701,7 +701,10 @@ Cyanotype has Hedge School's bookmarklet and userscript for strategyjam.org (des
    and Tampermonkey's menu entry say "Open this game in Cyanotype". The messages name "the Open in Cyanotype
    bookmark" and "the Cyanotype button". "Open", not Hedge School's "Review": the import page opens the game, in
    the review or on the Analysis board. The userscript's files are `/cyanotype.user.js` and
-   `/cyanotype.meta.js`. It runs on Blueprints' game pages alone (`https://strategyjam.org/blueprints/game/*`).
+   `/cyanotype.meta.js`. It runs on strategyjam.org's pages of Blueprints (`https://strategyjam.org/blueprints/*`):
+   the games' pages, and the page with the history list, where both tools put a button beside each game (design 11,
+   "Buttons in the history lists"). The page also has the lobby, and the sandbox is under the same path. The script
+   shows nothing on these two.
 2. **The page reader** (`strategyjamPage.ts`). Blueprints' game page is strategyjam.org's game page with Blueprints'
    module (the engine repository's `runs/strategyjam/blueprints/`, `g/blueprints/index-*.js`). In a wide window the
    module draws the stage itself (`.stage.stage-whole`), and in a narrow one strategyjam.org's own view draws it
@@ -710,13 +713,15 @@ Cyanotype has Hedge School's bookmarklet and userscript for strategyjam.org (des
    (`initial`), the moves, the clock (`initialMs`, `incrementMs`), the result, the scores (from the page's own rules
    module, `observe`), the game's id (the last part of the page's path), and the position that the page shows (the
    slider's value). The record (`strategyjam.ts`) refuses a game of other rules, of another rules version, or from
-   another start (item 10).
+   another start (item 10). For another start, the message is Hedge School's with Cyanotype's name: "this game starts
+   from another position. Cyanotype reviews only games from the standard start."
 3. **The button's place:** at the end of the page's row of buttons for the game (`.stage .actions`: Sandbox, Download
    record, Resign), to the right, in a row of its own when the row is full. Both layouts draw that row inside the
    stage: at the foot of the column beside the board in a wide window, and in the panel in a narrow one. Hedge
    School's button on Enclosure's page ends the move list's legend, which Blueprints' page does not have. In a wide
    window the column at the window's right holds the player's own hand, which a button fixed in the corner would
-   cover. Before the game comes, the button is fixed in the window's lower right corner, as Hedge School's is.
+   cover. Before the game comes, the button is fixed in the window's lower right corner, as Hedge School's is. It
+   shows on a game's page alone (`path` in `BUTTON_PLACES`): the sandbox has the same row.
 4. **The button's picture:** the logo, its blue tile on the button's dark ground ("The logo", item 3), as Hedge
    School's button shows its collie's head.
 5. **The import page** (`/import`) offers the game that a tool sent in the review or on the Analysis board, as
@@ -768,6 +773,7 @@ the owner (abscls-8tl1.12). The unit tests use page states that they make, with 
 played (`fixtures.json`), and the built tools ran on mock pages of both layouts in Chromium. The browser test
 `apps/hedgeschool/tests/userscripts.spec.ts` runs the served userscript on a stand-in of the wide layout, written by
 hand (design 11, "The bookmarklet and the userscript"). It opens the game on the import page and on the Analysis board.
+`apps/hedgeschool/tests/history-jam.spec.ts` runs both tools on a stand-in of the history list.
 
 ## The review and the Analysis board
 
@@ -1981,7 +1987,8 @@ No gap. `static/_headers` and the check of a deployed site (`scripts/release-che
   the Analysis board, with its test on the engine in Node (`recordCheck.engine.test.ts`).
   `src/routes/bookmarklet.js/`, `cyanotype.user.js/` and `cyanotype.meta.js/`: the tools' files, which
   `static/_headers` serves with `no-cache`. `apps/hedgeschool/tests/userscripts.spec.ts`: the browser test of the
-  served userscript. `vite.config.ts`: the build's address for the userscript, the userscript's versions, and the
+  served userscript, and `history-jam.spec.ts` that of both tools on the history list. `vite.config.ts`: the build's
+  address for the userscript, the userscript's versions (of the files that `userscriptFiles.ts` names), and the
   engine package's two settings ("The engine's files", item 5), as Hedge School's.
 - `packages/import/` (`@abstractclass/import`): the tools' frame, the hash after the `#`, the import's events, the
   import page's choice for a tool's game (`ToolChoice.svelte`, with `import.css` for its classes) and the review's

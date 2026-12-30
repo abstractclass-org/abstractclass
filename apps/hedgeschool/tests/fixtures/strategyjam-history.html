@@ -1,6 +1,7 @@
 <!doctype html>
-<!-- A stand-in of strategyjam.org's page of Enclosure (/enclosure/), written by hand for the tests of the buttons beside
-     the games of its history list (tests/history-jam.spec.ts), from design 11, "Buttons in the history lists". The part
+<!-- A stand-in of strategyjam.org's page of a game (/enclosure/ or /blueprints/), written by hand for the tests of the
+     buttons beside the games of its history list (tests/history-jam.spec.ts), from design 11, "Buttons in the history
+     lists". The game's part of the address comes from the address at which the test serves this file. The part
      of the address after the "#" says which of its views shows: the lobby (#play), the list (#history, also with its
      filters: #history?result=draw&player=NAME) and the players (#players). Each view is drawn in div.lobby, a box that
      scrolls by itself. In the list, each day has a heading and a ul.rows, and each game an li.game-row, a flex box with
@@ -12,7 +13,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
-<title>Enclosure on strategyjam.org, by hand</title>
+<title>A game's page of strategyjam.org, by hand</title>
 <style>
   :root { --page: #14161b; --ink: #e8e8ea; --muted: #9a9ea8; --line: #2c3038; color-scheme: dark; }
   :root[data-theme="light"] { --page: #faf9f6; --ink: #1c1e22; --muted: #666a72; --line: #dcdad4; color-scheme: light; }
@@ -59,6 +60,7 @@
   { "id": "made05", "first": "gorse_test", "verb": "beat", "second": "hazel_test", "change": "+10", "end": "Resignation", "moves": 34, "minutes": 9 }
 ]</script>
 <script>
+  const GAME = location.pathname.split("/")[1]; // "enclosure" or "blueprints"
   const PAGE = 50, DAY = 20; // how many rows "Show more" adds, and how many games a day has
   const games = JSON.parse(document.querySelector("#games").textContent);
   const trees = ["alder", "birch", "cedar", "fir", "gorse", "hazel", "ivy"];
@@ -82,7 +84,7 @@
     const link = el("a", "row-pick game-pick", player(game.first, false, game.change), el("span", "game-verb", game.verb),
       player(game.second, true), el("span", "game-time", "14:02"),
       el("span", "game-how", `${game.end} · ${game.moves} ${game.moves === 1 ? "move" : "moves"} · ${game.minutes} min · Casual`));
-    link.href = `/enclosure/game/${game.id}`;
+    link.href = `/${GAME}/game/${game.id}`;
     return el("li", "row game-row", link);
   }
   /** Puts these elements in the parent in their order, before the element `end`, with as few moves as React makes, and by

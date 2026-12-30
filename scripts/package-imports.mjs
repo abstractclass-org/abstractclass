@@ -40,6 +40,7 @@ export const COMPUTED_PATHS = new Map([
   ["packages/storage/src/persist.test.ts", "its own module again, with a query"],
   ["packages/site/src/sound.test.ts", "its own module again, with a query"],
   ["packages/site/src/leaving.test.ts", "its own module again, with a query"],
+  ["packages/import/src/carriedFiles.test.ts", "small tools that the test writes in a temporary folder"],
 ]);
 
 const lineOf = (text, index) => text.slice(0, index).split("\n").length;

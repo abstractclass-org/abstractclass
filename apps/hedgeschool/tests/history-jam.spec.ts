@@ -1,34 +1,73 @@
-// Checks the buttons that Hedge School's two tools put beside the games of strategyjam.org's history list (design 11,
-// "Buttons in the history lists"; packages/import/src/historyButtons.ts and jamRows.ts), each tool on stand-ins with
-// made-up players: the page with the list (tests/fixtures/strategyjam-history.html), and a game's own page
-// (tests/fixtures/strategyjam-enclosure.html), which a button opens in a new tab. Playwright's routes serve them at
+// Checks the buttons that Hedge School's two tools put beside the games of strategyjam.org's history list of Enclosure, and
+// Cyanotype's beside those of Blueprints' (design 11, "Buttons in the history lists"; packages/import/src/
+// historyButtons.ts and jamRows.ts), each tool on stand-ins with made-up players: the page with the list, one file for
+// both games (tests/fixtures/strategyjam-history.html), and a game's own page (strategyjam-enclosure.html and
+// strategyjam-blueprints.html there), which a button opens in a new tab. Playwright's routes serve them at
 // strategyjam.org's addresses, and the browser resolves no address of it (playwright.config.ts), so nothing goes to it.
-// Tampermonkey's functions are stubs, and the userscript's address of its own site is the preview's here.
+// Tampermonkey's functions are stubs, and the userscript's address of its own site is the preview's here. The cases of
+// what each site gives run for both sites, and those of the shared code alone for Hedge School.
 // history-buttons.spec.ts has the same buttons on meaf.us's list, which opens a game in its own document.
-// Run, with BASE_URL: npm run test:layout -- --project=chromium tests/history-jam.spec.ts.
+// Run, with BASE_URL and CYANOTYPE_BASE_URL: npm run test:layout -- --project=chromium tests/history-jam.spec.ts.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
-import { menuNames, openedTabs, servePage, stubTampermonkey } from "./userscript-page.ts";
+import { HEAD_COAT, HEAD_SILHOUETTE } from "../src/lib/collie.ts";
+import { LOGO } from "../../cyanotype/src/lib/brand/logo.ts";
+import { declineGames } from "./cyanotype-consent.ts";
+import { CYANOTYPE, noReview } from "./cyanotype-review.ts";
+import { TOOLS, menuNames, openedTabs, servePage, toolCode, watchLogin, type ToolName, type ToolSite } from "./userscript-page.ts";
 
 const JAM = /^https?:\/\/([^/]*\.)?strategyjam\.org\//;
-const PAGE = "https://strategyjam.org/enclosure/", LIST = `${PAGE}#history`;
+const JAM_ORIGIN = "https://strategyjam.org";
 const fixture = (file: string) => readFileSync(new URL(`fixtures/${file}`, import.meta.url), "utf8");
-const listHtml = fixture("strategyjam-history.html"), gameHtml = fixture("strategyjam-enclosure.html");
+const listHtml = fixture("strategyjam-history.html");
 interface Game { id: string; first: string; second: string; moves: number }
 const GAMES = JSON.parse(/<script type="application\/json" id="games">([^]*?)<\/script>/.exec(listHtml)![1]) as Game[];
 const WITH_MOVES = GAMES.filter(g => g.moves > 0);
-const LENGTH = 9; // the edges of the stand-in's one game, which each game's page shows
 
-const NAME = "Review in Hedge School", OPEN = "Open this game in Hedge School";
-const label = (game: Game) => `${NAME}: ${game.first} vs ${game.second}`;
-const TOOLS = ["userscript", "bookmarklet"] as const;
-type ToolName = (typeof TOOLS)[number];
+/** What a case needs of a site: its name, the elements that hold its buttons in the list (`beside`) and the round one on
+ *  a game's page (`round`), the page's row that takes the round one (`row`), the shapes of its picture, its game's page
+ *  with the list (`page`, `list`), and a game's page: its file, the length of its one game as the import page gives it,
+ *  the text of its props, and a change that gives it another first position. `login` is what the tools say to a player
+ *  who is not logged in. */
+interface Site extends ToolSite {
+  name: string; beside: string; round: string; row: string; picture: readonly (readonly [string, Readonly<Record<string, string | number>>])[];
+  page: string; list: string; html: string; length: string; props: string; otherStart: [string, string]; login: string;
+}
+const HEDGE_SCHOOL: Site = {
+  name: "Hedge School", base: () => test.info().project.use.baseURL!, id: "hedge-school", tool: "Review in Hedge School",
+  beside: "hedge-school-history", round: "hedge-school", row: ".enc-legend",
+  picture: [["path", { fill: "#fff", d: HEAD_SILHOUETTE }], ["path", { fill: "#0b0c0e", d: HEAD_COAT }]],
+  page: `${JAM_ORIGIN}/enclosure/`, list: `${JAM_ORIGIN}/enclosure/#history`, html: fixture("strategyjam-enclosure.html"),
+  length: "9 edges", props: 'const props = { game: { rules }, state, status: "live" };', otherStart: ["{ turn: 0,", "{ turn: 1,"],
+  login: "strategyjam.org shows a finished game only to a player who is logged in. Log in.",
+};
+const CYANOTYPE_SITE: Site = {
+  name: "Cyanotype", base: () => CYANOTYPE!, id: "cyanotype", tool: "Open in Cyanotype",
+  beside: "cyanotype-history", round: "cyanotype-tool", row: ".stage .actions", picture: LOGO,
+  page: `${JAM_ORIGIN}/blueprints/`, list: `${JAM_ORIGIN}/blueprints/#history`, html: fixture("strategyjam-blueprints.html"),
+  length: "9 moves", props: 'const props = { game: { rules }, gameId: "test01", state, status: "live" };',
+  otherStart: ['"-6,0": [0,"star"]', '"-6,0": [0,"plain"]'],
+  login: "strategyjam.org shows a finished game only after you log in. Log in to strategyjam.org.",
+};
+const SITES = [HEDGE_SCHOOL, CYANOTYPE_SITE];
+const { page: PAGE, list: LIST, tool: NAME } = HEDGE_SCHOOL;
+const openLabel = (site: Site) => `Open this game in ${site.name}`; // the round button, and the menu's entry
+const OPEN = openLabel(HEDGE_SCHOOL);
+const label = (game: Game, site = HEDGE_SCHOOL) => `${site.tool}: ${game.first} vs ${game.second}`;
+/** Skips the case when a site of it has no preview here that can show a game (Cyanotype's import page checks a game with
+ *  the engine's rules), and keeps Cyanotype's consent card away. */
+async function needs(page: Page, ...sites: Site[]) {
+  if (!sites.includes(CYANOTYPE_SITE)) return;
+  const skip = await noReview(page);
+  test.skip(!!skip, skip);
+  await declineGames(page.context());
+}
 
-/** How a game's page is there: how long its document takes (`slow`), how long the page then has no game (`late`), the
- *  status that it shows when no game comes, another first position (`turn`), a header of its answer, and code of its
- *  own (`code`). */
+/** How a game's page is there: how long its document takes (`slow`), how long the page then has no game (`late`), or the
+ *  game with no move (`bare`), the status that it shows when no game comes, another first position (`moved`), a header
+ *  of its answer, and code of its own (`code`). */
 interface GamePage {
-  slow?: number; late?: number; status?: string; turn?: number; headers?: Record<string, string>; code?: string;
+  slow?: number; late?: number; bare?: boolean; status?: string; moved?: boolean; headers?: Record<string, string>; code?: string;
 }
 
 /** A text with this part of it changed, which must be there once. */
@@ -36,13 +75,14 @@ const changed = (text: string, part: string, to: string) => {
   expect(text.split(part), part).toHaveLength(2);
   return text.replace(part, () => to);
 };
-/** The page of this game: the site's page first has no game (`state` is null), and then the whole one. */
-const gamePage = (game: Game, { late = 300, status, turn = 0 }: GamePage) => {
-  let html = changed(gameHtml, 'seats: ["alder_test", "birch_test"]', `seats: ${JSON.stringify([game.first, game.second]).replaceAll("<", "\\u003c")}`);
-  html = changed(html, "{ turn: 0,", `{ turn: ${turn},`);
-  return changed(html, 'const props = { game: { rules }, state, status: "live" };', status
+/** The page of this game: the site's page first has no game (`state` is null) or no move, and then the whole game. */
+const gamePage = (site: Site, game: Game, { late = 300, bare, status, moved }: GamePage) => {
+  let html = changed(site.html, 'seats: ["alder_test", "birch_test"]', `seats: ${JSON.stringify([game.first, game.second]).replaceAll("<", "\\u003c")}`);
+  if (moved) html = changed(html, ...site.otherStart);
+  const first = bare ? "{ ...state, history: [] }" : "null";
+  return changed(html, site.props, status
     ? `const props = { game: { rules }, state: null, status: ${JSON.stringify(status)} };`
-    : `const props = { game: { rules }, state: null, status: "connecting" };
+    : `const props = { game: { rules }, state: ${first}, status: "connecting" };
        setTimeout(() => Object.assign(props, { state, status: "archived" }), ${late});`);
 };
 
@@ -50,28 +90,15 @@ const gamePage = (game: Game, { late = 300, status, turn = 0 }: GamePage) => {
  *  page as Tampermonkey does, and the bookmarklet by a click. `pages` says how a game's page is, by the game's id, and
  *  `css` is added to the list's styles. Gives the addresses that the browser asked for, the messages of the list's own
  *  box (`said`), the tabs that the list opened, and `start`, which runs the tool again. */
-async function openList(page: Page, tool: ToolName, { pages = {}, css = "", address = LIST }:
-                        { pages?: Record<string, GamePage>; css?: string; address?: string } = {}) {
-  const base = test.info().project.use.baseURL!, said = boxes(page), tabs: Page[] = [];
-  let run: string;
-  if (tool === "userscript") {
-    run = await (await page.request.get("/hedge-school.user.js")).text();
-    const own = /^\/\/ @namespace +(https?:\/\/[^/\n]+)\/$/m.exec(run)![1];
-    run = run.replaceAll(own, new URL(base).origin);
-    await stubTampermonkey(page);
-  } else {
-    await page.goto("/tools");
-    const href = await page.getByRole("link", { name: NAME, exact: true }).getAttribute("href");
-    run = decodeURIComponent(href!.slice("javascript:".length));
-    // The bookmark loads its code from the preview on this computer: a page on a public address needs the permission.
-    await page.context().grantPermissions(["local-network-access"], { origin: new URL(LIST).origin });
-  }
-  const asked = await servePage(page, JAM, PAGE, changed(listHtml, "</style>", `${css}</style>`));
-  await page.context().route(/^https:\/\/strategyjam\.org\/enclosure\/game\/[^/]+$/, async route => {
+async function openList(page: Page, tool: ToolName, { site = HEDGE_SCHOOL, pages = {}, css = "", address = site.list }:
+                        { site?: Site; pages?: Record<string, GamePage>; css?: string; address?: string } = {}) {
+  const base = site.base(), said = boxes(page), tabs: Page[] = [], run = await toolCode(page, site, tool, JAM_ORIGIN);
+  const asked = await servePage(page, JAM, site.page, changed(listHtml, "</style>", `${css}</style>`));
+  await page.context().route(url => url.href.startsWith(`${site.page}game/`), async route => {
     const id = route.request().url().split("/").at(-1)!, how = pages[id] ?? {};
     if (how.slow) await new Promise(done => setTimeout(done, how.slow));
     const inList = (id: string) => (0, eval)("games").find((g: Game) => g.id === id) as Game;
-    let body = gamePage(GAMES.find(g => g.id === id) ?? await page.evaluate(inList, id), how);
+    let body = gamePage(site, GAMES.find(g => g.id === id) ?? await page.evaluate(inList, id), how);
     if (how.code) body = changed(body, "<body>", `<body><script>${how.code}</script>`);
     // Tampermonkey runs the script on this page too, when the page is ready.
     if (tool === "userscript") {
@@ -89,18 +116,18 @@ async function openList(page: Page, tool: ToolName, { pages = {}, css = "", addr
 }
 
 /** The button beside a game, by its words for a screen reader. */
-const buttonOf = (page: Page, game: Game) => page.getByRole("button", { name: label(game), exact: true });
-const hosts = (page: Page) => page.locator("hedge-school-history");
+const buttonOf = (page: Page, game: Game, site = HEDGE_SCHOOL) => page.getByRole("button", { name: label(game, site), exact: true });
+const hosts = (page: Page, site = HEDGE_SCHOOL) => page.locator(site.beside);
 /** Presses a game's button, and gives the new tab. */
-async function press(page: Page, game: Game) {
+async function press(page: Page, game: Game, site = HEDGE_SCHOOL) {
   const opened = page.waitForEvent("popup");
-  await buttonOf(page, game).click();
+  await buttonOf(page, game, site).click();
   return opened;
 }
 /** Checks the game on the import page, which this tab went on to. */
-async function showsGame(tab: Page, game: Game) {
+async function showsGame(tab: Page, game: Game, site = HEDGE_SCHOOL) {
   await expect(tab.getByRole("heading", { level: 1 })).toHaveText("A game from strategyjam.org", { timeout: 60_000 });
-  await expect(tab.getByText(`${game.first} against ${game.second}, ${LENGTH} edges.`)).toBeVisible();
+  await expect(tab.getByText(`${game.first} against ${game.second}, ${site.length}.`)).toBeVisible();
 }
 /** The messages of a tab: the texts of the browser's own boxes there, from this call on. */
 function boxes(tab: Page) {
@@ -115,32 +142,98 @@ const rows = (page: Page) => page.locator("li.game-row").evaluateAll(all => all.
            button: host?.shadowRoot?.querySelector("button")?.getAttribute("aria-label") ?? "none" };
 }));
 
-for (const tool of TOOLS) {
-  const again = tool === "userscript" ? "the Hedge School button" : `the ${NAME} bookmark`;
+for (const site of SITES) for (const tool of TOOLS) {
+  const again = tool === "userscript" ? `the ${site.name} button` : `the ${site.tool} bookmark`;
 
-  test(`${tool}: one click on a game's button opens one tab, which shows the game's page and goes on to the import page`, async ({ page }) => {
-    const { asked, base, said, tabs } = await openList(page, tool, { pages: { made02: { slow: 400, late: 800 } } });
+  test(`${site.name}'s ${tool}: one click on a game's button opens one tab, which shows the game's page and goes on to the import page`, async ({ page }) => {
+    await needs(page, site);
+    const { asked, base, said, tabs } = await openList(page, tool, { site, pages: { made02: { slow: 400, late: 800 } } });
     const game = GAMES[1]; // its first player's name is HTML, which the page and the button show as text
-    await expect(buttonOf(page, game)).toHaveAttribute("title", NAME);
+    await expect(buttonOf(page, game, site)).toHaveAttribute("title", site.tool);
     await page.evaluate(() => Object.assign(window, { same: true }));
-    const tab = await press(page, game), seen: string[] = [];
+    const tab = await press(page, game, site), seen: string[] = [];
     tab.on("framenavigated", frame => seen.push(frame.url()));
-    await showsGame(tab, game);
-    const address = `${PAGE}game/${game.id}`, sent = new URLSearchParams(new URL(seen.find(url => url.includes("/import#"))!).hash.slice(1));
-    expect(asked.filter(url => JAM.test(url)), "the game's own page came first, once").toEqual([PAGE, address]);
+    await showsGame(tab, game, site);
+    const address = `${site.page}game/${game.id}`, sent = new URLSearchParams(new URL(seen.find(url => url.includes("/import#"))!).hash.slice(1));
+    expect(asked.filter(url => JAM.test(url)), "the game's own page came first, once").toEqual([site.page, address]);
     expect({ tool: sent.get("tool"), site: sent.get("site"), at: sent.get("at"), game: /\[Site "(.*)"\]/.exec(sent.get("record")!)?.[1] })
       .toEqual({ tool, site: "strategyjam.org", at: "", game: address });
     expect(new URL(tab.url()).origin).toBe(new URL(base).origin);
     // The list is as it was, in its own tab, with no message, and no second tab came.
     expect(await page.evaluate(() => "same" in window), "the list's own document").toBe(true);
-    expect(page.url()).toBe(LIST);
-    await expect(buttonOf(page, game)).toBeVisible();
+    expect(page.url()).toBe(site.list);
+    await expect(buttonOf(page, game, site)).toBeVisible();
     await expect(page.getByRole("status")).toHaveCount(0);
     expect(said).toEqual([]);
     expect(tabs).toHaveLength(1);
     if (tool === "userscript") expect(await openedTabs(page), "none by Tampermonkey").toEqual([]);
   });
 
+  test(`${site.name}'s ${tool}: a game that the tool cannot take, and a player who is not logged in: the new tab gives the message`, async ({ page }) => {
+    await needs(page, site);
+    const { said, tabs } = await openList(page, tool, { site, pages: { made01: { moved: true }, made03: { status: "login" } } });
+    for (const [game, words] of [
+      [GAMES[0], `${site.name}: this game starts from another position. ${site.name} reviews only games from the standard start.`],
+      [GAMES[2], `${site.name}: ${site.login} Then click ${again} again.`],
+    ] as const) {
+      const tab = await press(page, game, site), own = boxes(tab);
+      if (tool === "userscript") await expect(tab.getByRole("status").filter({ visible: true })).toHaveText(words);
+      else await expect.poll(() => own).toEqual([words]);
+      expect(tab.url(), "the tab stays on the game's page").toBe(`${site.page}game/${game.id}`);
+      if (tool === "userscript") await expect(tab.getByRole("button", { name: openLabel(site) }), "the usual button").toBeVisible();
+    }
+    expect(said, "nothing on the list").toEqual([]);
+    expect(tabs).toHaveLength(2);
+  });
+
+  test(`${site.name}'s ${tool}: a game's page that has no move at first: the new tab waits for the game's moves`, async ({ page }) => {
+    await needs(page, site);
+    const { said } = await openList(page, tool, { site, pages: { made01: { bare: true, late: 1500 } } });
+    const tab = await press(page, GAMES[0], site), own = boxes(tab);
+    await showsGame(tab, GAMES[0], site);
+    expect([...said, ...own], "no message that the game has no moves").toEqual([]);
+  });
+
+  test(`${site.name}'s ${tool}: it sends nothing to strategyjam.org and reads nothing of the login, on the list and in the new tab`, async ({ page }) => {
+    await needs(page, site);
+    // The game's page itself reads one key, which shows that the notes work in the new tab.
+    const reads = await watchLogin(page, JAM_ORIGIN);
+    const { asked } = await openList(page, tool, { site, pages: { made01: { code: 'sessionStorage.getItem("a key of the page");' } } }), tab = await press(page, GAMES[0], site);
+    await showsGame(tab, GAMES[0], site);
+    await page.waitForTimeout(1200); // two looks of the tools' timers more
+    const game = `${site.page}game/${GAMES[0].id}`;
+    expect(asked.filter(url => JAM.test(url)), "the list, and the game's page as after a click on its row").toEqual([site.page, game]);
+    // The userscript's own key, which names a game of this tab that waits for a reload
+    const key = `${site.id}:review-after-load`, path = new URL(site.page).pathname;
+    expect([...new Set(reads)].sort()).toEqual([
+      ...(tool === "userscript" ? [`${path} ${key}`] : []), `${path}game/${GAMES[0].id} a key of the page`,
+      ...(tool === "userscript" ? [`${path}game/${GAMES[0].id} ${key}`] : [])]);
+  });
+
+  test(`${site.name}'s ${tool}: at 390 and 1,100 pixels, each game with a move has one button with the site's picture, at its row's right end`, async ({ page }) => {
+    await needs(page, site);
+    await openList(page, tool, { site });
+    const wanted = GAMES.map(g => ({ id: g.id, more: 0, button: g.moves ? label(g, site) : "none" })); // none with no move
+    await expect.poll(async () => (await rows(page)).slice(0, GAMES.length)).toEqual(wanted);
+    await expect(hosts(page, site)).toHaveCount(49);
+    const shapes = site.picture.map(([tag, own]) => [tag, Object.fromEntries(Object.entries(own).map(([k, v]) => [k, String(v)]))]);
+    for (const width of [390, 1100]) {
+      await page.setViewportSize({ width, height: 800 });
+      // The tool places the buttons at the resize, before the next frame is drawn.
+      await page.evaluate(() => new Promise(drawn => requestAnimationFrame(() => requestAnimationFrame(drawn))));
+      const places = await hosts(page, site).evaluateAll(all => all.map(host => {
+        const button = host.shadowRoot!.querySelector("button")!, svg = button.querySelector("svg")!, li = host.parentElement!.getBoundingClientRect();
+        const b = button.getBoundingClientRect(), drawn = svg.getBoundingClientRect();
+        return { size: [b.width, b.height], right: Math.round(li.right - b.right), inside: b.top >= li.top - 1 && b.bottom <= li.bottom + 2,
+                 drawn: drawn.width > 20 && drawn.left >= b.left && drawn.right <= b.right && drawn.top >= b.top && drawn.bottom <= b.bottom,
+                 shapes: [...svg.children].map(e => [e.localName, Object.fromEntries([...e.attributes].map(a => [a.name, a.value]))]) };
+      }));
+      for (const place of places) expect(place, `${width} pixels`).toEqual({ size: [44, 44], right: 0, inside: true, drawn: true, shapes });
+    }
+  });
+}
+
+for (const tool of TOOLS) {
   test(`${tool}: a tab that the browser blocks gives its message on the list`, async ({ page }) => {
     const { said, tabs } = await openList(page, tool);
     await page.evaluate(() => { window.open = () => null; }); // as a popup blocker answers
@@ -150,22 +243,6 @@ for (const tool of TOOLS) {
     else await expect.poll(() => said).toEqual([words]);
     expect(page.url()).toBe(LIST);
     expect(tabs).toEqual([]);
-  });
-
-  test(`${tool}: a game that the tool cannot take, and a player who is not logged in: the new tab gives the message`, async ({ page }) => {
-    const { said, tabs } = await openList(page, tool, { pages: { made01: { turn: 1 }, made03: { status: "login" } } });
-    for (const [game, words] of [
-      [GAMES[0], "Hedge School: this game starts from another position. Hedge School reviews only games from the standard start."],
-      [GAMES[2], `Hedge School: strategyjam.org shows a finished game only to a player who is logged in. Log in. Then click ${again} again.`],
-    ] as const) {
-      const tab = await press(page, game), own = boxes(tab);
-      if (tool === "userscript") await expect(tab.getByRole("status").filter({ visible: true })).toHaveText(words);
-      else await expect.poll(() => own).toEqual([words]);
-      expect(tab.url(), "the tab stays on the game's page").toBe(`${PAGE}game/${game.id}`);
-      if (tool === "userscript") await expect(tab.getByRole("button", { name: OPEN }), "the usual button").toBeVisible();
-    }
-    expect(said, "nothing on the list").toEqual([]);
-    expect(tabs).toHaveLength(2);
   });
 
   test(`${tool}: a list closed once the game's page has loaded: the tab goes on by itself`, async ({ page }) => {
@@ -257,68 +334,60 @@ for (const tool of TOOLS) {
     await showsGame(await opened, GAMES[0]);
   });
 
-  test(`${tool}: it sends nothing to strategyjam.org and reads nothing of the login, on the list and in the new tab`, async ({ page }) => {
-    // Each page notes each use of what a login can be in, by any code, as in history-buttons.spec.ts. The new
-    // tab's window is the one of its empty first page, whose address is about:blank and whose origin is the list's, and
-    // the browser runs this script there alone. The game's page itself reads one key, which shows that the notes work.
-    const reads: string[] = [];
-    await page.context().exposeFunction("noteRead", (what: string) => { reads.push(what); });
-    await page.context().addInitScript(() => {
-      if (self.origin !== "https://strategyjam.org") return;
-      const note = (what: string) => (window as unknown as { noteRead(what: string): void }).noteRead(`${location.pathname} ${what}`);
-      const noted = (owner: object, name: string, give = (value: object) => { note(name); return value; }) => {
-        const { get, ...own } = Object.getOwnPropertyDescriptor(owner, name)!;
-        Object.defineProperty(owner, name, { ...own, get() { return give(get!.call(this)); } });
-      };
-      noted(Document.prototype, "cookie");
-      for (const name of ["cookieStore", "localStorage", "indexedDB", "caches"]) noted(window, name);
-      noted(window, "sessionStorage", store => new Proxy(store as Storage, {
-        ownKeys: () => { note("every key"); return []; },
-        get: (_, key) => (key === "getItem" ? (item: string) => { note(item); return (store as Storage).getItem(item); }
-          : key === "setItem" || key === "removeItem" ? (store as Storage)[key].bind(store)
-          : (note(String(key)), Reflect.get(store, key))),
-      }));
-      for (const name of ["WebSocket", "EventSource"] as const)
-        Object.assign(window, { [name]: new Proxy(window[name], { construct(made, [url]: [string]) { note(`a socket to ${url}`); return new made(url); } }) });
-    });
-    const { asked } = await openList(page, tool, { pages: { made01: { code: 'sessionStorage.getItem("a key of the page");' } } }), tab = await press(page, GAMES[0]);
-    await showsGame(tab, GAMES[0]);
-    await page.waitForTimeout(1200); // two looks of the tools' timers more
-    const game = `${PAGE}game/${GAMES[0].id}`;
-    expect(asked.filter(url => JAM.test(url)), "the list, and the game's page as after a click on its row").toEqual([PAGE, game]);
-    // The userscript's own key, which names a game of this tab that waits for a reload
-    const key = "hedge-school:review-after-load";
-    expect([...new Set(reads)].sort()).toEqual([
-      ...(tool === "userscript" ? [`/enclosure/ ${key}`] : []), `/enclosure/game/${GAMES[0].id} a key of the page`,
-      ...(tool === "userscript" ? [`/enclosure/game/${GAMES[0].id} ${key}`] : [])]);
+}
+
+for (const site of SITES) {
+  test(`${site.name}'s userscript: outside the list it shows nothing on the page, and Tampermonkey's menu keeps its entry`, async ({ page }) => {
+    await needs(page, site);
+    await openList(page, "userscript", { site, address: site.page });
+    await expect(page.getByRole("heading", { name: "Chat" })).toBeVisible();
+    await page.waitForTimeout(1200); // two looks of the tool's timer
+    await expect(hosts(page, site)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: openLabel(site) })).toHaveCount(0);
+    expect(await menuNames(page)).toEqual([openLabel(site)]);
+    await page.getByRole("link", { name: "History" }).click(); // the same document
+    await expect(buttonOf(page, GAMES[0], site)).toBeVisible();
+    await expect(page.getByRole("button", { name: openLabel(site) }), "the button for a game's page").toHaveCount(0);
+  });
+
+  test(`${site.name}'s userscript: on the sandbox, which has the round button's row too, the page stays as it is`, async ({ page }) => {
+    await needs(page, site);
+    await openList(page, "userscript", { site }); // the script's stubs and the routes
+    await page.context().route(`${site.page}sandbox`, route => route.fulfill({ contentType: "text/html", body: site.html }));
+    const script = await (await page.request.get(new URL(`/${site.id}.user.js`, site.base()).href)).text();
+    await page.goto(`${site.page}sandbox`);
+    const row = () => page.locator(site.row).evaluate(el => [el.children.length, el.getBoundingClientRect().height]);
+    const before = await row();
+    await page.addScriptTag({ content: script });
+    await expect(page.locator(site.round)).toHaveCount(2); // the notes and the button, in the page's body
+    await page.waitForTimeout(600); // a look of the script's timer
+    expect(await row()).toEqual(before);
+    await expect(page.getByRole("button", { name: openLabel(site) })).toHaveCount(0);
   });
 }
 
-test("userscript: outside the list it shows nothing on the page, and Tampermonkey's menu keeps its entry", async ({ page }) => {
-  await openList(page, "userscript", { address: PAGE });
-  await expect(page.getByRole("heading", { name: "Chat" })).toBeVisible();
-  await page.waitForTimeout(1200); // two looks of the tool's timer
-  await expect(hosts(page)).toHaveCount(0);
-  await expect(page.getByRole("button", { name: OPEN })).toHaveCount(0);
-  expect(await menuNames(page)).toEqual([OPEN]);
-  await page.getByRole("link", { name: "History" }).click(); // the same document
-  await expect(buttonOf(page, GAMES[0])).toBeVisible();
-  await expect(page.getByRole("button", { name: OPEN }), "the button for a game's page").toHaveCount(0);
-});
-
-test("userscript: on the sandbox, which has the move list's legend too, the page stays as it is", async ({ page }) => {
-  await openList(page, "userscript"); // the script's stubs and the routes
-  await page.context().route(`${PAGE}sandbox`, route => route.fulfill({ contentType: "text/html", body: gameHtml }));
-  const script = await (await page.request.get("/hedge-school.user.js")).text();
-  await page.goto(`${PAGE}sandbox`);
-  const legend = () => page.locator(".enc-legend").evaluate(el => [el.children.length, el.getBoundingClientRect().height]);
-  const before = await legend();
-  await page.addScriptTag({ content: script });
-  await expect(page.locator("hedge-school")).toHaveCount(2); // the notes and the button, in the page's body
-  await page.waitForTimeout(600); // a look of the script's timer
-  expect(await legend()).toEqual(before);
-  await expect(page.getByRole("button", { name: OPEN })).toHaveCount(0);
-});
+for (const site of SITES)
+  test(`a player with both sites' userscripts sees ${site.name}'s button alone beside each game of ${site.page}`, async ({ page }) => {
+    await needs(page, ...SITES);
+    const scripts = [];
+    for (const own of SITES) scripts.push({ own, run: await toolCode(page, own, "userscript", JAM_ORIGIN) });
+    // Tampermonkey runs the one script whose header names this page.
+    const runs = scripts.filter(({ run }) => [...run.matchAll(/^\/\/ @match +(.*)\*$/gm)].some(([, start]) => site.list.startsWith(start)));
+    expect(runs.map(({ own }) => own.name)).toEqual([site.name]);
+    await servePage(page, JAM, site.page, listHtml);
+    await page.goto(site.list);
+    const wanted = GAMES.map(g => ({ id: g.id, more: 0, button: g.moves ? label(g, site) : "none" }));
+    const seen = async () => (await rows(page)).slice(0, GAMES.length);
+    await page.addScriptTag({ content: runs[0].run });
+    await expect.poll(seen).toEqual(wanted);
+    // The other script adds nothing here, also when it runs.
+    const other = scripts.find(({ own }) => own !== site)!;
+    await page.addScriptTag({ content: other.run });
+    await expect(page.locator(other.own.round), "it runs: its notes and its round button").toHaveCount(2);
+    await page.waitForTimeout(1200); // two looks of the scripts' timers
+    expect(await seen()).toEqual(wanted);
+    await expect(page.locator(other.own.beside)).toHaveCount(0);
+  });
 
 test("the list scrolls in its own box, and each button stays with its row", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 500 });

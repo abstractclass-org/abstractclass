@@ -5,6 +5,7 @@ import { defaultClientConditions, defineConfig } from 'vite';
 import { readFileSync } from 'node:fs';
 import { engineFiles } from '@abstractclass/analysis/cache.ts';
 import { userscriptCode, userscriptVersion } from '@abstractclass/import/userscriptVersions.ts';
+import { USERSCRIPT_FILES } from './src/lib/import/userscriptFiles.ts';
 import { analyticsTokenCheck } from '@abstractclass/site/analyticsTokens.ts';
 import { buildCommit, buildOrigin, setPartnerTest } from '@abstractclass/site/buildSite.ts';
 
@@ -27,7 +28,7 @@ export default defineConfig({
 	define: {
 		__SITE_VERSION__: JSON.stringify(commit.slice(0, 7)), __SITE_ORIGIN__: JSON.stringify(origin),
 		__USERSCRIPT_VERSION__: JSON.stringify(userscriptVersion()),
-		__USERSCRIPT_CODE__: JSON.stringify(userscriptCode('src/lib/import', ['tools.ts', 'playtakPage.ts'])),
+		__USERSCRIPT_CODE__: JSON.stringify(userscriptCode(USERSCRIPT_FILES)),
 		__ENGINE_FILES__: JSON.stringify(files),
 	},
 	// ONNX Runtime Web (the GPU worker, which the shared engine session can start) in its form that takes its

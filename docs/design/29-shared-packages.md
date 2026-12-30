@@ -397,9 +397,22 @@ edit in the same commit), so their changes still apply.
     of the Discord that both sites name (`community.ts`, which the pages and the shared sections for developers
     import). It holds the footer's links (`SiteFooter.svelte`) and the text of Cyanotype's and Mistak's link preview
     pictures (`svgText` in `brand.ts`).
-    The build hashes the text of a site's `tools.ts` and page readers, and of the import package's `userscript.ts` and
-    `pageCode.ts`, into the userscript's code version (`__USERSCRIPT_CODE__`). So an edit of one of these files, a
-    comment too, tells each player with an installed userscript that it is out of date.
+    The build hashes the text of the files whose code a site's userscript carries into the userscript's code version
+    (`__USERSCRIPT_CODE__`). So an edit of one of these files, a comment too, tells each player with an installed
+    userscript that it is out of date.
+    - **The files:** each site names them in its `userscriptFiles.ts`. They are its `tools.ts` and its page readers,
+      the import package's `userscript.ts` and `pageCode.ts`, and the shared files that this site's script carries.
+      Hedge School and Cyanotype carry `historyButtons.ts` and `jamRows.ts`. Mistak carries neither, so an edit of
+      these two leaves its players' scripts as they are.
+    - **A test keeps each list right.** It reads the files that `tools.ts` imports, and the files that these import. A
+      file counts as carried when the script holds the text of one of its functions (`carriedFiles.ts`). `userscript.ts`
+      and `pageCode.ts` always count, because they write the script's text. The list must be those files, with none
+      missing and none too many. The imports alone cannot give the list: `userscript.ts`
+      imports `historyButtons.ts` for each site, and leaves it out of a script whose page code finds no rows.
+    - **Data does not count:** the picture and the names, which the script holds as text (`logo.ts`, `collie.ts`). An
+      edit of a picture alone tells no player to update. The test names these files, so a new one needs a decision.
+    - **Not a hash of the script itself:** the build would have to run `tools.ts` before it builds, and a new version of
+      the compiler could change the text and mark each installed script as out of date.
     The engine's package holds the error text as a sentence's end (`errorSentence`). It also holds a
     check in a rules worker of its own (`inOwnWorker`), a set-up start's check (`startChecked`) and the
     words for a start that no game reaches (`unreached`). Its `answeredStartProblem` is the check by the engine's answer
@@ -725,13 +738,14 @@ edit in the same commit), so their changes still apply.
   strategyjam.org list, for each site whose tools read a game of that site),
   `importHash.ts` (the hash after the `#`, which it reads with the site package's `hashParams`) and
   `importEvents.ts` (the import's events), `userscriptVersions.ts` (the userscript's two versions, for each site's
-  `vite.config.ts`, which gives its folder and its files of page code), with tests on a
-  test site whose games are words. `ToolChoice.svelte`: the import page's choice for a tool's game, between the review
-  and the Analysis board, with each site's words (design 33, "How a game comes in from strategyjam.org"), and
-  `import.css`, which lets Tailwind find its classes. `importPhase.ts`: when Cyanotype's and Mistak's
-  import pages have their record and their footer. `openReview.ts`: the review's opening of a game that a way in has
-  kept (the import page's, a shared review's, a partner's), by the game's id. `partners.ts`: the partner sites
-  (design 18), with each site's messages' name, name, list and test switch as parameters (`partnerSite`). It holds
+  `vite.config.ts`, which gives the files of its `userscriptFiles.ts`: item 11), with tests on a
+  test site whose games are words. `carriedFiles.ts` finds the files that a script carries, for each site's test.
+  `ToolChoice.svelte`: the import page's choice for a tool's game, between the review and the Analysis board, with each
+  site's words (design 33, "How a game comes in from strategyjam.org"), and `import.css`, which lets Tailwind find its
+  classes. `importPhase.ts`: when Cyanotype's and Mistak's import pages have their record and their footer.
+  `openReview.ts`: the review's opening of a game that a way in has kept (the import page's, a shared review's, a
+  partner's), by the game's id. `partners.ts`: the partner sites (design 18), with each site's messages'
+  name, name, list and test switch as parameters (`partnerSite`). It holds
   the checks of a save page (`partnerOf`, `gamePartner`) and the window messages (`saveToPartner`,
   `receiveFromPartner`). It also receives a kept review with the site's loader (`receiveKeptReview`).
   `developers/`: the sections of the sites' pages for developers (design 18), each with the site's name, live

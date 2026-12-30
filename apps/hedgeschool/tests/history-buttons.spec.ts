@@ -8,7 +8,7 @@
 // Run, with BASE_URL: npm run test:layout -- --project=chromium tests/history-buttons.spec.ts.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
-import { openedTabs, servePage, stubTampermonkey } from "./userscript-page.ts";
+import { TOOLS, openedTabs, servePage, toolCode, watchLogin, type ToolName, type ToolSite } from "./userscript-page.ts";
 
 const MEAF = /^https?:\/\/([^/]*\.)?meaf\.us\//;
 const LIST = "https://meaf.us/sst1/";
@@ -21,27 +21,15 @@ const MOVES = ([["blue", [3, 9], [4, 12]], ["red", [15, 9], [16, 7]], ["red", [1
                 ["blue", [0, 9], [3, 10]]] as const).map(([color, from, to]) => ({ color, from, to, timestamp: Date.UTC(2026, 9, 9) }));
 
 const NAME = "Review in Hedge School";
+const SITE: ToolSite = { base: () => test.info().project.use.baseURL!, id: "hedge-school", tool: NAME };
 const label = (game: Game) => `${NAME}: ${game.blue} vs ${game.red}`;
-const TOOLS = ["userscript", "bookmarklet"] as const;
-type ToolName = (typeof TOOLS)[number];
 
 /** Shows the list at meaf.us's address, and runs the tool there: the userscript by itself, the bookmarklet by a click.
  *  `answer` is the server's part: it runs before each answer with a game's moves, and gives whether it has them. `css`
  *  is added to the page's styles. Gives each address that the browser asked for, the messages of the browser's own box,
  *  and `start`, which runs the tool again, or as the tool of another site with this id. */
 async function openList(page: Page, tool: ToolName, answer: () => Promise<boolean> | boolean = () => true, css = "") {
-  const base = test.info().project.use.baseURL!, said: string[] = [];
-  let run: { content: string };
-  if (tool === "userscript") {
-    run = { content: await (await page.request.get("/hedge-school.user.js")).text() };
-    await stubTampermonkey(page);
-  } else {
-    await page.goto("/tools");
-    const href = await page.getByRole("link", { name: NAME, exact: true }).getAttribute("href");
-    run = { content: decodeURIComponent(href!.slice("javascript:".length)) };
-    // The bookmark loads its code from the preview on this computer: a page on a public address needs the permission.
-    await page.context().grantPermissions(["local-network-access"], { origin: new URL(LIST).origin });
-  }
+  const base = SITE.base(), said: string[] = [], run = await toolCode(page, SITE, tool, new URL(LIST).origin);
   const asked = await servePage(page, MEAF, LIST, html.replace("</style>", `${css}</style>`));
   await page.context().route(/^https:\/\/meaf\.us\/sst1\/api\/game\?id=/, async route => {
     const game = GAMES.find(g => g.gameID === new URL(route.request().url()).searchParams.get("id"))!;
@@ -50,7 +38,7 @@ async function openList(page: Page, tool: ToolName, answer: () => Promise<boolea
   });
   page.on("dialog", async dialog => { said.push(dialog.message()); await dialog.dismiss(); });
   await page.goto(LIST);
-  const start = (id = "hedge-school") => page.addScriptTag({ content: run.content.replaceAll("hedge-school", id) });
+  const start = (id = "hedge-school") => page.addScriptTag({ content: run.replaceAll("hedge-school", id) });
   await start();
   return { asked, said, start, base };
 }
@@ -216,28 +204,7 @@ for (const tool of TOOLS) {
   });
 
   test(`${tool}: it sends nothing to meaf.us and reads nothing of the login: the page's own code alone asks`, async ({ page }) => {
-    // The page notes each use of what a login can be in, by any code: the cookies, by both of the browser's ways to them,
-    // and its stores, of which the tab's own gives each key that is read. It also notes each socket, as the browser asks
-    // for no address before it resolves one.
-    await page.addInitScript(() => {
-      const reads: string[] = [];
-      Object.assign(window, { reads });
-      const noted = (owner: object, name: string, give = (value: object) => { reads.push(name); return value; }) => {
-        const { get, ...own } = Object.getOwnPropertyDescriptor(owner, name)!;
-        Object.defineProperty(owner, name, { ...own, get() { return give(get!.call(this)); } });
-      };
-      noted(Document.prototype, "cookie");
-      for (const name of ["cookieStore", "localStorage", "indexedDB", "caches"]) noted(window, name);
-      noted(window, "sessionStorage", store => new Proxy(store as Storage, {
-        ownKeys: () => { reads.push("every key"); return []; },
-        get: (_, key) => (key === "getItem" ? (item: string) => { reads.push(item); return (store as Storage).getItem(item); }
-          : key === "setItem" || key === "removeItem" ? (store as Storage)[key].bind(store)
-          : (reads.push(String(key)), Reflect.get(store, key))),
-      }));
-      window.WebSocket = new Proxy(WebSocket, {
-        construct(socket, [url]: [string]) { reads.push(`a socket to ${url}`); return new socket(url); },
-      });
-    });
+    const reads = await watchLogin(page, new URL(LIST).origin);
     const { asked } = await openList(page, tool);
     const opened = tool === "bookmarklet" ? page.waitForEvent("popup") : null;
     await buttonOf(page, GAMES[0]).click();
@@ -247,8 +214,7 @@ for (const tool of TOOLS) {
     expect(own, "one press, one game").toEqual([`${LIST}api/game?id=${GAMES[0].gameID}`]);
     expect(asked.filter(url => MEAF.test(url))).toEqual([LIST, ...own]);
     // The userscript's own key, which names a game of this tab that waits for a reload
-    const reads = await page.evaluate(() => (window as unknown as { reads: string[] }).reads);
-    expect([...new Set(reads)]).toEqual(tool === "userscript" ? ["hedge-school:review-after-load"] : []);
+    expect([...new Set(reads)]).toEqual(tool === "userscript" ? ["/sst1/ hedge-school:review-after-load"] : []);
   });
 }
 

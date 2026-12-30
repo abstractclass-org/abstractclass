@@ -6,6 +6,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { engineFiles } from '@abstractclass/analysis/cache.ts';
 import { userscriptCode, userscriptVersion } from '@abstractclass/import/userscriptVersions.ts';
+import { USERSCRIPT_FILES } from './src/lib/game/userscriptFiles.ts';
 import { analyticsTokenCheck } from '@abstractclass/site/analyticsTokens.ts';
 import { buildCommit, buildOrigin, setPartnerTest } from '@abstractclass/site/buildSite.ts';
 
@@ -45,7 +46,7 @@ export default defineConfig({
 	define: {
 		__SITE_VERSION__: JSON.stringify(commit.slice(0, 7)), __SITE_ORIGIN__: JSON.stringify(origin),
 		__USERSCRIPT_VERSION__: JSON.stringify(userscriptVersion()),
-		__USERSCRIPT_CODE__: JSON.stringify(userscriptCode('src/lib/game', ['tools.ts', 'meafPage.ts', 'meaf.ts', 'strategyjamPage.ts', 'strategyjam.ts'])),
+		__USERSCRIPT_CODE__: JSON.stringify(userscriptCode(USERSCRIPT_FILES)),
 		__ENGINE_FILES__: JSON.stringify(files),
 	},
 	// ONNX Runtime Web (the GPU worker, @abstractclass/engine/gpuWorker.ts) in its form that takes its WebAssembly from
