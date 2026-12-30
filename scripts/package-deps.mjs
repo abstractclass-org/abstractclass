@@ -21,21 +21,25 @@ import { codeFiles, specifiers } from "./package-imports.mjs";
 const SCOPE = "@abstractclass/";
 const FIELDS = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
 
+/** Each name in `graph` (each name, with the names that it depends on) with every name that it reaches, itself
+ *  included. */
+export function reach(graph) {
+  return new Map([...graph.keys()].map(from => {
+    const seen = new Set([from]), queue = [from];
+    for (const name of queue)
+      for (const next of graph.get(name) ?? []) if (!seen.has(next)) seen.add(next), queue.push(next);
+    return [from, seen];
+  }));
+}
+
 /** The cycles of `graph` (each name, with the names that it depends on), one for each group of names that reach each
  *  other: from the group's first name in order, by the fewest steps, back to that name. A name that depends on itself
  *  is a cycle of one step. */
 export function cycles(graph) {
-  const reaches = from => {
-    const seen = new Set([from]), queue = [from];
-    for (const name of queue)
-      for (const next of graph.get(name) ?? []) if (!seen.has(next)) seen.add(next), queue.push(next);
-    return seen;
-  };
-  const reach = new Map([...graph.keys()].map(name => [name, reaches(name)]));
-  const done = new Set(), found = [];
+  const reaches = reach(graph), done = new Set(), found = [];
   for (const start of [...graph.keys()].sort()) {
     if (done.has(start)) continue;
-    const group = [...reach.get(start)].filter(name => reach.get(name)?.has(start));
+    const group = [...reaches.get(start)].filter(name => reaches.get(name)?.has(start));
     group.forEach(name => done.add(name));
     // The shortest way back to `start`. Each name on it reaches `start`, so the way stays inside the group.
     const before = new Map(), queue = [start];
@@ -53,26 +57,24 @@ export function cycles(graph) {
   return found;
 }
 
-/** Each folder of packages/ and apps/ with a package.json: its path from the root, and its package.json. */
-function manifests(root) {
-  return ["packages", "apps"].flatMap(top => {
-    const dir = join(root, top);
-    if (!existsSync(dir)) return [];
-    return readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory())
-      .map(e => `${top}/${e.name}`)
-      .filter(folder => existsSync(join(root, folder, "package.json")))
-      .map(folder => ({ folder, manifest: JSON.parse(readFileSync(join(root, folder, "package.json"), "utf8")) }));
-  });
+/** Each folder of `top` (packages or apps) with a package.json: its path from the root, and its package.json. */
+export function manifests(root, top) {
+  const dir = join(root, top);
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory())
+    .map(e => `${top}/${e.name}`).sort() // the same order on every system: Linux lists a folder unsorted
+    .filter(folder => existsSync(join(root, folder, "package.json")))
+    .map(folder => ({ folder, manifest: JSON.parse(readFileSync(join(root, folder, "package.json"), "utf8")) }));
 }
 
-/** The @abstractclass packages that `manifest` lists, in any field. */
-const listed = manifest =>
-  [...new Set(FIELDS.flatMap(field => Object.keys(manifest[field] ?? {})).filter(name => name.startsWith(SCOPE)))];
+/** The @abstractclass packages that `manifest` lists in one of `fields` (any field by default). */
+export const listed = (manifest, fields = FIELDS) =>
+  [...new Set(fields.flatMap(field => Object.keys(manifest[field] ?? {})).filter(name => name.startsWith(SCOPE)))];
 
 /** The cycles among the @abstractclass dependencies of the repository at `root`, and each import of an @abstractclass
  *  package that the importer's package.json does not list (its file from the root, its line and the package). */
 export function check(root) {
-  const all = manifests(root);
+  const all = ["packages", "apps"].flatMap(top => manifests(root, top));
   const graph = new Map(all.map(({ manifest }) => [manifest.name, listed(manifest)]));
   const unlisted = all.flatMap(({ folder, manifest }) => {
     const known = new Set([manifest.name, ...listed(manifest)]);

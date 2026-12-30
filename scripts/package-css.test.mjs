@@ -122,6 +122,44 @@ test("a made-up package that takes another package's utility, variant, colour or
   ]);
 });
 
+test("a Svelte class: directive is named by its class alone", t => {
+  const root = repository(t, PACKAGES, {
+    ...CSS,
+    "packages/site/src/Delete.svelte":
+      "<b class:btn-danger={on}>\n<b class:btn-danger>\n<b class:hover:text-blunder={on}>\n<b class:raised={on}>",
+  });
+  assert.deepEqual(check(root).refused.map(({ line, text, name }) => [line, text, name]), [
+    [1, "btn-danger", "the class btn-danger"], [2, "btn-danger", "the class btn-danger"],
+    [3, "hover:text-blunder", "the colour blunder"],
+  ]);
+});
+
+test("a class in a template literal inside another one is a class, and the code after them is code", t => {
+  const css = { "packages/review/src/review.css": "@utility glider { top: 0; }" };
+  const nested = repository(t, PACKAGES, {
+    ...css,
+    "packages/site/src/Nested.svelte": [
+      "<b class={`a ${on ? `glider` : \"\"}`}>",
+      "<b class={`a ${on ? `b ${two ? `glider` : \"\"}` : \"\"}`}>", // two levels down
+      "<b class={`a ${pick({ on: `glider` })} b`}>", // a brace of the code's own
+      "<b class={`a ${on ? \"}\" : `glider`}`}>", // a brace in a string
+      "<b class={`it's ${on ? `glider` : \"\"}`}>", // an apostrophe in the text
+      "<i>a ` b ${</i> <i>c ` d</i> <b class=\"glider\">", // text with a backtick, and no template
+    ].join("\n"),
+  });
+  assert.deepEqual(check(nested).refused.map(({ line, text }) => [line, text]),
+                   [1, 2, 3, 4, 5, 6].map(line => [line, "glider"]));
+  const code = repository(t, PACKAGES, {
+    ...css,
+    "packages/site/src/Code.svelte": [
+      "<b class={`a ${on ? `b` : \"\"}`}>{glider.length}</b>",
+      "<b class={`a ${on ? `b ${two ? `c` : \"\"}` : \"\"}`}>{@const glider = 1}</b>",
+    ].join("\n"),
+    "packages/site/src/code.ts": "const a = `a ${f({ b: `c` })}`; glider(a); const d = { glider: `\\`` };",
+  });
+  assert.deepEqual(check(code).refused, []);
+});
+
 test("a theme's breakpoint is a variant, with min- and max- too", t => {
   const root = repository(t, PACKAGES, {
     "packages/review/src/review.css": "@theme { --breakpoint-wide: 900px; }",

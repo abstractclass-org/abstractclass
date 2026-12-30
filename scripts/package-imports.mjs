@@ -15,7 +15,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { gameSites } from "./sites.mjs";
 
-/** The names of the files with code that the walker (codeFiles) gives both checks: this one and package-deps.mjs. */
+/** The names of the files with code: those that the walker (codeFiles) gives this check and package-deps.mjs. */
 const CODE = /\.(?:ts|mts|js|mjs|svelte)$/;
 /** The folders that hold no source: the packages that npm installs, a build's output, and the files that a site serves
  *  as they are (its engine's libraries, which no build reads). The walker also skips the dot folders (SvelteKit's
@@ -43,7 +43,8 @@ export const COMPUTED_PATHS = new Map([
   ["packages/import/src/carriedFiles.test.ts", "small tools that the test writes in a temporary folder"],
 ]);
 
-const lineOf = (text, index) => text.slice(0, index).split("\n").length;
+/** The line of `text` that holds the character at `index`, from 1. */
+export const lineOf = (text, index) => text.slice(0, index).split("\n").length;
 
 /** The paths that the code in `text` imports, each with its line. */
 export function specifiers(text) {
@@ -73,12 +74,13 @@ export function importsSite(file, specifier, apps, sites) {
   return name === "$lib" || sites.has(name);
 }
 
-/** Each file with code under `dir`, but in node_modules, build, static and the dot folders. */
-export function codeFiles(dir) {
-  return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) return SKIPPED.has(entry.name) || entry.name.startsWith(".") ? [] : codeFiles(path);
-    return CODE.test(entry.name) ? [path] : [];
+/** Each file under `dir` whose name matches `names` (the files with code by default), but in node_modules, build,
+ *  static and the dot folders. The order is the same on every system: Linux lists a folder unsorted. */
+export function codeFiles(dir, names = CODE) {
+  return readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1)).flatMap(entry => {
+    const path = join(dir, entry.name), skipped = SKIPPED.has(entry.name) || entry.name.startsWith(".");
+    if (entry.isDirectory()) return skipped ? [] : codeFiles(path, names);
+    return names.test(entry.name) ? [path] : [];
   });
 }
 

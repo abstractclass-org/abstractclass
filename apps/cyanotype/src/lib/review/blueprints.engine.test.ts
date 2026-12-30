@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { nodeEngine } from "@abstractclass/engine/node-engine.mjs";
 import { engineTests } from "@abstractclass/engine/testing/engineTests.ts";
-import { checkCaptures } from "../game/check.ts";
+import { checkCaptures, effectOf } from "../game/check.ts";
 import { parseRecord } from "../game/record.ts";
 import { review, type Analysis } from "@abstractclass/analysis/model.ts";
 import { afterKey, blueprints, endingText, playedText, type ReviewData } from "./blueprints.ts";
@@ -35,7 +35,7 @@ engineTest("the review's game reads each move of a game of StampDuty from the en
   const { fields, data } = reviewDataOf(call, record.moves), { positions, moves: played } = data;
   assert.equal(fields.length, record.moves.length + 1);
   // Every capture mark of the record is the engine's: the record writes each move as the move list does.
-  const effects = played.map(p => ({ captured: Object.keys(p.did.captured).length, points: p.did.points }));
+  const effects = played.map(p => effectOf(p.did));
   assert.equal(checkCaptures(record, effects).problem, null);
   const words = text.slice(text.indexOf("\n\n")).split(/\s+/).filter(w => w && !/^\d+\.$/.test(w)).slice(0, -1);
   assert.deepEqual(played.map(playedText), words);

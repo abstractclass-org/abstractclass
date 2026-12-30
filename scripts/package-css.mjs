@@ -37,11 +37,11 @@
 // root (the default: this script's). npm run check:all runs it (scripts/check-all.mjs).
 // Tests: node --test "scripts/*.test.mjs"
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { codeFiles } from "./package-imports.mjs";
+import { listed, manifests, reach } from "./package-deps.mjs";
+import { codeFiles, lineOf } from "./package-imports.mjs";
 
-const SCOPE = "@abstractclass/";
 /** The package.json fields of the packages that an app gets with a package. Not devDependencies: packages/site lists
  *  the analysis there for its tests alone (design 29, "The packages' order"). */
 const FIELDS = ["dependencies", "peerDependencies", "optionalDependencies"];
@@ -64,7 +64,8 @@ const NAMESPACES = new Map([["color", "colour"], ["font", "font"], ["breakpoint"
 
 /** The names that a package's CSS defines again and that Tailwind already gives: they stay Tailwind's, and any package
  *  may take them. site.css redefines dark: (to follow the site's theme), sets white again after it clears Tailwind's
- *  colours, and gives the mono font its family. */
+ *  colours, and gives the mono font its family. The list stays by hand: Tailwind's theme.css does not name dark:, and
+ *  this file's tests run with no packages installed (the workflow Documents). */
 const TAILWIND_NAMES = {
   variant: new Set(["dark"]),
   colour: new Set(["white", "black"]),
@@ -105,7 +106,6 @@ function themeBlocks(css) {
   return blocks;
 }
 
-const lineOf = (text, index) => text.slice(0, index).split("\n").length;
 /** A name's key (`KIND:NAME`, as definitions writes it) as its kind and its name. */
 const parse = key => { const i = key.indexOf(":"); return [key.slice(0, i), key.slice(i + 1)]; };
 
@@ -171,22 +171,48 @@ function usePattern(key) {
  *  file's attribute values (`class="…"`) span lines. */
 const STRING = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`/g;
 
+/** The index after the template literal that opens at `start` in `text`, or null when none closes it there. Each `${…}`
+ *  in it holds code, which can hold braces, strings and further template literals. */
+function templateEnd(text, start) {
+  const open = ["`"]; // what closes each part that is open, the innermost last
+  const quoted = /(["'])(?:\\.|(?!\1)[^\\\n])*\1/y;
+  for (let i = start + 1; i < text.length; i++) {
+    const c = text[i], code = open.at(-1) === "}";
+    if (c === "\\") i++;
+    else if (c === open.at(-1)) { open.pop(); if (open.length === 0) return i + 1; }
+    else if (!code) { if (c === "$" && text[i + 1] === "{") open.push("}"), i++; }
+    else if (c === "{") open.push("}");
+    else if (c === "`") open.push("`");
+    else if (c === '"' || c === "'") { // a string of the code: its braces and backticks close nothing
+      quoted.lastIndex = i;
+      if (quoted.test(text)) i = quoted.lastIndex - 1;
+    }
+  }
+  return null;
+}
+
 /** Whether each character of `text` (code, comments blanked) is in a string or in a Svelte `class:` directive's name:
  *  the places where code writes a class. A word of the code itself (`{ raised: 1 }`, `<kbd>`) is no class. */
 function classPlaces(text) {
   const inside = new Uint8Array(text.length);
-  for (const m of text.matchAll(STRING)) inside.fill(1, m.index, m.index + m[0].length);
+  const string = new RegExp(STRING);
+  for (let m; (m = string.exec(text));) {
+    // STRING ends a template literal at the next backtick, which can open another one inside it.
+    if (m[0][0] === "`") string.lastIndex = templateEnd(text, m.index) ?? string.lastIndex;
+    inside.fill(1, m.index, string.lastIndex);
+  }
   for (const m of text.matchAll(/\bclass:([\w-]+)/g)) inside.fill(1, m.index, m.index + m[0].length);
   return inside;
 }
 
-/** The whole class at `index` as the text writes it, with its variants: up to a space, a quote or a brace. */
+/** The whole class at `index` as the text writes it, with its variants: up to a space, a quote or a brace. Of a Svelte
+ *  `class:` directive (`class:NAME={on}`, `class:NAME>`), the name alone. */
 function tokenAt(text, index) {
   const stop = /[\s"'`{};]/;
   let start = index, end = index;
   while (start > 0 && !stop.test(text[start - 1])) start--;
   while (end < text.length && !stop.test(text[end])) end++;
-  return text.slice(start, end);
+  return text.slice(start, end).replace(/^class:([^=>]+).*/, "$1");
 }
 
 const patterns = new Map();
@@ -205,38 +231,6 @@ function uses(text, keys, css = false) {
       text: kind === "var" ? name : m[2] ? `@variant ${m[2]}` : tokenAt(text, m.index),
       variant: kind === "variant" || kind === "breakpoint" ? m[1] ?? m[2] : null,
     }));
-  });
-}
-
-/** Each folder of `top` (packages or apps) with a package.json: its path from the root, and its package.json. */
-function manifests(root, top) {
-  const dir = join(root, top);
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory())
-    .map(e => `${top}/${e.name}`).sort() // the same order on every system: Linux lists a folder unsorted
-    .filter(folder => existsSync(join(root, folder, "package.json")))
-    .map(folder => ({ folder, manifest: JSON.parse(readFileSync(join(root, folder, "package.json"), "utf8")) }));
-}
-
-const listed = manifest =>
-  [...new Set(FIELDS.flatMap(field => Object.keys(manifest[field] ?? {})).filter(name => name.startsWith(SCOPE)))];
-
-/** Each name in `graph` with every name that it reaches, itself included. */
-function reach(graph) {
-  return new Map([...graph.keys()].map(from => {
-    const seen = new Set([from]), queue = [from];
-    for (const name of queue)
-      for (const next of graph.get(name) ?? []) if (!seen.has(next)) seen.add(next), queue.push(next);
-    return [from, seen];
-  }));
-}
-
-/** The CSS files under `dir`, but in the folders that codeFiles skips. */
-function cssFiles(dir) {
-  return readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1)).flatMap(entry => {
-    const path = join(dir, entry.name), skipped = ["node_modules", "build", "static"].includes(entry.name);
-    if (entry.isDirectory()) return skipped || entry.name.startsWith(".") ? [] : cssFiles(path);
-    return entry.name.endsWith(".css") ? [path] : [];
   });
 }
 
@@ -295,13 +289,13 @@ function described(key) {
  *  - `readAll`: null, or why it read the files that Git ignores too (gitKept). */
 export function check(root) {
   const packages = manifests(root, "packages"), apps = manifests(root, "apps");
-  const graph = new Map([...packages, ...apps].map(({ manifest }) => [manifest.name, listed(manifest)]));
+  const graph = new Map([...packages, ...apps].map(({ manifest }) => [manifest.name, listed(manifest, FIELDS)]));
   const reaches = reach(graph);
   const rel = path => fromRoot(root, path);
 
   // The files of each folder: the CSS of the packages and the apps, and the packages' code, but not their tests. Git
   // drops the files that it ignores, all with one call.
-  const cssOf = new Map([...packages, ...apps].map(({ folder }) => [folder, cssFiles(join(root, folder))]));
+  const cssOf = new Map([...packages, ...apps].map(({ folder }) => [folder, codeFiles(join(root, folder), /\.css$/)]));
   const codeOf = new Map(packages.map(({ folder }) => [folder, codeFiles(join(root, folder))]));
   const { kept, readAll } = gitKept(root, [...cssOf.values(), ...codeOf.values()].flat());
   const read = paths => paths.filter(p => kept.has(p));

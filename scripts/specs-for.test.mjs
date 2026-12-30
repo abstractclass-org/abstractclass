@@ -186,7 +186,7 @@ test("the command prints each reason, the notes and the counts, and refuses a BA
      WITH_SVELTE, t => {
   const root = repository(t, { [`${TESTS}a.spec.ts`]: "one;\n" },
     { [`${TESTS}a.spec.ts`]: "two;\n", "apps/hub/static/a.txt": "a\n" });
-  for (const file of ["specs-for.mjs", "package-css.mjs", "package-imports.mjs", "sites.mjs"]) {
+  for (const file of ["specs-for.mjs", "package-css.mjs", "package-deps.mjs", "package-imports.mjs", "sites.mjs"]) {
     mkdirSync(join(root, "scripts"), { recursive: true });
     copyFileSync(join(import.meta.dirname, file), join(root, "scripts", file));
   }
