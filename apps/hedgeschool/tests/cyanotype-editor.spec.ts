@@ -3,8 +3,9 @@
 // engine's position check, protocol 0.8.0), and Analyze opens the board from it. A position that no game reaches gets
 // the engine's reasons, with their hexes marked, and Analyze waits. A drag with Shift puts cells along it, or removes
 // them. The Import takes a position and the moves from it. A link's record opens at its `at`, and at the start without
-// one, as on Hedge School. A link and an analysis file with a set-up start open from it, and a start that the rules
-// refuse or that no game reaches leaves the board kept here, with a notice. A board kept here whose start no game
+// one, as on Hedge School. One with a move that the rules refuse leaves the board kept here, with a notice that names
+// the move. A link and an analysis file with a set-up start open from it, and a start that the rules refuse or that no
+// game reaches leaves the board kept here, with a notice. A board kept here whose start no game
 // reaches gives way to a new board, with a notice: after a link's refusal, and in its short form under a link's board
 // or New's (Hedge School's design 24, item 15). Each way in refuses a komi, which the board does not take yet
 // (design 33, "The komi"). The review's refusal of a game from a set-up start is in cyanotype-games.spec.ts. The
@@ -16,12 +17,15 @@ import { expect, test, type Page } from "./page-log.ts";
 import { readFileSync } from "node:fs";
 import { boardLink } from "../../cyanotype/src/lib/game/board.ts";
 import { STANDARD_START, writePosition } from "../../cyanotype/src/lib/game/position.ts";
+import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
 import type { SitePosition } from "../../cyanotype/src/lib/board/position.ts";
 import { hexKey, parseHex, shift, TOUCHING } from "../../cyanotype/src/lib/board/hex.ts";
 import { EDITOR_KEY, ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
-import { CYANOTYPE, LITE, noReview } from "./cyanotype-review.ts";
+import { declineGames } from "./cyanotype-consent.ts";
+import { CYANOTYPE, LITE, noReview, testRecord } from "./cyanotype-review.ts";
 import { keepBefore } from "./keep-before.ts";
 import { expectBoard, keepBoard, newMenu, storedBoard } from "./keep-board.ts";
+import { PLAYS, playFromStart } from "./start-moves.ts";
 
 const fixtures = JSON.parse(readFileSync("../cyanotype/src/lib/board/fixtures.json", "utf8")).fixtures as
   { name: string; moves: string[]; position: SitePosition; legal: string[] }[];
@@ -310,6 +314,39 @@ test("a link's record with no `at` opens at the start, and one with `at` at its 
   await page.goto(at(`/analysis#${new URLSearchParams({ record, at: "4" })}`));
   await page.getByRole("button", { name: "Replace it" }).click({ timeout: 120_000 });
   await expect(moves.nth(3)).toHaveClass(/\bhere\b/, { timeout: 120_000 }); // after the 4th move
+});
+
+test("a link's record with a move that the rules refuse leaves the board kept here, with a notice that names the move", async ({ page, context }) => {
+  await declineGames(context); // the consent banner would cover the board, which takes clicks below
+  // The test game's first five turns, with turn 3's first move again as its second: the cell that it moves has left its
+  // place by then. The moves after it are the game's own, so the notice names the first refused move, not the last.
+  const refused = "1:0,2>2:2,2", record = testRecord(5).replace(`${refused} 2@1,-5 `, `${refused} ${refused} `);
+  expect(parseRecord(record).moves.indexOf(refused, 4), "move 5 is the refused one").toBe(4);
+  // The player's own analysis, another game, at its 4th move
+  const own = middle.moves.join(" "), moves = page.locator(".movelist .mv"), alert = page.getByRole("alert");
+  await page.goto(at(`/analysis#${new URLSearchParams({ record: own, at: "4" })}`));
+  await expect(moves.nth(3)).toHaveClass(/\bhere\b/, { timeout: 120_000 });
+  await expectBoard(page, { main: middle.moves });
+  await expect(alert).toHaveCount(0);
+  const errors: string[] = [];
+  page.on("pageerror", e => errors.push(String(e)));
+  await page.goto("about:blank"); // else the link changes only the address's hash, and the board does not read it
+  await page.goto(at(`/analysis#${new URLSearchParams({ record, at: "7" })}`));
+  await expect(alert).toHaveText("The Analysis board cannot open this record: Move 5 (1:0,2>2:2,2), in turn 3, is not "
+    + "legal in its position. Check the record from there. Your own analysis is here instead.", { timeout: 120_000 });
+  // The kept board is on screen at its kept place, with no question, and the record has left the address
+  await expect(moves).toHaveCount(middle.moves.length, { timeout: 120_000 });
+  await expect(moves.nth(3)).toHaveClass(/\bhere\b/);
+  await expect(page.getByRole("dialog", { name: "Replace your analysis?" })).toHaveCount(0);
+  expect(new URL(page.url()).hash).toBe("");
+  await expectBoard(page, { main: middle.moves });
+  // The player goes on from there: a step, then a move of their own, which this browser keeps
+  await page.keyboard.press("ArrowRight");
+  await expect(moves.nth(4)).toHaveClass(/\bhere\b/);
+  const played = await playFromStart(page, PLAYS.cyanotype[0]);
+  await expect.poll(async () => (await storedBoard(page))!.nodes.map(n => n[0])).toContain(played);
+  expect((await storedBoard(page))!.main).toEqual(middle.moves);
+  expect(errors).toEqual([]);
 });
 
 test("a link with a set-up start opens from it", async ({ page }) => {
