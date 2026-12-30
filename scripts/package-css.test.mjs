@@ -126,11 +126,13 @@ test("a Svelte class: directive is named by its class alone", t => {
   const root = repository(t, PACKAGES, {
     ...CSS,
     "packages/site/src/Delete.svelte":
-      "<b class:btn-danger={on}>\n<b class:btn-danger>\n<b class:hover:text-blunder={on}>\n<b class:raised={on}>",
+      "<b class:btn-danger={on}>\n<b class:btn-danger>\n<b class:hover:text-blunder={on}>\n<b class:raised={on}>\n" +
+      "<b class:btn-danger/>\n<b class:text-blunder/50={on}>",
   });
   assert.deepEqual(check(root).refused.map(({ line, text, name }) => [line, text, name]), [
     [1, "btn-danger", "the class btn-danger"], [2, "btn-danger", "the class btn-danger"],
-    [3, "hover:text-blunder", "the colour blunder"],
+    [3, "hover:text-blunder", "the colour blunder"], [5, "btn-danger", "the class btn-danger"],
+    [6, "text-blunder/50", "the colour blunder"],
   ]);
 });
 
@@ -143,11 +145,12 @@ test("a class in a template literal inside another one is a class, and the code 
       "<b class={`a ${on ? `b ${two ? `glider` : \"\"}` : \"\"}`}>", // two levels down
       "<b class={`a ${pick({ on: `glider` })} b`}>", // a brace of the code's own
       "<b class={`it's ${on ? `glider` : \"\"}`}>", // an apostrophe in the text
+      "<b class={`${on ? `b` : \"\"} ${two ? `glider` : \"\"}`}>", // two conditions in one literal
       "<i>a ` b ${</i> <i>c ` d</i> <b class=\"glider\">", // text with a backtick, and no template
     ].join("\n"),
   });
   assert.deepEqual(check(nested).refused.map(({ line, text }) => [line, text]),
-                   [1, 2, 3, 4, 5].map(line => [line, "glider"]));
+                   [1, 2, 3, 4, 5, 6].map(line => [line, "glider"]));
   const code = repository(t, PACKAGES, {
     ...css,
     "packages/site/src/Code.svelte": [
@@ -158,6 +161,8 @@ test("a class in a template literal inside another one is a class, and the code 
     // A quote in a regular expression, as packages/record's record.ts has it, and a literal with a lone brace.
     "packages/site/src/tag.ts":
       'const a = `[${k} "${v.replace(/(["\\\\])/g, "\\\\$1")}"]`; const d = { glider: 1 }; const end = `}`;',
+    // A `//` in the inner literal, which the check blanks to the end of the line as a comment.
+    "packages/site/src/slashes.ts": "const a = `a ${on ? `//b` : \"\"}`;\nconst d = { glider: 1 };\nconst e = `b`;",
   });
   assert.deepEqual(check(code).refused, []);
 });

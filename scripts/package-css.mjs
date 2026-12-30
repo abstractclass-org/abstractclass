@@ -172,28 +172,29 @@ function usePattern(key) {
  *  file's attribute values (`class="…"`) span lines. */
 const STRING = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`/g;
 
-/** A template literal in a `${…}` of another one, from that `${`: STRING ends the outer literal where the inner one
- *  opens. A match ends at the outer literal's end at the latest, so the code after it stays code. After a `}` in the
- *  same `${…}`, it finds no literal. */
-const NESTED = /\$\{[^}]*`[^`]*`/g;
+/** A template literal in a `${…}` of another one, from that `${` (group 1): STRING ends the outer literal where the
+ *  inner one opens. The lookahead takes no text, so that each `${` has its own match. It finds no literal after a `}`
+ *  in the same `${…}`, and none that ends on a later line than the `${`: where withoutComments blanks a `//` in the
+ *  inner literal, its end is gone, and the next backtick opens another literal. */
+const NESTED = /(?=(\$\{[^}\n]*`[^`\n]*`))/g;
 
 /** Whether each character of `text` (code, comments blanked) is in a string or in a Svelte `class:` directive's name:
  *  the places where code writes a class. A word of the code itself (`{ raised: 1 }`, `<kbd>`) is no class. */
 function classPlaces(text) {
   const inside = new Uint8Array(text.length);
-  for (const pattern of [STRING, NESTED, /\bclass:([\w-]+)/g])
-    for (const m of text.matchAll(pattern)) inside.fill(1, m.index, m.index + m[0].length);
+  for (const pattern of [STRING, NESTED, /\bclass:[\w-]+/g])
+    for (const m of text.matchAll(pattern)) inside.fill(1, m.index, m.index + (m[1] ?? m[0]).length);
   return inside;
 }
 
 /** The whole class at `index` as the text writes it, with its variants: up to a space, a quote or a brace. Of a Svelte
- *  `class:` directive (`class:NAME={on}`, `class:NAME>`), the name alone. */
+ *  `class:` directive (`class:NAME={on}`, `class:NAME>`, `class:NAME/>`), the name alone. */
 function tokenAt(text, index) {
   const stop = /[\s"'`{};]/;
   let start = index, end = index;
   while (start > 0 && !stop.test(text[start - 1])) start--;
   while (end < text.length && !stop.test(text[end])) end++;
-  return text.slice(start, end).replace(/^class:([^=>]+).*/, "$1");
+  return text.slice(start, end).replace(/^class:([^=>]+?)\/?(?:[=>].*)?$/, "$1");
 }
 
 const patterns = new Map();

@@ -15,7 +15,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { gameSites } from "./sites.mjs";
 
-/** The names of the files with code: those that the walker (codeFiles) gives this check and package-deps.mjs. */
+/** The names of the files with code: those that the walker (codeFiles) gives by default. */
 const CODE = /\.(?:ts|mts|js|mjs|svelte)$/;
 /** The folders that hold no source: the packages that npm installs, a build's output, and the files that a site serves
  *  as they are (its engine's libraries, which no build reads). The walker also skips the dot folders (SvelteKit's
