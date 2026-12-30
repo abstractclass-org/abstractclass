@@ -34,8 +34,7 @@
   let which = $state<Which>("prototype");
   let book = $state.raw(new OpeningBook(BOOKS.prototype));
   let show = $state<"book" | "candidates">(kept.show ?? "book");
-  let pointed = $state<string | null>(null);
-  let onBoard = $state<string | null>(null); // the edge whose number is pointed at on the board: a row's edge or its twin
+  let pointed = $state<string | null>(null); // the edge pointed at: a row's own, or on the board its twin too
   let path = $state<string[]>([]); // the edges played from the start
   let at = $state(0); // the edges of the path on screen
   $effect(() => writeLocal(KEPT, JSON.stringify({ show })));
@@ -80,24 +79,22 @@
   const shown = $derived(positions[lastIn]); // here, or the last book position before it
   const board = $derived(shown ? boardOf(shown.position) : start ? boardOf(start) : null);
   const outsideEdge = $derived<Edge | null>(here === null && lastIn === at - 1 ? parseEdge(path[at - 1]) : null);
-  const pointedRow = $derived(rows.find(r => r.move === pointed));
+  const pointedRow = $derived(pointed ? rowAt(rows, pointed) : undefined);
   const line = $derived(showsBook && pointedRow && book.book && here
-    ? rowBoardLine(book.book, here, pointedRow, pointedRow.twin === onBoard) : null);
-  /** Points at a row in the table, or by the number of an edge on the board. */
-  function point(row: string | null, edge: string | null = null) { pointed = row; onBoard = edge; }
+    ? rowBoardLine(book.book, here, pointedRow, pointedRow.twin === pointed) : null);
 
   // Plays edges from the position on screen, edge by edge (a trap and its refutation), at the review's pace
   let playing: ReturnType<typeof setInterval> | undefined;
   function play(edges: string[]) {
     clearInterval(playing);
-    point(null);
+    pointed = null;
     path = [...path.slice(0, at), ...edges];
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduced || edges.length === 1) { at = path.length; return; }
     at++;
     playing = setInterval(() => { if (at < path.length) at++; else clearInterval(playing); }, LINE_STEP_MS);
   }
-  const step = (k: number) => { clearInterval(playing); point(null); at = Math.max(0, Math.min(path.length, k)); };
+  const step = (k: number) => { clearInterval(playing); pointed = null; at = Math.max(0, Math.min(path.length, k)); };
 
   function onkeydown(e: KeyboardEvent) {
     const target = e.target as HTMLElement;
@@ -136,9 +133,9 @@
   <div class="grid gap-4 grid-cols-[minmax(0,1fr)_minmax(340px,420px)] one-column-layout:grid-cols-none">
     <div class="max-w-[640px] w-full">
       {#if board}
-        <Board position={board} candidates={showsBook ? rowCandidates(rows) : []} highlight={pointed ? parseEdge(onBoard ?? pointed) : null}
+        <Board position={board} candidates={showsBook ? rowCandidates(rows) : []} highlight={pointed ? parseEdge(pointed) : null}
                {line} preview={outsideEdge} previewPlayer={board.player}
-               oncandidate={e => { const name = e && edgeName(e); point(name && (rowAt(rows, name)?.move ?? null), name); }}
+               oncandidate={e => (pointed = e && edgeName(e))}
                oncandidateclick={e => play([edgeName(e)])} />
       {:else}
         <div class="aspect-square rounded-md bg-panel-2"></div>
@@ -146,7 +143,8 @@
     </div>
 
     <div class="flex flex-col gap-3 min-w-0 max-h-[44rem] one-column-layout:max-h-none">
-      <BookTable at={view} source={book.source} {rows} bind:show bind:pointed={() => pointed, v => point(v)} onplay={play} onretry={() => book.retry()}>
+      <BookTable at={view} source={book.source} {rows} bind:show
+                 bind:pointed={() => pointedRow?.move ?? null, v => (pointed = v)} onplay={play} onretry={() => book.retry()}>
         {#snippet candidates()}
           <p class="py-2 text-sm text-muted">The lab has no engine. On the review and the Analysis board, the engine's candidates show here.</p>
         {/snippet}

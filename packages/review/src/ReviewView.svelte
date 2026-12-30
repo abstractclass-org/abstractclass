@@ -668,7 +668,8 @@
   const lineEdges = $derived(openBook ? openBook.line : listHover !== null && listLine ? listLine.slice(0, listHover + 1)
     : hoverCandidate ? trusted(hoverCandidate) : pinnedCandidate ? trusted(pinnedCandidate) : null);
   // The board's numbers, and what pointing at one and clicking it do: the book's rows while the table shows the book,
-  // else the engine's candidates. A book row's number is on its first move, and a click plays the row.
+  // else the engine's candidates. A book row's number is on its first move, and on that move's twin where it has one.
+  // A click plays the row, or the twin.
   const numbers = $derived(openBook ? {
     candidates: openBook.numbers, pointed: openBook.numbered ? view.parseMove(openBook.numbered) : null,
     point: (e: G["move"] | null) => openBook.point(e === null ? null : view.moveName(e)),

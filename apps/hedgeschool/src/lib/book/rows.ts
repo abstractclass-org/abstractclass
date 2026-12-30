@@ -68,11 +68,10 @@ export interface BookRow {
 /** The rows of a position's table, in their groups' order and numbered. */
 export function bookRows(p: BookPosition): BookRow[] {
   const count = edgeCount(p);
-  const twinOf = (edge: string) => { const twin = twinAt(p, edge); return twin ? { twin } : {}; };
   const row = (m: BookMove): BookRow => ({
-    n: 0, group: m.trap ? "trap" : isFine(p, m) ? "fine" : "other", move: m.move, edges: [m.move], ...twinOf(m.move),
-    label: moveLabel(p, m), blueWin: m.value.blueWin, symbol: lineEndSymbol(m), ends: m.last <= count + 1, book: m,
-    ...(m.trap ? { trap: m.trap } : {}),
+    n: 0, group: m.trap ? "trap" : isFine(p, m) ? "fine" : "other", move: m.move, edges: [m.move],
+    twin: twinAt(p, m.move), label: moveLabel(p, m), blueWin: m.value.blueWin, symbol: lineEndSymbol(m),
+    ends: m.last <= count + 1, book: m, ...(m.trap ? { trap: m.trap } : {}),
   });
   const moves = p.moves.filter(m => !m.trap).map(row);
   // The traps: the largest gap between the short search and the deep one first (sentences.ts, `traps`)
@@ -80,7 +79,7 @@ export function bookRows(p: BookPosition): BookRow[] {
                 ...traps(p).map(row)];
   if (p.outside) {
     const { move, blueWin } = p.outside;
-    rows.push({ n: 0, group: "outside", move, edges: [move], ...twinOf(move), blueWin,
+    rows.push({ n: 0, group: "outside", move, edges: [move], twin: twinAt(p, move), blueWin,
                 label: outsideLabel(p, blueWin) });
   }
   rows.forEach((r, k) => (r.n = k + 1));
@@ -202,8 +201,8 @@ export function rowCandidates(rows: BookRow[]): { edge: Edge; rank: number; note
 /** The row of the board's number on an edge: the first row that starts with the edge, or whose twin the edge is. */
 export const rowAt = (rows: BookRow[], edge: string) => rows.find(r => r.edges[0] === edge || r.twin === edge);
 
-/** The row's line, or its twin's (rowLine), as the board draws it (Board.svelte, BoardLineEdge): each edge with its mover, from the
- *  edge count (@abstractclass/analysis/turns.ts, moverOf). */
+/** The row's line, or its twin's (rowLine), as the board draws it (Board.svelte, BoardLineEdge): each edge with its
+ *  mover, from the edge count (@abstractclass/analysis/turns.ts, moverOf). */
 export function rowBoardLine(book: Book, p: BookPosition, row: BookRow, twin = false): { edge: Edge; player: Player }[] {
   const count = edgeCount(p);
   return rowLine(book, row, twin).map((e, i) => ({ edge: parseEdge(e), player: moverOf(count + i).player }));

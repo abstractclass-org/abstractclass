@@ -3,7 +3,7 @@
 // and the texts. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { openBook } from "./book.ts";
+import { bookMove, openBook, twinAt } from "./book.ts";
 import { TEST_BOOK, files, readJson } from "./testing/testBook.ts";
 import type { BookPosition } from "./form.ts";
 import { bookCount, bookRows, positionTitle, rowAt, rowBoardLine, rowCandidates, rowLine, tableRows, turnRows, turnStart,
@@ -132,6 +132,13 @@ test("an edge that is its own mirror image has one number at the start", async (
   assert.equal(rows[0].move, "D10-G10");
   assert.equal(rows[0].twin, undefined);
   assert.equal(rowCandidates(rows).filter(c => c.rank === 1).length, 1);
+});
+
+test("a pass is no book move and has no twin, at a book position and at the start", async () => {
+  for (const p of [await at(START), await at((await at(START)).moves[0].to)]) {
+    assert.equal(twinAt(p, "pass"), undefined);
+    assert.equal(bookMove(p, "pass"), undefined);
+  }
 });
 
 test("a position that is not its own mirror image: no twins, and one number a row, by turn too", async () => {

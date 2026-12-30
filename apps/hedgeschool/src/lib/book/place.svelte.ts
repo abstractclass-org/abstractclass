@@ -84,7 +84,8 @@ export class BookPlace {
   }
 
   /** The row pointed at, by its name (rows.ts, BookRow `move`), in the table or by its number on the board: its row is
-   *  lit, and the board draws its line. The table points at a row's own edge, and the board (`point`) at its twin too. */
+   *  lit, and the board draws its line. The table points at a row's own edge, and the board (`point`) at its twin
+   *  too. */
   get pointed() { return this.#pointed; }
   set pointed(v: string | null) { this.#point(v, false); }
   #point(row: string | null, twin: boolean) { this.#pointed = row; this.#twin = twin; }
@@ -141,8 +142,8 @@ export class BookPlace {
   /** The board's numbers for the rows (rows.ts, rowCandidates), shown while the table shows the book, as the review's
    *  view gives them to its board (@abstractclass/review/game.ts, ViewBook). */
   readonly numbers = $derived(rowCandidates(this.shown).map(c => ({ move: c.edge, rank: c.rank, note: c.note })));
-  /** The edge whose number the board lights: the first edge of the row pointed at, or its twin when the pointer is on the
-   *  twin's number. */
+  /** The edge whose number the board lights: the first edge of the row pointed at, or its twin when the pointer is on
+   *  the twin's number. */
   readonly numbered = $derived.by(() => {
     const row = this.shown.find(r => r.move === this.pointed);
     return (this.#twin && row?.twin) || (row?.edges[0] ?? null);
