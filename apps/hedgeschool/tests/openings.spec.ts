@@ -9,6 +9,7 @@
 import { test, expect, type Page } from "./page-log.ts";
 import { keepBefore } from "./keep-before.ts";
 import { CONSENT_KEY, DISPLAY_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
+import { parseEdge } from "../src/lib/engine/notation.ts";
 
 const WAITS = "The engine waits at a book position. To search, select Candidates.";
 /** The test book's main line (sentences.ts, mainLine). */
@@ -47,6 +48,13 @@ const table = (page: Page) => page.getByRole("region", { name: "Opening book" })
 const fold = (page: Page, words: string | RegExp) => page.locator("button[aria-expanded]", { hasText: words });
 /** The table's row of a move or a turn, by its edges. */
 const row = (page: Page, edges: string) => table(page).locator(`tr[data-move="${edges}"]`);
+/** An edge's line on the board, by its ends as the board draws them (y down). `of`: the line's class. */
+function edgeLine(edge: string, of: string): string {
+  const [ax, ay, bx, by] = parseEdge(edge);
+  return `line.${of}[x1="${ax}"][y1="${18 - ay}"][x2="${bx}"][y2="${18 - by}"]`;
+}
+/** The board's number on an edge. */
+const numberOn = (page: Page, edge: string) => page.locator(`svg.board g.candidate:has(${edgeLine(edge, "cand-hit")})`);
 
 test.describe("desktop", () => {
   test.use({ viewport: { width: 1400, height: 900 } });
@@ -77,6 +85,31 @@ test.describe("desktop", () => {
     await expect(page.locator('button[aria-expanded="true"]')).toHaveCount(0);
     // At the start, no move is the current item
     await expect(here(page)).toHaveCount(0);
+  });
+
+  test("at the start, both edges of a mirror pair have its row's number: a twin lights the row, and a click plays it", async ({ page }) => {
+    await setUp(page);
+    await open(page);
+    const PAIRS = [["A10-D9", "A10-D11"], ["D10-G9", "D10-G11"], ["D10-F9", "D10-F11"], ["A10-C9", "A10-C11"]];
+    for (const [k, pair] of PAIRS.entries()) {
+      for (const edge of pair) await expect(numberOn(page, edge)).toHaveText(String(k + 1));
+      await expect(row(page, pair[0]).locator("td").first()).toHaveText(String(k + 1));
+      await expect(row(page, pair[0]).getByTitle(`Mirror: ${pair[1]}`, { exact: true })).toHaveText("⇅");
+    }
+    await expect(page.locator("svg.board line.cand-hit")).toHaveCount(8);
+    await expect(table(page).locator("tbody tr[data-move]")).toHaveCount(4);
+    // The twin's number: the pair's row is lit, and the board draws the twin's own line
+    const LIT = /(^| )bg-panel-2( |$)/, badge = numberOn(page, "A10-D11").locator("rect");
+    await expect(row(page, "A10-D9")).not.toHaveClass(LIT);
+    await badge.hover();
+    await expect(row(page, "A10-D9")).toHaveClass(LIT);
+    await expect(page.locator(`svg.board ${edgeLine("A10-D11", "line-edge")}`)).toHaveCount(1);
+    await expect(page.locator(`svg.board ${edgeLine("A10-D9", "line-edge")}`)).toHaveCount(0);
+    await badge.click();
+    await expect(here(page)).toHaveAttribute("data-path", "A10-D11");
+    // After it the position is not its own mirror image, and the rows are Red's turns: no mark
+    await expect(row(page, "N9-Q10 L10-N9")).toBeVisible();
+    await expect(table(page).getByText("⇅")).toHaveCount(0);
   });
 
   test("S3 and S5: a fold opens and closes, a book move played opens its line, and the path stays open", async ({ page }) => {

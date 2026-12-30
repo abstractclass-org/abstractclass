@@ -20,7 +20,7 @@ import { HAS_BOOK } from "#lib/edition.ts";
 import { parseEdge } from "#lib/engine/notation.ts";
 import { startTags, withTags } from "#lib/game/record.ts";
 import { OpeningBook, OUT, type BookAt } from "./lookup.svelte.ts";
-import { rowCandidates, rowLine, shownRows, tableRows, turnStart, type BookRow } from "./rows.ts";
+import { rowAt, rowCandidates, rowLine, shownRows, tableRows, turnStart, type BookRow } from "./rows.ts";
 
 /** The book's index: the test book's, until the engine's book comes. */
 const BOOK_URL = "/test-book/prototype/index.json";
@@ -64,9 +64,8 @@ export class BookPlace {
   #openings = false; // the site has Openings: the table gives "Study in Openings"
   #komi: () => number = () => 0;
   #show = $state<BookChoice["show"]>("candidates");
-  /** The row pointed at, by its name (rows.ts, BookRow `move`), in the table or by its number on the board: its row is
-   *  lit, and the board draws its line. */
-  pointed = $state<string | null>(null);
+  #pointed = $state<string | null>(null);
+  #twin = $state(false); // the number pointed at is on the row's twin (rows.ts, BookRow `twin`)
   #more = $state<string | undefined>(undefined); // the position where the player opened "Show more"
 
   /** `notations`: the notation of each position from the start to the position on screen (undefined where a position
@@ -83,6 +82,12 @@ export class BookPlace {
     this.#komi = options.komi ?? this.#komi;
     this.#show = keptChoice(page).show;
   }
+
+  /** The row pointed at, by its name (rows.ts, BookRow `move`), in the table or by its number on the board: its row is
+   *  lit, and the board draws its line. The table points at a row's own edge, and the board (`point`) at its twin too. */
+  get pointed() { return this.#pointed; }
+  set pointed(v: string | null) { this.#point(v, false); }
+  #point(row: string | null, twin: boolean) { this.#pointed = row; this.#twin = twin; }
 
   /** The book's index has loaded: the table and its switch show. */
   get ready(): boolean { return !!this.book.book; }
@@ -136,18 +141,27 @@ export class BookPlace {
   /** The board's numbers for the rows (rows.ts, rowCandidates), shown while the table shows the book, as the review's
    *  view gives them to its board (@abstractclass/review/game.ts, ViewBook). */
   readonly numbers = $derived(rowCandidates(this.shown).map(c => ({ move: c.edge, rank: c.rank, note: c.note })));
-  /** The first edge of the row pointed at: the board lights its number. */
-  readonly numbered = $derived(this.shown.find(r => r.move === this.pointed)?.edges[0] ?? null);
-  /** The board's number on an edge pointed at: its row, the first row that starts with the edge. */
-  point(edge: string | null) { this.pointed = edge === null ? null : this.#rowAt(edge)?.move ?? null; }
-  /** The edges that a click on the board's number on an edge plays: its row's. */
-  movesAt(edge: string): string[] { return this.#rowAt(edge)?.edges ?? [edge]; }
-  #rowAt = (edge: string) => this.shown.find(r => r.edges[0] === edge);
+  /** The edge whose number the board lights: the first edge of the row pointed at, or its twin when the pointer is on the
+   *  twin's number. */
+  readonly numbered = $derived.by(() => {
+    const row = this.shown.find(r => r.move === this.pointed);
+    return (this.#twin && row?.twin) || (row?.edges[0] ?? null);
+  });
+  /** The board's number on an edge pointed at: its row (rows.ts, rowAt). */
+  point(edge: string | null) {
+    const row = edge === null ? undefined : rowAt(this.shown, edge);
+    this.#point(row?.move ?? null, !!row && row.twin === edge);
+  }
+  /** The edges that a click on the board's number on an edge plays: its row's, or the twin alone. */
+  movesAt(edge: string): string[] {
+    const row = rowAt(this.shown, edge);
+    return row && row.twin !== edge ? row.edges : [edge];
+  }
   /** The line of the row pointed at while the table shows the book, as the board draws it: its edges, then the book's
-   *  main line or a trap's refutation (rows.ts, rowLine). */
+   *  main line or a trap's refutation (rows.ts, rowLine). The twin's number draws the twin's own line. */
   readonly line = $derived.by(() => {
     const row = this.showsBook ? this.rows.find(r => r.move === this.pointed) : undefined, book = this.book.book;
-    return row && book ? rowLine(book, row).map(parseEdge) : null;
+    return row && book ? rowLine(book, row, this.#twin).map(parseEdge) : null;
   });
 
   /** "Study in Openings" (design 32, items 2 and 8): the address of Openings at the position on screen, from the review

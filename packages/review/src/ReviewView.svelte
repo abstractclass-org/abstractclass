@@ -177,7 +177,7 @@
   import { searchFill, visitsText } from "./searchLine.ts";
   import { LINE_STEP_MS, LineDrawing } from "./lineDrawing.svelte.ts";
   import { imageLine, lineFrames } from "./lineImage.ts";
-  import { twinsTitle } from "./twinsTitle.ts";
+  import TwinsMark from "./TwinsMark.svelte";
   import Toast from "@abstractclass/site/Toast.svelte";
   import { momentsOf } from "@abstractclass/analysis/learn.ts";
   import {
@@ -2470,8 +2470,7 @@
           <td>{@render rankBadge(rank, onBoard.has(rank) ? "On the board" : undefined)}</td>
           <!-- A name never passes its cell. A name that fits its cell (`fitName`) leaves room for the twins' mark. -->
           <td><div class="@container flex items-center gap-1 min-w-0"><span data-name class="flex-none overflow-hidden whitespace-nowrap {view.nameText} {twins.length && view.fitName ? 'max-w-[calc(100%_-_1.25em)]' : 'max-w-full'} [--on-text:var(--panel)]
-                data-cut:text-clip data-cut:[mask-image:linear-gradient(to_right,#000_calc(100%_-_1.25em),transparent)]">{#if glyphs}<glyphs.Label played={glyphs.asPlayed(c.edge, mover, position)} />{:else}{view.moveName(c.edge)}{/if}</span>{#if twins.length}<span
-                class="flex-none leading-none font-normal text-muted" title={twinsTitle(view, twins)}>⇅</span>{/if}</div></td>
+                data-cut:text-clip data-cut:[mask-image:linear-gradient(to_right,#000_calc(100%_-_1.25em),transparent)]">{#if glyphs}<glyphs.Label played={glyphs.asPlayed(c.edge, mover, position)} />{:else}{view.moveName(c.edge)}{/if}</span>{#if twins.length}<TwinsMark {view} {twins} />{/if}</div></td>
           <td>{chances.win}</td>{#if drawColumn}<td>{chances.draw ?? "–"}</td>{/if}
           {#if leadColumn}<td>{c.lead !== undefined ? sideShort(c.lead) : "–"}</td>{/if}
           <td>{c.visits}</td>

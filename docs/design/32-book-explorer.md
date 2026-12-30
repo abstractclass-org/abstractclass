@@ -110,6 +110,12 @@ explorers that people use in chess and Go is [../research/03-opening-explorers.m
    - **The table and the board point at each other:** the board numbers the rows' moves as the candidates are numbered
      (design 07). The pointer on a row highlights its edge and draws its line. The pointer on a numbered edge
      highlights its row.
+   - **At the start, a mirror pair is one row.** The start is its own mirror image, so the two edges of a mirror pair
+     are the same move. The book's rows follow the rule of the candidates (design 07, "A rank is a distinct move").
+     The table has one row for the pair, with the mirror mark (⇅) after its badge, whose title names the other edge
+     ("Mirror: A10-D11"). The board draws the row's number on both edges. The pointer on either edge highlights the
+     row, and the board draws the line of the edge under the pointer. A click on a number plays the edge that it is
+     on, and a click on the row plays the row's edge. An edge that is its own mirror image has one number and no mark.
 4. **The review:**
    - **The Report** has an opening row: "The game left the book at turn {n}: {side}, {move}, {label}." When the review
      labels a book move that the game played before it left worse than Good, the row names the worst one: "Before
@@ -558,6 +564,10 @@ for both (items 3 and 8). The page's part of the work is in `apps/hedgeschool/sr
   on the board, draws the row's line as the engine's line draws: one edge at a time, with the edges that it cuts and
   its regions. A click on a row or on its number plays the move as a variation. Space plays row 1, or the row that has
   the focus. A trap and its refutation play edge by edge at the engine's line's pace.
+- **The mirror pairs at the start** (item 3): `twinAt` in `book.ts` gives an edge's twin, and `bookRows` puts it on the
+  row (`twin`). The twin's line is the row's line, turned over. The mark ⇅ is the candidates' own
+  (`packages/review/src/TwinsMark.svelte`). `turnRows` gives no twins. By turn, the start has rows of one edge, and no
+  other position of the test book is its own mirror image.
 
 ## The review
 

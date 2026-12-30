@@ -156,14 +156,21 @@ class FileBook implements Book {
   }
 }
 
+/** An edge's twin at a position: its mirror image, which is the same move where the position is its own mirror image
+ *  (the start), as the engine's twins are. Undefined at another position, and for an edge that is its own mirror
+ *  image. */
+export function twinAt(p: BookPosition, edge: string): string | undefined {
+  const image = mirrorEdge(edge);
+  return image !== edge && mirrorPosition(p.position) === p.position ? image : undefined;
+}
+
 /** The book move that an edge plays from a position as a lookup gives it. A position that is its own mirror image (the
  *  start) lists one edge of each pair of mirror images, as the engine's twins: the other edge plays the same move,
  *  turned over. Undefined when the edge is not a book move. */
 export function bookMove(p: BookPosition, edge: string): BookMove | undefined {
-  const own = p.moves.find(m => m.move === edge);
-  if (own || mirrorPosition(p.position) !== p.position) return own;
-  const twin = p.moves.find(m => m.move === mirrorEdge(edge));
-  return twin && turnMove(twin, true);
+  const own = p.moves.find(m => m.move === edge), image = own ? undefined : twinAt(p, edge);
+  const twin = image && p.moves.find(m => m.move === image);
+  return twin ? turnMove(twin, true) : own;
 }
 
 /** A stored position as the player reached it: `mirrored` when the player's position is its mirror image. A parent

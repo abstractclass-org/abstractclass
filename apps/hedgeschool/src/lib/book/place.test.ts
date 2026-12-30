@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import "@abstractclass/analysis/testing/svelteModules.ts";
 import "@abstractclass/site/testing/buildValues.ts";
+import { edgeName, mirrorEdge, type Edge } from "../engine/notation.ts";
 import { readPasted } from "../game/paste.ts";
 import { CASES, TEST_BOOK, files } from "./testing/testBook.ts";
 
@@ -110,6 +111,31 @@ test("a position with no notation is outside the book", async () => {
   const place = new BookPlace(new OpeningBook(CASES, read), "board", () => [START, undefined], () => "edge");
   await settle();
   assert.equal(place.at.state, "out");
+});
+
+test("at the start, a mirror pair's two numbers point at its one row, each with its own line and its own move", async () => {
+  kept.clear();
+  keepChoice("board", { show: "book" });
+  const place = new BookPlace(new OpeningBook(TEST_BOOK, read), "board", () => [START], () => "edge");
+  await settle();
+  const name = (line: Edge[] | null) => line?.map(edgeName);
+  assert.equal(place.numbers.length, 2 * place.rows.length);
+  place.point("A10-D11");
+  assert.equal(place.pointed, "A10-D9", "the pair's row is lit");
+  assert.equal(place.numbered, "A10-D11", "the board lights the edge pointed at");
+  const twinLine = name(place.line)!;
+  assert.equal(twinLine[0], "A10-D11");
+  assert.deepEqual(place.movesAt("A10-D11"), ["A10-D11"], "a click plays the edge pointed at");
+  // The table points at the row next, with no leave from the board between them: the row's own edge
+  place.pointed = "A10-D9";
+  assert.equal(place.numbered, "A10-D9");
+  assert.deepEqual(name(place.line)!.map(mirrorEdge), twinLine);
+  assert.deepEqual(place.movesAt("A10-D9"), ["A10-D9"]);
+  place.point("A10-D11");
+  place.point(null);
+  assert.equal(place.pointed, null);
+  assert.equal(place.numbered, null);
+  assert.equal(place.line, null);
 });
 
 test("by turn: whole turns at a turn's start once its positions load, single edges by edge and elsewhere", async () => {

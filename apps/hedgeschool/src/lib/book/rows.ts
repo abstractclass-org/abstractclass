@@ -6,11 +6,11 @@
 // (`turnRows`). Elsewhere, and by edge, each row is one edge (`bookRows`).
 import { classify, type Label } from "@abstractclass/analysis/labels.ts";
 import type { Player } from "@abstractclass/analysis/game.ts";
-import { parseEdge, type Edge } from "#lib/engine/notation.ts";
+import { mirrorEdge, parseEdge, type Edge } from "#lib/engine/notation.ts";
 import { playerOf } from "#lib/engine/position.ts";
 import { moverOf } from "@abstractclass/analysis/turns.ts";
 import { LABEL_TEXT, moverWin, PLAYER_NAME } from "#lib/review/enclosure.ts";
-import type { Book } from "./book.ts";
+import { twinAt, type Book } from "./book.ts";
 import type { BookMove, BookPosition } from "./form.ts";
 import { edgeCount, isFine, lossTo, moveLabel, outsideLabel, traps } from "./sentences.ts";
 import { lineEndSymbol, SYMBOL_NAME, type PositionSymbol } from "./symbols.ts";
@@ -44,6 +44,9 @@ export interface BookRow {
   /** The row's edges, in the player's orientation: one, or a turn's two. The best turn outside the book has one edge
    *  when its first edge is outside the book: the book does not hold the second. */
   edges: string[];
+  /** Where the position is its own mirror image (the start): the mirror image of the row's edge, which is the same move
+   *  (book.ts, `twinAt`). The pair has this one row, and the board numbers both edges with its number (design 07). */
+  twin?: string;
   /** Its quality label by the book's values (sentences.ts, `moveLabel`, or `outsideLabel` for the best move outside
    *  the book. By turn: `turnRows`). */
   label: Label;
@@ -65,8 +68,9 @@ export interface BookRow {
 /** The rows of a position's table, in their groups' order and numbered. */
 export function bookRows(p: BookPosition): BookRow[] {
   const count = edgeCount(p);
+  const twinOf = (edge: string) => { const twin = twinAt(p, edge); return twin ? { twin } : {}; };
   const row = (m: BookMove): BookRow => ({
-    n: 0, group: m.trap ? "trap" : isFine(p, m) ? "fine" : "other", move: m.move, edges: [m.move],
+    n: 0, group: m.trap ? "trap" : isFine(p, m) ? "fine" : "other", move: m.move, edges: [m.move], ...twinOf(m.move),
     label: moveLabel(p, m), blueWin: m.value.blueWin, symbol: lineEndSymbol(m), ends: m.last <= count + 1, book: m,
     ...(m.trap ? { trap: m.trap } : {}),
   });
@@ -76,7 +80,8 @@ export function bookRows(p: BookPosition): BookRow[] {
                 ...traps(p).map(row)];
   if (p.outside) {
     const { move, blueWin } = p.outside;
-    rows.push({ n: 0, group: "outside", move, edges: [move], blueWin, label: outsideLabel(p, blueWin) });
+    rows.push({ n: 0, group: "outside", move, edges: [move], ...twinOf(move), blueWin,
+                label: outsideLabel(p, blueWin) });
   }
   rows.forEach((r, k) => (r.n = k + 1));
   return rows;
@@ -166,8 +171,10 @@ function turnTrap(m1: BookMove, m2: BookMove): BookRow["trap"] {
 }
 
 /** The row's line, as the board draws it: its edges, then the book's main line after them while the book's parts that
- *  hold it are loaded (book.ts, `peek`), or a trap's refutation. A row outside the book has its edges only. */
-export function rowLine(book: Book, row: BookRow): string[] {
+ *  hold it are loaded (book.ts, `peek`), or a trap's refutation. A row outside the book has its edges only. `twin`: the
+ *  line of the row's twin, which is the row's line turned over. */
+export function rowLine(book: Book, row: BookRow, twin = false): string[] {
+  if (twin) return rowLine(book, row).map(mirrorEdge);
   const m = row.book;
   if (!m) return row.edges;
   if (row.trap) return [...row.edges, ...row.trap.refutation];
@@ -181,22 +188,25 @@ export function rowLine(book: Book, row: BookRow): string[] {
 export const shownRows = (rows: BookRow[], more: boolean) => (more ? rows : rows.filter(r => !r.more));
 
 /** The rows as the board numbers them (Board.svelte, BoardCandidate: design 07), each with its note: its label, and the
- *  symbol at its line's end in words. The board numbers a row's first edge. By turn, rows can share a first edge: the
- *  edge takes the number of its first row. */
+ *  symbol at its line's end in words. The board numbers a row's first edge, and its twin with the same number, as the
+ *  engine's twins. By turn, rows can share a first edge: the edge takes the number of its first row. */
 export function rowCandidates(rows: BookRow[]): { edge: Edge; rank: number; note: string }[] {
   const seen = new Set<string>(), firsts = rows.filter(r => !seen.has(r.edges[0]) && !!seen.add(r.edges[0]));
-  return firsts.map(r => ({
-    edge: parseEdge(r.edges[0]), rank: r.n,
-    note: [LABEL_TEXT[r.label], r.trap && "a trap", r.symbol && SYMBOL_NAME[r.symbol],
-           r.group === "outside" && "not in the book"].filter(Boolean).join(" · "),
-  }));
+  return firsts.flatMap(r => {
+    const note = [LABEL_TEXT[r.label], r.trap && "a trap", r.symbol && SYMBOL_NAME[r.symbol],
+                  r.group === "outside" && "not in the book"].filter(Boolean).join(" · ");
+    return [r.edges[0], ...(r.twin ? [r.twin] : [])].map(e => ({ edge: parseEdge(e), rank: r.n, note }));
+  });
 }
 
-/** The row's line (rowLine) as the board draws it (Board.svelte, BoardLineEdge): each edge with its mover, from the
+/** The row of the board's number on an edge: the first row that starts with the edge, or whose twin the edge is. */
+export const rowAt = (rows: BookRow[], edge: string) => rows.find(r => r.edges[0] === edge || r.twin === edge);
+
+/** The row's line, or its twin's (rowLine), as the board draws it (Board.svelte, BoardLineEdge): each edge with its mover, from the
  *  edge count (@abstractclass/analysis/turns.ts, moverOf). */
-export function rowBoardLine(book: Book, p: BookPosition, row: BookRow): { edge: Edge; player: Player }[] {
+export function rowBoardLine(book: Book, p: BookPosition, row: BookRow, twin = false): { edge: Edge; player: Player }[] {
   const count = edgeCount(p);
-  return rowLine(book, row).map((e, i) => ({ edge: parseEdge(e), player: moverOf(count + i).player }));
+  return rowLine(book, row, twin).map((e, i) => ({ edge: parseEdge(e), player: moverOf(count + i).player }));
 }
 
 /** The count of the book rows, as the table announces it once a step: "4 book moves, 1 trap", or by turn (`noun`)

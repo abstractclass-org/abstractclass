@@ -6,12 +6,13 @@ import assert from "node:assert/strict";
 import { openBook } from "./book.ts";
 import { TEST_BOOK, files, readJson } from "./testing/testBook.ts";
 import type { BookPosition } from "./form.ts";
-import { bookCount, bookRows, positionTitle, rowBoardLine, rowCandidates, rowLine, tableRows, turnRows, turnStart,
+import { bookCount, bookRows, positionTitle, rowAt, rowBoardLine, rowCandidates, rowLine, tableRows, turnRows, turnStart,
   TURNS_SHOWN, type BookRow } from "./rows.ts";
 import { bestTurnSentence, edgeCount, isFine, moveLabel, refutationText, turnSentence } from "./sentences.ts";
 import { GOOD_WIN } from "@abstractclass/analysis/labels.ts";
 import { lineEndSymbol, positionSymbol } from "./symbols.ts";
 import { moverWin } from "@abstractclass/analysis/model.ts";
+import { edgeName, mirrorEdge, mirrorPosition } from "#lib/engine/notation.ts";
 import { playerOf } from "#lib/engine/position.ts";
 
 const book = await openBook(TEST_BOOK, files());
@@ -100,13 +101,49 @@ test("the texts: the count, the title and the symbol", async () => {
 
 test("the board's numbers are the rows', and a line's edges have their movers", async () => {
   const s = await at(START), rows = bookRows(s), numbers = rowCandidates(rows);
-  assert.deepEqual(numbers.map(c => c.rank), rows.map(r => r.n));
+  assert.deepEqual([...new Set(numbers.map(c => c.rank))], rows.map(r => r.n));
   assert.match(numbers[0].note, /^Best · Equal position$/);
   assert.match(numbers.at(-1)!.note, /not in the book$/);
   // From the start: Blue's one edge, then Red's two, then Blue's two
   assert.deepEqual(rowBoardLine(book, s, rows[0]).map(e => e.player), [0, 1, 1, 0, 0].slice(0, rowLine(book, rows[0]).length));
   const second = await at(s.moves[0].to), p2 = await at(second.moves[0].to);
   assert.deepEqual(rowBoardLine(book, p2, bookRows(p2)[0]).map(e => e.player).slice(0, 3), [1, 0, 0]);
+});
+
+test("at the start, its own mirror image: one row for each mirror pair, and its number on both edges (design 07)", async () => {
+  const s = await at(START), rows = bookRows(s), numbers = rowCandidates(rows);
+  assert.deepEqual(rows.map(r => [r.move, r.twin]),
+                   [["A10-D9", "A10-D11"], ["D10-G9", "D10-G11"], ["D10-F9", "D10-F11"], ["A10-C9", "A10-C11"]]);
+  assert.deepEqual(numbers.map(c => [edgeName(c.edge), c.rank]), rows.flatMap(r => [[r.move, r.n], [r.twin, r.n]]));
+  for (const r of rows) {
+    const [own, twin] = numbers.filter(c => c.rank === r.n);
+    assert.equal(twin.note, own.note, "the same move: the same note");
+    assert.equal(rowAt(rows, r.move), r);
+    assert.equal(rowAt(rows, r.twin!), r);
+    // The twin's own line: the row's, turned over, with the same movers
+    assert.deepEqual(rowLine(book, r, true), rowLine(book, r).map(mirrorEdge));
+    assert.deepEqual(rowBoardLine(book, s, r, true).map(e => e.player), rowBoardLine(book, s, r).map(e => e.player));
+  }
+  assert.equal(rowAt(rows, "D10-G10"), undefined, "an edge with no number");
+});
+
+test("an edge that is its own mirror image has one number at the start", async () => {
+  const s = await at(START), rows = bookRows({ ...s, moves: [{ ...s.moves[0], move: "D10-G10" }, ...s.moves.slice(1)] });
+  assert.equal(rows[0].move, "D10-G10");
+  assert.equal(rows[0].twin, undefined);
+  assert.equal(rowCandidates(rows).filter(c => c.rank === 1).length, 1);
+});
+
+test("a position that is not its own mirror image: no twins, and one number a row, by turn too", async () => {
+  let seen = 0;
+  for (const p of all.filter(p => mirrorPosition(p.position) !== p.position)) {
+    const rows = bookRows(p);
+    assert.ok(rows.every(r => r.twin === undefined), p.position);
+    assert.deepEqual(rowCandidates(rows).map(c => [edgeName(c.edge), c.rank]), rows.map(r => [r.move, r.n]), p.position);
+    seen++;
+  }
+  assert.equal(seen, all.length - 1, "the start alone is its own mirror image");
+  for (const p of starts) assert.ok((await byTurn(p)).every(r => r.twin === undefined), p.position);
 });
 
 // --- By turn (turnRows): at a turn's start, each row is a whole turn of two book moves -----------------------------

@@ -17759,3 +17759,19 @@ same move was refused, with the move's name.
 - **The board that the browser keeps** still drops a refused move with no word.
 - **The words:** a record's refusal ends with "Check the record from there." A link and a file hold no record that the
   player can read, so their refusal leaves that sentence out.
+
+### The book's numbers on both edges of a mirror pair (2026-12-30)
+
+abscls-tpaj.14. At the start, the opening book's table and the board's numbers now follow the candidates' rule for
+mirror pairs. The design is in [design 32](../design/32-book-explorer.md), item 3.
+
+- **Before:** the board numbered one edge of each pair. The other edge had no number, so the pointer on it lit no row,
+  and a click on it played nothing from the book. The engine's candidates numbered both edges at the same position.
+- **Now:** the test book's four rows at the start give eight numbers. Each row has the mark ⇅, and the other edge has
+  its own line, the row's line turned over.
+- **The mark is one shared part,** `packages/review/src/TwinsMark.svelte`. The candidates' table of the three sites
+  draws it too, with the same words and the same look as before.
+- **The mark stands after the badge** in the book's row. The badges then line up with no empty slot in a row that has no
+  mark, and the marks line up too.
+- **By turn at a turn's start, a row has no twin.** The start has rows of one edge by turn too. No other position of the
+  test book is its own mirror image, so there was nothing to check whole turns on.

@@ -236,7 +236,7 @@ cut edges that are on the board, so a line drawn over the board can show edges t
      draws both edges with the pair's rank. Pointing lights one edge: the row is the searched edge, and on the board the
      edge under the pointer, with its own line. While that line shows, the other edge of the pair leaves the board, as
      the other candidates do. The ranks count the distinct moves, so the start's first five moves are ranks 1 to 5, not
-     1 to 10.
+     1 to 10. The opening book's rows and their numbers follow the same rule (design 32, item 3).
 9. **A click on a candidate pins it,** on the board or in the table: the list shows its line, and the board keeps its
    line, still drawing, when the pointer leaves. A second click unpins it. The pinned row has an accent bar on its left.
 10. **Playing a candidate:** Space plays the pinned candidate, or rank 1 (Lichess's Space plays its best move). A

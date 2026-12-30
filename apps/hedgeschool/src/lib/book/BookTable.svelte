@@ -18,6 +18,7 @@
   import type { Snippet } from "svelte";
   import AlertText from "@abstractclass/site/AlertText.svelte";
   import LabelBadge from "@abstractclass/review/LabelBadge.svelte";
+  import TwinsMark from "@abstractclass/review/TwinsMark.svelte";
   import { chancePct, moverWin, PLAYER_NAME } from "#lib/review/enclosure.ts";
   import { playerOf } from "#lib/engine/position.ts";
   import BookSymbol from "./BookSymbol.svelte";
@@ -259,8 +260,9 @@
      (A10-D10, 7 characters of the monospaced font), so the badges line up. By turn, the row names its two edges. When
      the column has no room for both on one line, as in a window 360 pixels wide, the second edge and the badge go
      under the first edge: so the heads stay on one line, and the badges line up there too. The badge and the symbol
-     show no words: their words are their titles and their names (design 32, item 3). A last line gives words only: a
-     trap, or the book's end. -->
+     show no words: their words are their titles and their names (design 32, item 3). At the start, the candidates' mark
+     ⇅ after the badge names the other edge of the row's mirror pair. A last line gives words only: a trap, or the
+     book's end. -->
 {#snippet moveRow(row: BookRow, item: number)}
   {@const lit = pointed === row.move}
   {@const note = row.trap ? "a trap" : row.ends ? "the book ends here" : ""}
@@ -278,6 +280,7 @@
           <span class="flex items-center gap-1.5">
             <span class={edge}>{row.edges[byTurn ? 1 : 0] ?? ""}</span>
             <LabelBadge label={row.label} named />
+            {#if row.twin}<TwinsMark view={{ moveName: (edge: string) => edge }} twins={[{ edge: row.twin }]} />{/if}
           </span>
         </span>
         {#if note}<span class="text-xs text-muted">{note}</span>{/if}

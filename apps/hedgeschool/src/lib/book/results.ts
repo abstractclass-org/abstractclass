@@ -16,10 +16,10 @@
 // - The book's source: the visits of its deep search, as the result's visits.
 // The book has no candidate's visits, prior, margin or score spread: the review needs none of them for its labels.
 import { moverWin, type Analysis, type Candidate } from "@abstractclass/analysis/model.ts";
-import { mirrorEdge, mirrorPosition, parseEdge, type Edge } from "#lib/engine/notation.ts";
+import { mirrorEdge, parseEdge, type Edge } from "#lib/engine/notation.ts";
 import { playerOf } from "#lib/engine/position.ts";
 import { decodeArea } from "./area.ts";
-import { BookLoadError, type Book } from "./book.ts";
+import { BookLoadError, twinAt, type Book } from "./book.ts";
 import type { BookPosition } from "./form.ts";
 import { outsideBetter } from "./sentences.ts";
 
@@ -28,12 +28,11 @@ import { outsideBetter } from "./sentences.ts";
  *  is its own mirror image (the start), each edge's mirror image follows it as its twin, as the engine lists twins. */
 export function bookAnalysis(p: BookPosition, visits: number, next: BookPosition | null): Analysis<Edge> {
   const mover = playerOf(p.mover), win = (blueWin: number) => moverWin(blueWin, mover);
-  const twins = mirrorPosition(p.position) === p.position;
   const candidate = (move: string, blueWin: number, lead: number | undefined, line: string[]): Candidate<Edge>[] => {
     const c: Candidate<Edge> = { edge: parseEdge(move), visits: 0, blueWin, ...(lead !== undefined ? { lead } : {}),
                                  line: line.map(parseEdge) };
-    const image = mirrorEdge(move);
-    return twins && image !== move
+    const image = twinAt(p, move);
+    return image
       ? [c, { ...c, edge: parseEdge(image), line: line.map(e => parseEdge(mirrorEdge(e))), twinOf: c.edge }] : [c];
   };
   const after = next && bestMove(next);
