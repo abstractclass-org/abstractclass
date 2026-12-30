@@ -66,6 +66,7 @@
            type EngineSettings } from "#lib/analysis/engineSettings.ts";
   import { startTags, type GameRecord } from "#lib/game/record.ts";
   import { readPasted } from "#lib/game/paste.ts";
+  import { aboutBox } from "@abstractclass/record/record.ts";
   import { setUpStart, STANDARD_START, writePosition } from "#lib/game/position.ts";
   import { boardLink, boardOfRecord, keptKomiProblem, readBoardLink } from "#lib/game/board.ts";
   import { addressNetwork, linkAt } from "@abstractclass/analysis/boardLink.ts";
@@ -329,8 +330,9 @@
       return;
     }
     const read = readPasted(pasted, position || null);
-    const problem = await checkRecord(read.record, "their start").catch(failedCheck);
-    if (problem) throw new Error(`${SITE_NAME} cannot open these moves: ${errorSentence(problem)}`);
+    const { problem, about } = await checkRecord(read.record, "their start")
+      .catch(e => ({ problem: failedCheck(e), about: undefined }));
+    if (problem) throw aboutBox(new Error(`${SITE_NAME} cannot open these moves: ${errorSentence(problem)}`), about);
     importAddress(new URLSearchParams({ record: read.recordText, ...(position ? { position } : {}),
                                         via: position ? "pasted_position" : "pasted_record" }));
   }

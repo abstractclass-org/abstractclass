@@ -16248,6 +16248,29 @@ not read its record, and only there did the problem's line go when the player ty
 - **The mark is for each problem of the form,** as it was on Mistak. A game that the browser could not keep, or an
   engine that did not load, also marks the box, although the record can be right.
 
+### The Import marks the box that its problem is about, and the same problem is said again (2026-12-31)
+
+abscls-xy4mz, for two later steps from the review of abscls-d2y2f.
+
+- **The same problem twice:** the Review tab set the problem's line to empty and to the same text in one step, so the
+  page changed nothing, and a screen reader had nothing to say. `ReviewTab.svelte` now draws the page without the line
+  (`flushSync`) before it reads the text again. In Playwright's Chromium 153, headless, on the three sites: before (on
+  Hedge School), the second and later failures changed nothing in the page, and the alert stayed the same node of the
+  accessibility tree. Now each failure gives a new alert. The line is out of the page for about 1 ms, none of the frames
+  seen was without it, and the button keeps its focus. No screen reader was run.
+- **The Import's dialog** already drew its line again, as its check answers after an `await`.
+- **The dialog's marks:** `ImportDialog.svelte` marks a box as the Review tab does: `aria-invalid`, the red border,
+  and the problem's line first in the box's description, before the hint. A change of a marked box takes the line and
+  each mark away. A change of the other box leaves them, as the marked text is as wrong as before.
+- **Which box:** when one box holds text, that one. When both do, the problem's error names its box (`box`, `aboutBox`
+  in `packages/record/src/record.ts`): a text that the notation does not read, a position that the engine cannot read or
+  that no game reaches, a move that the rules refuse, or a mark that is wrong. The sites' checks of a record give the
+  box with their problem (`about`).
+- **Both boxes are marked** when both hold text and the error names none: a record whose own start is not the position
+  given (it is about both), an engine that failed, and, on Cyanotype and Mistak, a tag that the site refuses, such as a
+  size or a komi.
+- **Tests:** `import-dialog-problem.spec.ts`, and a case in `review-error-lines.spec.ts`, on the three sites.
+
 ### One window size gives one layout of the review (2026-12-26)
 
 - **The problem:** the measured height of the row above the board set the board's size, and the board's width sets how

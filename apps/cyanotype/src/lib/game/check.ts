@@ -3,6 +3,7 @@
 // captured cells and points (request 23). Until the engine's browser build exists, the caller gives them. Problems
 // count moves from 1, as strategyjam.org's move list does, and give the move's turn in the record (moveName).
 import { moveName } from "@abstractclass/record/check.ts";
+import type { ImportBox } from "@abstractclass/record/record.ts";
 import { captureText, moveText, type Capture } from "./notation.ts";
 import { moveTurn } from "./position.ts";
 import type { GameRecord } from "./record.ts";
@@ -18,6 +19,7 @@ export const effectOf = (did: { captured: Record<string, unknown>; points: numbe
 export interface Checked {
   problem: string | null; // what is wrong, or null when every mark is right
   captures: (Capture | null)[]; // by move: its capture mark, for the record (markCaptures)
+  about?: ImportBox; // with a problem: whether the start or the moves are wrong, where the check can tell
 }
 
 /** Checks the record's marks against the moves' effects, one for each move of the record. A move's capture mark is `x`
@@ -33,5 +35,5 @@ export function checkCaptures(record: GameRecord, effects: Effect[]): Checked {
   const points = (n: number) => (n ? `${n} point${n === 1 ? "" : "s"}` : "no points");
   const problem = !actual ? `${named}, but the move captures no opponent cells.`
     : `${named}. The move scores ${points(actual.points)}, so its mark is ${captureText(actual)}.`;
-  return { problem, captures };
+  return { problem, captures, about: "moves" };
 }

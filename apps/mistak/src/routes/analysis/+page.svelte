@@ -73,6 +73,7 @@
   import { TRAINED_SIZES } from "#lib/game/komi.ts";
   import { PRACTICE_RULES } from "#lib/practice/takumi.ts";
   import { givenStart, readPasted } from "#lib/game/paste.ts";
+  import { aboutBox } from "@abstractclass/record/record.ts";
   import { tpsOf } from "#lib/board/position.ts";
   import { boardLink, boardOfRecord, boardTags, keptBoardProblem, readBoardLink } from "#lib/game/board.ts";
   import { analysisFileName, exportAnalysis, fileKind, openAnalysisFile } from "#lib/game/analysisFile.ts";
@@ -373,9 +374,9 @@
       return;
     }
     const read = readPasted(pasted, position || null, boardSize);
-    const { problem } = await checkRecord(read.record, "their start")
+    const { problem, about } = await checkRecord(read.record, "their start")
       .catch(e => { throw failedCheck("these moves", e); });
-    if (problem) throw importRefusal("these moves", problem);
+    if (problem) throw aboutBox(importRefusal("these moves", problem), about);
     importAddress(new URLSearchParams({ record: read.recordText, via: position ? "pasted_position" : "pasted_record" }));
   }
   function importAddress(hash: URLSearchParams) {

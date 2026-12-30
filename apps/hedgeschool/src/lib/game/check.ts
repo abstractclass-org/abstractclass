@@ -14,6 +14,7 @@ import { checkProblem, positionQuery, unreached, type Unreached } from "@abstrac
 import * as shared from "@abstractclass/engine/startCheck.ts";
 import type { BroughtLine } from "@abstractclass/analysis/broughtCheck.ts";
 import { illegalMoveProblem, moveName, moveRefused } from "@abstractclass/record/check.ts";
+import { refusedBox, type ImportBox } from "@abstractclass/record/record.ts";
 import type { DescribeReply, GamePosition } from "#lib/engine/position.ts";
 import { moveTurn, startTags, type GameRecord } from "./record.ts";
 
@@ -23,6 +24,7 @@ type Rules = Pick<EngineWorker, "describe" | "describeGame">;
 export interface Checked {
   problem: string | null; // what is wrong, or null when the game is legal
   cuts: boolean[] | null; // by move: it cuts an enemy edge (null when the engine refuses the game)
+  about?: ImportBox; // with a problem: whether the start or the moves are wrong, where the check can tell
 }
 
 /** Checks `record`'s moves, in a rules worker of its own. `given`: the engine's files, when the caller has them already.
@@ -35,7 +37,8 @@ export const checkMoves = (record: GameRecord, given?: Manifest, what?: Unreache
 export const recordProblem = async (rules: Rules, record: GameRecord): Promise<string | null> =>
   (await shared.answered(() => movesChecked(rules, record, "its start"), gameRefused)).problem;
 /** The engine's refusal of a game for another cause than a move: a start that it cannot read. */
-const gameRefused = (e: unknown): Checked => ({ problem: `The engine refused the game: ${errorText(e)}`, cuts: null });
+const gameRefused = (e: EngineError): Checked =>
+  ({ problem: `The engine refused the game: ${errorText(e)}`, cuts: null, about: refusedBox(e) });
 /** Throws an engine's failure in a check in the site's words (inSiteWords). */
 const failed = (e: unknown): never => { throw inSiteWords(e); };
 /** The engine's files for a load of the Review tab: a review file, a shared review, or a partner's. With none, the
@@ -48,7 +51,7 @@ async function movesChecked(rules: Rules, record: GameRecord, what?: Unreached):
   const start = setUpStart(record.tags.Position) ?? null; // a set-up start, on the Analysis board only (import.ts)
   if (start) {
     const problem = positionProblem(await describeStart(rules, start), what);
-    if (problem) return { problem, cuts: null };
+    if (problem) return { problem, cuts: null, about: "position" };
   }
   let positions: GamePosition[];
   try {
@@ -56,13 +59,13 @@ async function movesChecked(rules: Rules, record: GameRecord, what?: Unreached):
   } catch (e) {
     const i = refusedMove(e);
     if (i === null) throw e;
-    return { problem: illegalMoveProblem("Edge", i, moves[i], moveTurn(record, i)), cuts: null };
+    return { problem: illegalMoveProblem("Edge", i, moves[i], moveTurn(record, i)), cuts: null, about: "moves" };
   }
   const cuts = positions.slice(1).map(p => p.cuts !== null);
   const wrong = marked.findIndex((m, i) => m && !cuts[i]);
   if (wrong >= 0) {
     const edge = moveName("Edge", wrong, `${moves[wrong]}x`, moveTurn(record, wrong));
-    return { problem: `${edge} has the cut mark, but it cuts nothing.`, cuts };
+    return { problem: `${edge} has the cut mark, but it cuts nothing.`, cuts, about: "moves" };
   }
   return { problem: null, cuts };
 }

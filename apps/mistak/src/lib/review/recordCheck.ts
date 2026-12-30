@@ -17,6 +17,7 @@ import { unreached, type Unreached } from "@abstractclass/engine/protocol.ts";
 import * as shared from "@abstractclass/engine/startCheck.ts";
 import { inSiteWords } from "@abstractclass/site/engineLines.ts";
 import type { BroughtLine } from "@abstractclass/analysis/broughtCheck.ts";
+import { refusedBox, type ImportBox } from "@abstractclass/record/record.ts";
 import type { DescribeReply, GamePosition, Outcome, TakQuery, TakReason } from "#lib/board/described.ts";
 import { moveLabel, reservesProblem, startOf, type GameRecord } from "#lib/game/record.ts";
 import { setUpStart } from "#lib/game/tps.ts";
@@ -53,9 +54,14 @@ export function engineProblem(e: unknown, label?: (i: number) => string): string
 
 /** A record by the engine's rules: what is wrong with it, or null, with each move's flattening and the end of the game
  *  by the rules (null while the game goes on). No flattenings and no end when the rules refuse it. */
-export interface Checked { problem: string | null; flattens: boolean[]; outcome: Outcome | null }
+export interface Checked {
+  problem: string | null;
+  flattens: boolean[];
+  outcome: Outcome | null;
+  about?: ImportBox; // with a problem: whether the start or the moves are wrong, where the check can tell
+}
 /** A record that the rules refuse. */
-const refusal = (problem: string): Checked => ({ problem, flattens: [], outcome: null });
+const refusal = (problem: string, about?: ImportBox): Checked => ({ problem, flattens: [], outcome: null, about });
 
 /** A record's check: a start that the engine refuses or that no game reaches, a reserve tag that is not the engine's
  *  reserve, a move that the engine refuses, or a mark `*` on a move that flattens no wall. `what` names the start in
@@ -65,16 +71,16 @@ export async function recordChecked(rules: Rules, record: GameRecord, what: Unre
     const tps = startOf(record.tags), start = setUpStart(tps), size = tps.split("/").length;
     const first = await rules.describe(takQuery(start, size, []));
     const problem = start ? unreached(first.check, what) : null;
-    if (problem) return refusal(problem);
+    if (problem) return refusal(problem, "position");
     const empty = start ? await rules.describe(takQuery(undefined, size, [])) : first;
     const reserve = reservesProblem(record.tags, size, empty.reserves.white);
-    if (reserve) return refusal(reserve);
+    if (reserve) return refusal(reserve, "moves"); // a tag of the record
     const positions = await rules.describeGame(takQuery(start, size, record.moves, record.komi));
     const flattens = positions.slice(1).map(p => p.flattened === true);
     const wrong = record.marked.findIndex((marked, i) => marked && !flattens[i]);
-    if (wrong >= 0) return refusal(`move ${moveLabel(record, wrong)} has the mark *, but the move flattens no wall`);
+    if (wrong >= 0) return refusal(`move ${moveLabel(record, wrong)} has the mark *, but the move flattens no wall`, "moves");
     return { problem: null, flattens, outcome: positions[positions.length - 1].outcome };
-  }, e => refusal(engineProblem(e, i => moveLabel(record, i)))).catch(failed);
+  }, e => refusal(engineProblem(e, i => moveLabel(record, i)), refusedBox(e))).catch(failed);
 }
 
 /** What is wrong with the main line of a link or of an analysis file by the engine's rules, or null

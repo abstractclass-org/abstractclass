@@ -34,7 +34,7 @@
     } catch (e) {
       const { message, box } = e as Error & { box?: Box };
       const held: Box[] = !moves.trim() ? ["position"] : position ? ["position", "moves"] : ["moves"];
-      problem = { text: message, boxes: box ? [box] : held };
+      problem = { text: message, boxes: box && held.includes(box) ? [box] : held };
     } finally {
       checking = false;
     }

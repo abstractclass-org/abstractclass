@@ -45,7 +45,7 @@
   import { analysisFileName, exportAnalysis, fileKind, openAnalysisFile } from "#lib/game/analysisFile.ts";
   import { holdsGame } from "@abstractclass/site/addressHash.ts";
   import { parseRecord, startTags, withStart } from "#lib/game/record.ts";
-  import { givenStartProblem } from "@abstractclass/record/record.ts";
+  import { givenStartProblem, type ImportBox } from "@abstractclass/record/record.ts";
   import { variantProblem } from "#lib/game/import.ts";
   import { answeredStartProblem, checkMoves, checkPosition, lineProblem } from "#lib/game/check.ts";
   import { linesProblem } from "@abstractclass/analysis/broughtCheck.ts";
@@ -230,7 +230,13 @@
    *  (`rejected`). */
   class BoardProblem extends Error {
     failure: "record" | "rejected";
-    constructor(message: string, failure: "record" | "rejected") { super(message); this.failure = failure; }
+    /** The Import's box that the problem is about, where the check can tell (ImportDialog.svelte). */
+    box: ImportBox | undefined;
+    constructor(message: string, failure: "record" | "rejected", box?: ImportBox) {
+      super(message);
+      this.failure = failure;
+      this.box = box;
+    }
   }
   /** A record brought to the board: checked as an import is (its variant, its start, then its moves by the engine's
    *  rules), and its line becomes the main line. `position` is its start when given apart, as the Import's position
@@ -245,9 +251,9 @@
     if (mismatch) throw new BoardProblem(mismatch, "rejected");
     if (position) record = { ...record, tags: { ...record.tags, Position: position } };
     const variant = variantProblem(record, "analysis");
-    if (variant) throw new BoardProblem(variant, "rejected");
-    const { problem } = await checkMoves(record, undefined, what);
-    if (problem) throw new BoardProblem(problem, "rejected");
+    if (variant) throw new BoardProblem(variant, "rejected", "moves");
+    const { problem, about } = await checkMoves(record, undefined, what);
+    if (problem) throw new BoardProblem(problem, "rejected", about);
     return { board: boardOfRecord(record), at: linkAt(at) };
   }
   /** A position brought to the board, with no moves: the engine checks that it could occur (design 21). The standard

@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  gamePage, isKomi, komiKind, komiLimitProblem, komiOf, komiPrefix, komiRange, markMoves, pastedError, quoted, quotedTag, readRecord, RecordError,
+  gamePage, isKomi, komiKind, komiLimitProblem, komiOf, komiPrefix, komiRange, markMoves, pastedError, quoted, quotedTag, readRecord, RecordError, refusedBox,
   refusedWord, setUpRefusal, startTags, withStartTag, withTags,
   readEnding, readResult, writeRecord, writeTags, type Notation, type Ptn,
 } from "./record.ts";
@@ -312,6 +312,11 @@ test("a start given apart becomes the record's Position tag, unless the record h
   assert.equal(withStartTag("apple bee", "a start"), '[Position "a start"]\napple bee');
   assert.equal(withStartTag('[Position "its own"]\napple', "a start"), '[Position "its own"]\napple');
   assert.equal(withStartTag("apple", undefined), "apple"); // the standard start
+});
+
+test("an engine's refusal is about the box of the field that it names, and of no box for another field", () => {
+  assert.deepEqual([{ field: "position" }, { field: "moves" }, { field: "komi" }, {}].map(refusedBox),
+                   ["position", "moves", undefined, undefined]);
 });
 
 test("a pasted record's problem says where it is in the pasted text, without the start's tag, and is about the moves", () => {
