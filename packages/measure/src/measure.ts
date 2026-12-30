@@ -6,6 +6,7 @@
 // speed for each pool size). Their units are those of decisions/engine.md, "The GPU in the review": a CPU worker's
 // visits a second, the GPU worker's network evaluations a second, and MB (10^6 bytes).
 import { SWEEP_VISITS } from "@abstractclass/analysis/cache.ts";
+import { gpuRatio, type AdapterFacts } from "@abstractclass/analysis/gpu.svelte.ts";
 import { positionQuery, type PositionQuery } from "@abstractclass/engine/protocol.ts";
 
 /** How long each pool size searches: each worker starts a new search until this time has passed, and finishes it. */
@@ -85,9 +86,6 @@ export interface BuildFacts {
   engine: { build: string; protocol: string; search: string } | null; // the module's query_version, once a worker ran
 }
 
-/** The GPU adapter that WebGPU gives the page, as far as the browser describes it. */
-export interface AdapterFacts { vendor: string; architecture: string; device: string; description: string; fallback: boolean }
-
 /** The device, as the browser gives it to a page. */
 export interface DeviceFacts {
   cores: number; // navigator.hardwareConcurrency
@@ -161,8 +159,6 @@ export const rate = (x: number) => (x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixe
 /** A pool's visits a second, all its workers together: the sum of each worker's rate. Each worker's last search can end
  *  after the others', so the visits over the pool's time would count the idle time of the workers that ended first. */
 export const poolRate = (p: PoolResult) => p.rates.reduce((a, b) => a + b, 0);
-/** The GPU worker's speed as a multiple of a CPU worker's, as the setting's line gives it (gpu.svelte.ts): "6.5". */
-const ratio = (g: { gpu: number; cpu: number }) => String(Number((g.gpu / g.cpu).toPrecision(2)));
 const seconds = (ms: number) => (ms / 1000).toFixed(1);
 
 function adapterText(w: DeviceFacts["webgpu"]): string {
@@ -185,7 +181,7 @@ export function gpuText(g: GpuResult | null, r: Pick<MeasureResults, "gpuSearche
       return [
         `The GPU worker (${r.gpuSearches} searches): ${rate(g.gpu)} evaluations a second.`,
         `One CPU worker, beside it: ${rate(g.cpu)} visits a second (${beside}).`,
-        `The ratio: ${ratio(g)}.`,
+        `The ratio: ${gpuRatio(g)}.`,
         `The GPU worker's start: ${seconds(g.startMs)} s.` +
           (g.memoryMB !== null ? ` Its ${r.gpuSearches} engines' WebAssembly memory: ${g.memoryMB.toFixed(0)} MB.` : ""),
       ];

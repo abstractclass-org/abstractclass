@@ -7,6 +7,7 @@
   import { EngineWorker, loadManifest, megabytes, modelOf, type Manifest } from "@abstractclass/engine/client.ts";
   import type { AnalysisReply, VersionReply, ModelInfo } from "@abstractclass/engine/protocol.ts";
   import { SWEEP_VISITS } from "@abstractclass/analysis/cache.ts";
+  import { adapterFacts } from "@abstractclass/analysis/gpu.svelte.ts";
   import { boardPosition, type DescribeReply } from "#lib/engine/position.ts";
   import { NETWORKS, REVIEW_PRESETS } from "#lib/analysis/engineSettings.ts";
   import { defaultPoolSize } from "@abstractclass/engine/pool.ts";
@@ -140,16 +141,13 @@
   const liteMinutes = (vps: number) => (MOVES.length * (SWEEP_VISITS + REVIEW_PRESETS.lite)) / vps / 60;
 
   async function machine(): Promise<string[]> {
-    type GpuInfo = { vendor?: string; architecture?: string; description?: string };
-    type Gpu = { requestAdapter(o?: object): Promise<{ info?: GpuInfo } | null> };
-    const nav = navigator as Navigator & { gpu?: Gpu; deviceMemory?: number; getBattery?: () => Promise<{ charging: boolean }> };
-    const adapter = await nav.gpu?.requestAdapter({ powerPreference: "high-performance" }).catch(() => null);
-    const info = adapter?.info;
+    const nav = navigator as Navigator & { deviceMemory?: number; getBattery?: () => Promise<{ charging: boolean }> };
+    const adapter = await adapterFacts();
     const battery = await nav.getBattery?.().catch(() => null);
     return [
       `${cores} logical cores${nav.deviceMemory ? `, at least ${nav.deviceMemory} GB of memory` : ""}` +
         (battery ? `, ${battery.charging ? "on mains power" : "on battery"}` : ""),
-      `WebGPU: ${!nav.gpu ? "none" : !adapter ? "no adapter" : [info?.vendor, info?.architecture, info?.description].filter(Boolean).join(" ") || "an adapter, not described"}`,
+      `WebGPU: ${typeof adapter === "string" ? adapter : [adapter.vendor, adapter.architecture, adapter.description].filter(Boolean).join(" ") || "an adapter, not described"}`,
       navigator.userAgent,
     ];
   }

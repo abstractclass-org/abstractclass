@@ -1,11 +1,10 @@
 // The device's facts for the engine measure (measure.ts): what the browser gives a page about the processor, the
 // memory, the power, the browser itself, the GPU adapter and JSPI. A browser gives some of them only: each is null or
 // "not given" where it does not.
+import { adapterFacts } from "@abstractclass/analysis/gpu.svelte.ts";
 import { hasJspi } from "@abstractclass/engine/library.ts";
-import { browserOf, type AdapterFacts, type DeviceFacts } from "./measure.ts";
+import { browserOf, type DeviceFacts } from "./measure.ts";
 
-type AdapterInfo = { vendor?: string; architecture?: string; device?: string; description?: string; isFallbackAdapter?: boolean };
-type Adapter = { info?: AdapterInfo; isFallbackAdapter?: boolean };
 type Brand = { brand: string; version: string };
 type Hints = { brands?: Brand[]; getHighEntropyValues?(hints: string[]): Promise<{ fullVersionList?: Brand[]; platform?: string; platformVersion?: string; model?: string }> };
 type Nav = Navigator & {
@@ -13,20 +12,6 @@ type Nav = Navigator & {
   getBattery?: () => Promise<{ charging: boolean }>;
   userAgentData?: Hints;
 };
-
-/** The adapter that WebGPU gives the page with its default options, as the GPU worker asks for it, or why none. */
-async function adapterFacts(): Promise<DeviceFacts["webgpu"]> {
-  const gpu = (navigator as unknown as { gpu?: { requestAdapter(): Promise<Adapter | null> } }).gpu;
-  if (!gpu) return "none";
-  const adapter = await gpu.requestAdapter().catch(() => null);
-  if (!adapter) return "no adapter";
-  const info = adapter.info ?? {};
-  const facts: AdapterFacts = {
-    vendor: info.vendor ?? "", architecture: info.architecture ?? "", device: info.device ?? "",
-    description: info.description ?? "", fallback: !!(info.isFallbackAdapter ?? adapter.isFallbackAdapter),
-  };
-  return facts;
-}
 
 /** The browser's name and version, and the system: from the client hints where the browser gives them (Chromium's
  *  browsers), else from the user agent. A brand that only names the engine (Chromium) gives way to the browser's own. */

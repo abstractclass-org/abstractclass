@@ -1629,3 +1629,27 @@ jobs of both sites run the step too, and a failed step deploys nothing.
   with no terms, and a code file from this machine. Six deliberate breaks of the check each fail one of these tests or
   more. The engine step ran for each site with `--deploy`, from a full download cache. It also ran on copies of Mistak's
   lock: with terms that omit `tak-bot.wasm`, with no terms and with a terms file that is not there. It stopped at each.
+
+### The engine measure takes the review's parts from their sources (2026-12-31)
+
+- **What** (abscls-4zw0): the engine measure had its own copy of four things of the review. Each now has one source in
+  `packages/analysis`, and a player sees no change.
+- **The query of a search:** `searchQuery` in `query.ts` gives the visits, the lines' visits, the ownership and the
+  slice. The review and the measure call it with the position and its komi. It is a module of its own, so that the
+  measure's page loads nothing of the review for it. The fields are the same as before.
+- **The GPU worker's start:** `startGpu` in `gpu.svelte.ts` starts the worker and compares its module's search with the
+  pool's. It returns the error of another search and does not throw it. The review can then look at its setting first: a
+  GPU that the setting turned off while it loaded ends with no error report. The caller makes the worker and ends it,
+  because the measure must be able to end it during the load, when the tab is hidden.
+- **The ratio:** `gpuRatio`, which the measure's results block had as a copy.
+- **The adapter:** `adapterFacts` asks WebGPU for the adapter, and `gpuAdapterName` makes its name from those facts. The
+  names are the same as before, because the key of a visitor's stored GPU test holds them.
+- **The engine lab asks with the default options now.** It asked for "high-performance", and no document gave a reason.
+  The lab, the review and the measure now name the same adapter.
+- **ONNX Runtime does not ask with the default options.** Its WebGPU part asks for the high-performance adapter when the
+  session names no preference (`webgpu_context.h` of its release 1.30.0), and the GPU worker's session names none. So
+  on a computer with two GPUs the name on the page, which is also in the key of a stored test, can be another GPU's
+  than the one that searches. This comes from reading the source. No computer with two such GPUs was measured, and the
+  request for the name stays as it was, because another one can change the keys.
+- **Checked:** `query.test.ts` and `gpu.test.ts`, with made-up adapters and workers. Each of 19 deliberate breaks of the
+  shared parts fails one of these tests or more. No real GPU ran.

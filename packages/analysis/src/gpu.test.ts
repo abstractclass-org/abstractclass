@@ -35,7 +35,7 @@ const { EngineError } = await import("@abstractclass/engine/channel.ts");
 const { EngineWorker } = await import("@abstractclass/engine/client.ts");
 const { EnginePool } = await import("@abstractclass/engine/pool.ts");
 const { GpuEngines } = await import("@abstractclass/engine/gpuClient.ts");
-const { GpuControl, gpuStatusText, saveGpuTest } = await import("./gpu.svelte.ts");
+const { GpuControl, adapterFacts, gpuAdapterName, gpuRatio, gpuStatusText, saveGpuTest, startGpu } = await import("./gpu.svelte.ts");
 
 const MEASURING = "In use. Testing its speed against a worker…";
 const WAITING = "In use. The speed test continues with the next searches.";
@@ -557,6 +557,16 @@ test("a GPU module of another search than the workers': it stays off through the
     assert.deepEqual({ starts, ends }, { starts: 1, ends: 1 });
   }));
 
+test("Off while a GPU module of another search loads: the GPU ends, and no error goes into the report", () =>
+  releasedInLoad("auto", async (t, { load }) => {
+    gpuSearch = "another search";
+    await t.control.apply("off");
+    await load();
+    assert.equal(t.line(), "");
+    assert.deepEqual(t.tracked, []);
+    assert.deepEqual({ starts, ends }, { starts: 1, ends: 1 });
+  }));
+
 // The control hears of the failure some microtasks after it, and the release's own step takes one: they can interleave.
 for (const microtasks of [0, 1, 2, 3, 4, 5]) {
   test(`a load that fails ${microtasks} microtasks before the release: no other GPU starts`, () => inPage(async t => {
@@ -787,3 +797,65 @@ test("a GPU that did not start says so without the code's message", () => {
   const line = gpuStatusText({ state: "failed" });
   assert.equal(line, FAILED);
 });
+
+test("the GPU's start gives the error of a module of another search, null for the pool's, and rejects a failed load",
+     async () => {
+  const pool = new EnginePool(0, new EngineWorker());
+  pool.search = "the search";
+  const start = () => startGpu(new GpuEngines(), MANIFEST, "net", pool);
+  try {
+    loaded = Promise.resolve();
+    gpuSearch = "the search";
+    ends = 0;
+    assert.equal(await start(), null);
+    gpuSearch = "another search";
+    assert.equal((await start())?.message, "the GPU module searches as another search, the workers as the search");
+    loaded = Promise.reject(new Error("no device"));
+    await assert.rejects(start(), /no device/);
+    assert.equal(ends, 0); // the caller ends the worker
+  } finally {
+    loaded = Promise.resolve();
+    pool.terminate();
+  }
+});
+
+test("the GPU's speed as a multiple of a worker's has two figures", () => {
+  assert.deepEqual([[960, 100], [94, 100], [1234, 100], [400, 100]].map(([gpu, cpu]) => gpuRatio({ gpu, cpu })),
+                   ["9.6", "0.94", "12", "4"]);
+});
+
+const NO_FACTS = { vendor: "", architecture: "", device: "", description: "", fallback: false };
+const FULL = { vendor: "nvidia", architecture: "blackwell", device: "0x2c02", description: "a GPU" };
+/** What WebGPU gives the page, and the facts and the name that follow. */
+const ADAPTERS: { name: string; gpu: unknown; facts: unknown; adapterName: string | null }[] = [
+  { name: "a full adapter", gpu: { requestAdapter: async () => ({ info: { ...FULL, isFallbackAdapter: false } }) },
+    facts: { ...FULL, fallback: false }, adapterName: "nvidia blackwell" },
+  { name: "a vendor alone", gpu: { requestAdapter: async () => ({ info: { vendor: "apple", architecture: "" } }) },
+    facts: { ...NO_FACTS, vendor: "apple" }, adapterName: "apple" },
+  { name: "the software adapter", gpu: { requestAdapter: async () => ({ info: { vendor: "google", architecture: "swiftshader", isFallbackAdapter: true } }) },
+    facts: { ...NO_FACTS, vendor: "google", architecture: "swiftshader", fallback: true }, adapterName: "google swiftshader" },
+  { name: "an older browser's software adapter", gpu: { requestAdapter: async () => ({ info: {}, isFallbackAdapter: true }) },
+    facts: { ...NO_FACTS, fallback: true }, adapterName: "unnamed GPU" },
+  { name: "an adapter with no info", gpu: { requestAdapter: async () => ({}) }, facts: NO_FACTS, adapterName: "unnamed GPU" },
+  { name: "no adapter", gpu: { requestAdapter: async () => null }, facts: "no adapter", adapterName: null },
+  { name: "a request that fails", gpu: { requestAdapter: async () => { throw new Error("no"); } }, facts: "no adapter", adapterName: null },
+  { name: "no WebGPU", gpu: undefined, facts: "none", adapterName: null },
+];
+for (const { name, gpu, facts, adapterName } of ADAPTERS) {
+  test(`the adapter's facts and name: ${name}`, async () => {
+    const before = Object.getOwnPropertyDescriptor(navigator, "gpu")!;
+    const asked: unknown[][] = []; // each request's options: the default ones, as the GPU worker asks
+    const watched = gpu && { requestAdapter: (...options: unknown[]) => {
+      asked.push(options);
+      return (gpu as { requestAdapter(): Promise<unknown> }).requestAdapter();
+    } };
+    Object.defineProperty(navigator, "gpu", { configurable: true, value: watched });
+    try {
+      assert.deepEqual(await adapterFacts(), facts);
+      assert.equal(await gpuAdapterName(), adapterName);
+      assert.deepEqual(asked, gpu ? [[], []] : []);
+    } finally {
+      Object.defineProperty(navigator, "gpu", before);
+    }
+  });
+}

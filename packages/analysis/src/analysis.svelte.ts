@@ -26,6 +26,7 @@
 //
 // The analysis is every game's (design 29): the game (game.ts) gives the positions from the engine's fields, the moves
 // played, a move's name, the rules for the player's moves and a line's steps. `G` is the game's types.
+import { searchQuery } from "./query.ts";
 import { toAnalysis } from "./reply.ts";
 import { positionQuery } from "@abstractclass/engine/protocol.ts";
 import { errorText } from "@abstractclass/engine/errors.ts";
@@ -1389,12 +1390,10 @@ export class GameAnalysis<G extends GameTypes> {
   private positionOf(fields: G["fields"]): G["position"] {
     return withKomi(this.game.position(fields), this.komi);
   }
-  /** A search's query of the position at `path`, to `visits`, in slices of `slice` visits (null: none). Every search
-   *  asks for the ownership of each point, so that a stored review has the area map whatever the display settings
-   *  (Hedge School's design 30). A candidate's map comes from a short search when it is pointed at (askOwnership). */
+  /** A search's query of the position at `path` (query.ts). A candidate's map comes from a short search when it is
+   *  pointed at (askOwnership). */
   private searchQuery(path: string[], visits: number, slice: number | null) {
-    return { ...this.searchPosition(path), maxVisits: visits, includePVVisits: true, includeOwnership: true,
-             ...(slice ? { slice: { visits: slice } } : {}) };
+    return searchQuery(this.searchPosition(path), visits, slice);
   }
   /** The moves part of a path's stored results' key, which names the set-up start and the komi too (cache.ts,
    *  keyMoves). */

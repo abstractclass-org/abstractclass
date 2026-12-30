@@ -12,7 +12,8 @@ import { GpuEngines, gpuSupport } from "@abstractclass/engine/gpuClient.ts";
 import { errorText } from "@abstractclass/engine/errors.ts";
 import type { AnalysisQuery, PositionQuery, VersionReply } from "@abstractclass/engine/protocol.ts";
 import { LABEL_VISITS, SWEEP_VISITS } from "@abstractclass/analysis/cache.ts";
-import { GPU_SEARCHES, TEST_SECONDS, gpuDownloadMB } from "@abstractclass/analysis/gpu.svelte.ts";
+import { GPU_SEARCHES, TEST_SECONDS, gpuDownloadMB, startGpu } from "@abstractclass/analysis/gpu.svelte.ts";
+import { searchQuery } from "@abstractclass/analysis/query.ts";
 import { maxWorkers, reviewDepthText, reviewVisits, type EngineSettings } from "@abstractclass/analysis/settings.ts";
 import { deviceFacts } from "./device.ts";
 import {
@@ -245,8 +246,7 @@ export class EngineMeasure {
    *  early slice at LABEL_VISITS. */
   private query(k: number, visits = this.visits): AnalysisQuery {
     const komi = this.site.komi;
-    return { ...this.positions[k], ...(komi ? { komi } : {}), maxVisits: visits, includePVVisits: true,
-             includeOwnership: true, ...(visits > LABEL_VISITS ? { slice: { visits: LABEL_VISITS } } : {}) };
+    return searchQuery({ ...this.positions[k], ...(komi ? { komi } : {}) }, visits, visits > LABEL_VISITS ? LABEL_VISITS : null);
   }
 
   /** Shows the step's progress once a second, until the step ends. */
@@ -332,11 +332,10 @@ export class EngineMeasure {
       phase = "loading the GPU's files";
       const gpu = new GpuEngines(), t0 = performance.now();
       run.onStop(() => gpu.terminate());
-      await gpu.start(manifest, network, GPU_SEARCHES);
+      const refused = await startGpu(gpu, manifest, network, pool);
       run.check();
       const ms = startMs = performance.now() - t0;
-      // As GpuControl.start (@abstractclass/analysis/gpu.svelte.ts): a GPU module of another search would mix two.
-      if (gpu.version?.search !== pool.search) throw new Error(`the GPU module searches as ${gpu.version?.search}, the workers as ${pool.search}`);
+      if (refused) throw refused;
       pool.addGpu(gpu);
       phase = "testing";
       const measured = pool.measureGpu(TEST_SECONDS, measuring => { phase = measuring ? "testing" : "waiting for searches"; });

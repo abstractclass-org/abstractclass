@@ -32,13 +32,41 @@ export interface Tracker {
 /** A test's result: the GPU worker's evaluations a second, and one CPU worker's visits a second. */
 export interface GpuTest { gpu: number; cpu: number; at: string }
 
+/** The GPU adapter that WebGPU gives the page, as far as the browser describes it: "" for what it does not say. */
+export interface AdapterFacts { vendor: string; architecture: string; device: string; description: string; fallback: boolean }
+
+type AdapterInfo = { vendor?: string; architecture?: string; device?: string; description?: string; isFallbackAdapter?: boolean };
+type Adapter = { info?: AdapterInfo; isFallbackAdapter?: boolean };
+
+/** The adapter that WebGPU gives the page with its default options, or why none: no navigator.gpu ("none"), or no
+ *  adapter. The site's pages ask WebGPU for it here only. ONNX Runtime asks by itself in the GPU worker, for the
+ *  high-performance adapter (docs/design/15-gpu.md, "In the code"). */
+export async function adapterFacts(): Promise<"none" | "no adapter" | AdapterFacts> {
+  const gpu = (navigator as { gpu?: { requestAdapter(): Promise<Adapter | null> } }).gpu;
+  if (!gpu) return "none";
+  const adapter = await gpu.requestAdapter().catch(() => null);
+  if (!adapter) return "no adapter";
+  const info = adapter.info ?? {};
+  return { vendor: info.vendor ?? "", architecture: info.architecture ?? "", device: info.device ?? "",
+           description: info.description ?? "", fallback: !!(info.isFallbackAdapter ?? adapter.isFallbackAdapter) };
+}
+
 /** The GPU that WebGPU gives this page, by its vendor and architecture ("nvidia blackwell"), or null where it gives
- *  none. Browsers give no finer name, for privacy. */
+ *  none. Browsers give no finer name, for privacy. The stored tests' keys hold this name (testKey). */
 export async function gpuAdapterName(): Promise<string | null> {
-  const gpu = (navigator as { gpu?: { requestAdapter(): Promise<{ info?: { vendor?: string; architecture?: string } } | null> } }).gpu;
-  const adapter = await gpu?.requestAdapter().catch(() => null);
-  if (!adapter) return null;
-  return [adapter.info?.vendor, adapter.info?.architecture].filter(Boolean).join(" ") || "unnamed GPU";
+  const facts = await adapterFacts();
+  if (typeof facts === "string") return null;
+  return [facts.vendor, facts.architecture].filter(Boolean).join(" ") || "unnamed GPU";
+}
+
+/** Starts the GPU worker `gpu` with the network `network` and GPU_SEARCHES searches, beside the workers of `pool`.
+ *  Rejects where it does not start. Gives the error of a module that searches in another way than the pool's workers,
+ *  which must not join them: its results go in the store under the workers' search, and would mix two. Null: it can
+ *  join. The caller ends a worker that does not. */
+export async function startGpu(gpu: GpuEngines, manifest: Manifest, network: string, pool: EnginePool): Promise<Error | null> {
+  await gpu.start(manifest, network, GPU_SEARCHES);
+  return gpu.version?.search === pool.search ? null
+    : new Error(`the GPU module searches as ${gpu.version?.search}, the workers as ${pool.search}`);
 }
 
 export const gpuFaster = (t: GpuTest) => t.gpu > t.cpu;
@@ -56,7 +84,7 @@ export type GpuStatus =
   | { state: "lost"; again: boolean }; // it failed while it ran. again: the page tries it again after an idle release
 
 /** The GPU's speed as a multiple of a worker's, to two figures: "9.6", "0.94". */
-const gpuRatio = (t: GpuTest) => String(Number((t.gpu / t.cpu).toPrecision(2)));
+export const gpuRatio = (t: Pick<GpuTest, "gpu" | "cpu">) => String(Number((t.gpu / t.cpu).toPrecision(2)));
 
 export function gpuStatusText(s: GpuStatus): string {
   switch (s.state) {
@@ -182,8 +210,9 @@ export class GpuControl {
     this.starting = true;
     this.status = { state: "loading" };
     const gpu = new GpuEngines();
+    let refused: Error | null;
     try {
-      await gpu.start(this.manifest, testFor.network, GPU_SEARCHES);
+      refused = await startGpu(gpu, this.manifest, testFor.network, this.pool);
     } catch (e) {
       this.failStart(gpu, e);
       return;
@@ -191,12 +220,7 @@ export class GpuControl {
       this.starting = false;
     }
     if (this.ended || this.mode === "off") { gpu.terminate(); return; } // another pool, or the GPU turned off meanwhile
-    // Its results go in the store under the workers' search: a GPU module of another search would mix two.
-    if (gpu.version?.search !== this.pool.search) {
-      this.failStart(gpu, new Error(`the GPU module searches as ${gpu.version?.search}, ` +
-                                    `the workers as ${this.pool.search}`));
-      return;
-    }
+    if (refused) { this.failStart(gpu, refused); return; }
     const adapter = testFor.adapter, stored = loadGpuTest(testFor);
     if (this.keepOffIfSlower(adapter, stored)) { gpu.terminate(); return; } // On turned to Auto meanwhile
     // The pool released its idle engines while the GPU loaded, and ended this one too: the next backlog starts another.

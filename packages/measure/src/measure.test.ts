@@ -1,10 +1,13 @@
 // The engine measure's plan and its results block (measure.ts). Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  browserOf, estimateSeconds, GPU_MEASURE, poolName, poolSizes, positionsOf, resultsText, reviewMinutes,
-  spreadOrder, stepsSeconds, type MeasureResults, type Step,
-} from "./measure.ts";
+import "@abstractclass/analysis/testing/svelteModules.ts";
+import type { MeasureResults, Step } from "./measure.ts";
+
+const {
+  browserOf, estimateSeconds, GPU_MEASURE, poolName, poolSizes, positionsOf, resultsText, reviewMinutes, spreadOrder,
+  stepsSeconds,
+} = await import("./measure.ts");
 
 test("the positions: the moves before each move, from the site's start, or from the standard start without one", () => {
   // Hedge School's and Cyanotype's pages give no start: each query has no position, as before the field

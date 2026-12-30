@@ -156,7 +156,13 @@ which Chrome and Edge have from version 137.
 - `packages/engine/src/pool.ts`: `SearchEngine`, `addGpu`, `dropGpu`, `measureGpu`, a CPU worker first, and
   `SpeedMeter`.
 - `packages/analysis/src/gpu.svelte.ts`: `GpuControl`, one for each pool (the setting applied, the start on a backlog,
-  the test), the setting's states, the test's length and the stored results.
+  the test), the setting's states, the test's length and the stored results. The engine measure
+  (`packages/measure`) uses three parts of it too: `startGpu` (the GPU worker's start, and the check of its module's
+  search), `adapterFacts` (the one place where the site's pages ask WebGPU for the adapter, with the default options)
+  and `gpuRatio`. The engine lab (`/lab/engine`) takes the adapter from there too. In the GPU worker, ONNX Runtime asks
+  for an adapter by itself, and its source (1.30.0) asks for the high-performance one when the session names none. On a
+  computer with two GPUs, the name that the page shows can then be another GPU's than the one that searches. No such
+  computer was measured.
 - `packages/analysis/src/session.svelte.ts`: a `GpuControl` for each pool (`EngineSession`).
 - `packages/engine/src/fetch-engine.mjs`: the GPU's files, ONNX Runtime's two files, and the compressed storage.
 - `vite.config.ts`: ONNX Runtime's build that takes its WebAssembly from the page, and module workers.
