@@ -14,9 +14,9 @@
 // place of the win bar, and one case each does so on Cyanotype and on Mistak, at the position where that site's
 // players' cards are widest. The import page shows the choice for a userscript's game, with the notice to update the
 // userscript. Three tests check that the monospaced font draws no ligatures, on Hedge School, on Cyanotype
-// (CYANOTYPE_BASE_URL) and on Mistak (MISTAK_BASE_URL). Three sweep Cyanotype's home page, Notices page and
-// tools page. Seven sweep Mistak's home page, About page, Notation page, Notices page, How a review works, tools page and
-// its board lab.
+// (CYANOTYPE_BASE_URL) and on Mistak (MISTAK_BASE_URL). Five sweep Cyanotype's home page, Notices page,
+// How a review works, page for developers and tools page. Seven sweep Mistak's home page, About page, Notation page,
+// Notices page, How a review works, tools page and its board lab.
 // One walks Mistak's board with the keys. Four sweep Mistak's Review tab and import page, and one checks where that
 // page leads. One sweeps Mistak's review while the engine's network loads, once it has loaded, and with its Analysis
 // tab. One sweeps its Analysis board in the same two states of the network, and one its board editor with a position

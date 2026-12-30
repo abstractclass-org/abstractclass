@@ -17720,6 +17720,8 @@ Both Tools pages, both userscripts' descriptions and one message changed. The de
   page is a paragraph after the steps, because it is another way and not a later step.
 - **Both pages have the same words,** but for the names, the pictures and the places of the buttons. Cyanotype's page
   now also has the last step, the choice between the review and the Analysis board, which only Hedge School's had.
+- **The step that opens the list has the links to the sites, and says to log in on both.** meaf.us shows a visitor its
+  sign-in page at every address, so its list needs a login too.
 - **Hedge School's step on the reload of a player's own game on meaf.us went.** A game from the list needs no second
   click, and the bookmarklet's message says what to do when the reload comes.
 - **A finished game with no moves in meaf.us's page:** the message said that the game ended before its first move. In

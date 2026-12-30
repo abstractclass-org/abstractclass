@@ -87,7 +87,7 @@ const svg = (size: number) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="
 /** Hedge School's parts of both tools (@abstractclass/import's UserscriptSite). */
 const SITE: UserscriptSite<typeof PAGE_CODE> = {
   name: "Hedge School", toolName: USERSCRIPT_NAME, id: "hedge-school", icon: svg, places: BUTTON_PLACES,
-  description: "Adds a button to each game page of meaf.us and strategyjam.org, and beside each finished game in their history lists. The button opens the game in Hedge School, to review it or to analyze it on the board. From a history list, the game opens on its own site first. Reads the game from the page: no request to the game's site, nothing from your login.",
+  description: "Adds a button to each game page of Enclosure on meaf.us and strategyjam.org, and beside each finished game in their history lists. The button opens the game in Hedge School, to review it or to analyze it on the board. From a history list, the game opens on its own site first. Reads the game from the page: no request to the game's site, nothing from your login.",
   author: COPYRIGHT_HOLDER, homepage: "https://yhkao.com",
   matches: ["https://meaf.us/sst1/*", "https://strategyjam.org/enclosure/*"], // the second has the history list too
   page: PAGE_CODE,
