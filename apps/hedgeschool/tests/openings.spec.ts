@@ -90,6 +90,12 @@ test.describe("desktop", () => {
     }
     await expect(page.locator("svg.board line.cand-hit")).toHaveCount(8);
     await expect(table(page).locator("tbody tr[data-move]")).toHaveCount(4);
+    // The narrowest windows have no room for the mark (BookTable.svelte): the board still numbers both edges
+    for (const [width, marks] of [[360, 0], [390, 4], [1400, 4]]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(table(page).getByText("⇅").filter({ visible: true })).toHaveCount(marks);
+      for (const edge of START_PAIRS[0]) await expect(numberOn(page, edge)).toBeVisible();
+    }
     // The twin's number: the pair's row is lit, and the board draws the twin's own line
     const badge = numberOn(page, "A10-D11").locator("rect");
     await expect(row(page, "A10-D9")).not.toHaveClass(LIT);

@@ -204,7 +204,7 @@
   {:else if position}
     <!-- The end of the book: its text, then the best move outside the book in its row -->
     {#if !position.moves.length}<p class="py-2">{endSentence(position)}</p>{/if}
-    <div class="min-h-0 overflow-y-auto [scrollbar-gutter:stable]" bind:this={box} role="presentation"
+    <div class="@container/book min-h-0 overflow-y-auto [scrollbar-gutter:stable]" bind:this={box} role="presentation"
          onpointerenter={() => (inside = true)} onpointerleave={() => { inside = false; pointed = null; }}>
       <table class="w-full border-collapse [&_:is(th,td)]:px-1 [&_:is(th,td)]:py-1 [&_:is(th,td)]:align-top [&_:is(th,td)]:text-left">
         <thead>
@@ -261,8 +261,10 @@
      the column has no room for both on one line, as in a window 360 pixels wide, the second edge and the badge go
      under the first edge: so the heads stay on one line, and the badges line up there too. The badge and the symbol
      show no words: their words are their titles and their names (design 32, item 3). At the start, the candidates' mark
-     ⇅ after the badge names the other edge of the row's mirror pair. A last line gives words only: a trap, or the
-     book's end. -->
+     ⇅ after the badge names the other edge of the row's mirror pair. With the mark, the table needs 280 pixels in
+     DejaVu Sans, Linux's font. So the mark shows from 17.75rem (284 pixels) of the table's box. In a narrower box, as
+     in a window 360 pixels wide with its scroll bars (264 pixels), the board's numbers show the pair alone. A last line
+     gives words only: a trap, or the book's end. -->
 {#snippet moveRow(row: BookRow, item: number)}
   {@const lit = pointed === row.move}
   {@const note = row.trap ? "a trap" : row.ends ? "the book ends here" : ""}
@@ -280,7 +282,11 @@
           <span class="flex items-center gap-1.5">
             <span class={edge}>{row.edges[byTurn ? 1 : 0] ?? ""}</span>
             <LabelBadge label={row.label} named />
-            {#if row.twin}<TwinsMark view={{ moveName: (edge: string) => edge }} twins={[{ edge: row.twin }]} />{/if}
+            {#if row.twin}
+              <span class="hidden @min-[17.75rem]/book:contents">
+                <TwinsMark view={{ moveName: (edge: string) => edge }} twins={[{ edge: row.twin }]} />
+              </span>
+            {/if}
           </span>
         </span>
         {#if note}<span class="text-xs text-muted">{note}</span>{/if}

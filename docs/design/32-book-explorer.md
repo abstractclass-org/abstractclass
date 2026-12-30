@@ -117,6 +117,9 @@ explorers that people use in chess and Go is [../research/03-opening-explorers.m
      highlights the row, and the board draws the line of the edge under the pointer. A click on a number plays the
      edge that it is on, and a click on the row plays the row's edge. An edge that is its own mirror image has one
      number and no mark.
+     The mark shows where the table's box is at least 284 pixels wide (17.75rem). In a narrower box, the row has no
+     room for it in a wide system font, and the board's two numbers show the pair alone. A window 360 pixels wide has
+     such a box when its scroll bars take room (264 pixels).
 4. **The review:**
    - **The Report** has an opening row: "The game left the book at turn {n}: {side}, {move}, {label}." When the review
      labels a book move that the game played before it left worse than Good, the row names the worst one: "Before

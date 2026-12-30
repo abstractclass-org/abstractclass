@@ -17775,3 +17775,7 @@ mirror pairs. The design is in [design 32](../design/32-book-explorer.md), item 
   mark, and the marks line up too.
 - **By turn at a turn's start, a row has no twin.** The start has rows of one edge by turn too. No other position of the
   test book is its own mirror image, so there was nothing to check whole turns on.
+- **The mark hides in a narrow box.** With the mark, the table at the start needs 280 pixels in DejaVu Sans, Linux's
+  font (277 on Linux itself), and 265 in Segoe UI. A window 360 pixels wide with scroll bars gives it 264, so CI's
+  layout test found 13 pixels hidden sideways. The gaps and the padding have no 16 pixels to give. The mark now shows
+  from a box of 284 pixels (17.75rem), by a container query. That is a window of 380 pixels with scroll bars.
