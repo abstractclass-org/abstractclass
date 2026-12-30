@@ -6,7 +6,7 @@
 // speed for each pool size). Their units are those of decisions/engine.md, "The GPU in the review": a CPU worker's
 // visits a second, the GPU worker's network evaluations a second, and MB (10^6 bytes).
 import { SWEEP_VISITS } from "@abstractclass/analysis/cache.ts";
-import { gpuRatio, type AdapterFacts } from "@abstractclass/analysis/gpu.svelte.ts";
+import { gpuRatio, type AdapterReply } from "@abstractclass/analysis/gpu.svelte.ts";
 import { positionQuery, type PositionQuery } from "@abstractclass/engine/protocol.ts";
 
 /** How long each pool size searches: each worker starts a new search until this time has passed, and finishes it. */
@@ -94,7 +94,7 @@ export interface DeviceFacts {
   browser: string; // its name and version: "Chrome 154.0.7680.12"
   platform: string; // the system, where the browser gives it: "Android 15", "Windows"
   userAgent: string;
-  webgpu: "none" | "no adapter" | AdapterFacts; // no navigator.gpu, no adapter, or the adapter
+  webgpu: AdapterReply;
   jspi: boolean; // WebAssembly.Suspending and WebAssembly.promising, which the GPU module needs
 }
 

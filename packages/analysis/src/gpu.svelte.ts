@@ -34,14 +34,15 @@ export interface GpuTest { gpu: number; cpu: number; at: string }
 
 /** The GPU adapter that WebGPU gives the page, as far as the browser describes it: "" for what it does not say. */
 export interface AdapterFacts { vendor: string; architecture: string; device: string; description: string; fallback: boolean }
+/** Its facts, or why the page has none: no navigator.gpu ("none"), or no adapter. */
+export type AdapterReply = "none" | "no adapter" | AdapterFacts;
 
 type AdapterInfo = { vendor?: string; architecture?: string; device?: string; description?: string; isFallbackAdapter?: boolean };
 type Adapter = { info?: AdapterInfo; isFallbackAdapter?: boolean };
 
-/** The adapter that WebGPU gives the page with its default options, or why none: no navigator.gpu ("none"), or no
- *  adapter. The site's pages ask WebGPU for it here only. ONNX Runtime asks by itself in the GPU worker, for the
- *  high-performance adapter (docs/design/15-gpu.md, "In the code"). */
-export async function adapterFacts(): Promise<"none" | "no adapter" | AdapterFacts> {
+/** The adapter that WebGPU gives the page with its default options. The site's pages ask WebGPU for it here only. ONNX
+ *  Runtime asks by itself in the GPU worker, for the high-performance adapter (docs/design/15-gpu.md, "In the code"). */
+export async function adapterFacts(): Promise<AdapterReply> {
   const gpu = (navigator as { gpu?: { requestAdapter(): Promise<Adapter | null> } }).gpu;
   if (!gpu) return "none";
   const adapter = await gpu.requestAdapter().catch(() => null);

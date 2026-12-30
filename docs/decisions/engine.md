@@ -1636,8 +1636,8 @@ jobs of both sites run the step too, and a failed step deploys nothing.
   `packages/analysis`, and a player sees no change.
 - **The query of a search:** `searchQuery` in `query.ts` gives the visits, the lines' visits, the ownership and the
   slice. The review and the measure call it with the position and its komi. `earlySlice` gives the slice of the label
-  stage, whose searches show a result at 256 visits too. It is a module of its own, so that the measure's page loads
-  nothing of the review for it. The fields are the same as before.
+  stage, whose searches show a result at 256 visits too. `query.ts` is a module of its own, so that the measure's page
+  loads nothing of the review for it. The fields are the same as before.
 - **The GPU worker's start:** `startGpu` in `gpu.svelte.ts` starts the worker and compares its module's search with the
   pool's. It returns the error of another search and does not throw it. The review can then look at its setting first: a
   GPU that the setting turned off while it loaded ends with no error report. The caller makes the worker and ends it,
