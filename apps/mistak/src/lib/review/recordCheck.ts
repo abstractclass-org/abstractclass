@@ -46,8 +46,8 @@ export const takQuery = (start: string | undefined, size: number, moves: string[
  *  the move's place in the query's moves), where the engine counts the moves from 0. */
 export function engineProblem(e: unknown, label?: (i: number) => string): string {
   if (!(e instanceof EngineError)) return errorText(e);
-  const { at, why } = refusedMove(e) ?? { at: null, why: "" };
-  const text = label && at !== null ? `the rules refuse move ${label(at)}: ${why}` : e.error;
+  const move = refusedMove(e);
+  const text = label && move && move.at !== null ? `the rules refuse move ${label(move.at)}: ${move.why}` : e.error;
   const more = (e.reasons ?? []).map(r => r.text).filter(reason => reason !== e.error);
   return more.length ? [text, ...more].map(errorSentence).join(" ") : text;
 }

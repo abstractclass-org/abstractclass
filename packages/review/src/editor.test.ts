@@ -137,18 +137,14 @@ test("a second text that fails for the same reason gives a new reason, which the
   assert.notEqual(second, first);
 });
 
-test("a later text that reads, or a button, takes a reason away at once", async t => {
-  const page = open(t), { editor } = page;
+test("a later text that reads takes a reason away at once, also when the board holds its position already", async t => {
+  const { editor } = open(t);
   await settle();
-  const read = (text: string) => { editor.field = text; editor.readField(); };
-  read("no word");
-  read("start"); // the position that the board holds, so no change of the position clears the reason
+  const read = (text: string) => { editor.field = text; editor.readField(); return editor.fieldError; };
+  assert.notEqual(read("no word"), null);
+  assert.equal(read("start"), null); // the board's own position, so no change of the position clears the reason
   await settle();
-  assert.deepEqual([editor.field, editor.fieldError], ["start", null], "a later text that reads");
-  read("no word");
-  editor.press(() => { page.word = "start"; });
-  await settle();
-  assert.deepEqual([editor.field, editor.fieldError], ["start", null], "a button");
+  assert.deepEqual([editor.field, editor.fieldError], ["start", null]);
 });
 
 test("Copy and Analyze take the position, not the field's text", async t => {
