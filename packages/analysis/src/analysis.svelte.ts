@@ -26,7 +26,7 @@
 //
 // The analysis is every game's (design 29): the game (game.ts) gives the positions from the engine's fields, the moves
 // played, a move's name, the rules for the player's moves and a line's steps. `G` is the game's types.
-import { searchQuery } from "./query.ts";
+import { earlySlice, searchQuery } from "./query.ts";
 import { toAnalysis } from "./reply.ts";
 import { positionQuery } from "@abstractclass/engine/protocol.ts";
 import { errorText } from "@abstractclass/engine/errors.ts";
@@ -2270,7 +2270,7 @@ export class GameAnalysis<G extends GameTypes> {
     clock?: (ms: number, ended: boolean) => void; givesWay?: boolean;
   } = {}): Promise<void> {
     const { sliced = false, wanted = () => true, seconds = null, ontime, early, onrun, record, clock, givesWay = false } = options;
-    const slice = sliced || givesWay ? SLICE_VISITS : early && early < visits ? early : null;
+    const slice = sliced || givesWay ? SLICE_VISITS : earlySlice(visits, early);
     const era = this.era, pool = this.pool, keyed = this.keyMovesOf(path);
     const key = analysisKey(pool.search!, pool.model!.sha256, keyed, visits);
     const at = pathKey(path), met = () => this.searched(path, visits);

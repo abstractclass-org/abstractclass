@@ -10,3 +10,8 @@ export const searchQuery = (position: Pick<AnalysisQuery, "position" | "moves" |
                             slice: number | null): AnalysisQuery =>
   ({ ...position, maxVisits: visits, includePVVisits: true, includeOwnership: true,
      ...(slice ? { slice: { visits: slice } } : {}) });
+
+/** The slices of a search to `visits` that shows its result at `early` visits too, as the label stage does
+ *  (LABEL_VISITS): of that size, or none where the search ends by then. */
+export const earlySlice = (visits: number, early: number | undefined): number | null =>
+  (early && early < visits ? early : null);

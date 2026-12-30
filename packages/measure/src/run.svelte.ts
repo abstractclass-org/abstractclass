@@ -13,7 +13,7 @@ import { errorText } from "@abstractclass/engine/errors.ts";
 import type { AnalysisQuery, PositionQuery, VersionReply } from "@abstractclass/engine/protocol.ts";
 import { LABEL_VISITS, SWEEP_VISITS } from "@abstractclass/analysis/cache.ts";
 import { GPU_SEARCHES, TEST_SECONDS, gpuDownloadMB, startGpu } from "@abstractclass/analysis/gpu.svelte.ts";
-import { searchQuery } from "@abstractclass/analysis/query.ts";
+import { earlySlice, searchQuery } from "@abstractclass/analysis/query.ts";
 import { maxWorkers, reviewDepthText, reviewVisits, type EngineSettings } from "@abstractclass/analysis/settings.ts";
 import { deviceFacts } from "./device.ts";
 import {
@@ -246,7 +246,7 @@ export class EngineMeasure {
    *  early slice at LABEL_VISITS. */
   private query(k: number, visits = this.visits): AnalysisQuery {
     const komi = this.site.komi;
-    return searchQuery({ ...this.positions[k], ...(komi ? { komi } : {}) }, visits, visits > LABEL_VISITS ? LABEL_VISITS : null);
+    return searchQuery({ ...this.positions[k], ...(komi ? { komi } : {}) }, visits, earlySlice(visits, LABEL_VISITS));
   }
 
   /** Shows the step's progress once a second, until the step ends. */

@@ -6,6 +6,7 @@
 // On while the GPU loads keeps the one load. A GPU that loads during the pool's idle release ends, and the line waits
 // for more work. A GPU that did not start stays off through the idle releases, until the setting changes.
 // A GPU that was lost while it ran starts again after a release, and a second loss keeps it off in the same way.
+// The parts that the engine measure takes from here too: the GPU's start, the ratio, and the adapter's facts and name.
 // Run: npm test.
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
@@ -583,6 +584,25 @@ for (const microtasks of [0, 1, 2, 3, 4, 5]) {
   }));
 }
 
+// The same for a load that ends well: the release comes before the GPU joins the pool, or after it.
+for (const microtasks of [0, 1, 2, 3, 4, 5]) {
+  test(`a load that ends ${microtasks} microtasks before the release: that GPU ends, and the next backlog starts one`, () =>
+    inPage(async t => {
+      const { load } = await beginLoad(t, "auto", false);
+      while (runs.length) await t.end(1); // the pool releases its engines only while no search runs
+      const loading = load();
+      for (let k = 0; k < microtasks; k++) await null;
+      (t.pool as unknown as { release(): void }).release();
+      await loading;
+      assert.equal(t.line(), NO_BACKLOG);
+      assert.deepEqual({ starts, ends }, { starts: 1, ends: 1 });
+      await t.search(3);
+      assert.equal(t.line(), MEASURING);
+      assert.deepEqual({ starts, ends }, { starts: 2, ends: 1 });
+      assert.deepEqual(t.tracked, []);
+    }));
+}
+
 test("a GPU that an earlier test found slower stays off through the idle releases", () => inPage(async t => {
   storeSlower();
   await t.control.apply("auto");
@@ -844,7 +864,7 @@ const ADAPTERS: { name: string; gpu: unknown; facts: unknown; adapterName: strin
 for (const { name, gpu, facts, adapterName } of ADAPTERS) {
   test(`the adapter's facts and name: ${name}`, async () => {
     const before = Object.getOwnPropertyDescriptor(navigator, "gpu")!;
-    const asked: unknown[][] = []; // each request's options: the default ones, as the GPU worker asks
+    const asked: unknown[][] = []; // each request's options: none, so WebGPU's default ones
     const watched = gpu && { requestAdapter: (...options: unknown[]) => {
       asked.push(options);
       return (gpu as { requestAdapter(): Promise<unknown> }).requestAdapter();
