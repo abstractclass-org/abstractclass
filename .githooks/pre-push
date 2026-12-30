@@ -1,6 +1,13 @@
 #!/bin/sh
-# Two parts. The first refuses a push that adds a conflict marker. The second never refuses one: on a push to dev, it
-# names the runs of the workflow Tests that go on there (docs/working-notes.md).
+# Four parts (docs/working-notes.md). Three refuse a push: for a new branch with a made-up name, for a conflict marker
+# and for a private word. The last never refuses one: on a push to dev, it names the runs of the workflow Tests that go
+# on there.
+#
+# The name of a new branch (abscls-l05f.109): the push of a branch starts a Deploy (.github/workflows/deploy.yml), and
+# only the owner deletes a branch of origin's. So a branch that the remote does not have yet is named by an issue's id
+# and nothing after it (abscls-l05f.109, abscls-tdk0u), ci/<name>, dev, main or partner_test.
+# NEW_BRANCH_OK=1 in the environment lets any name through. The refusal does not print the name, which can hold a
+# private word. A branch that the remote has, a tag and a deletion pass.
 #
 # The conflict markers (abscls-k8h0s): git rebase and git am run no pre-commit, so a marker that comes in by them is
 # found here. The form of a marker and the walk are those of pre-commit in this folder (its --pushed). For each ref that
@@ -16,6 +23,17 @@
 # whose pre-commit is not there or does not know --pushed: copy the two together. hearth's pre-push has the same check,
 # with origin's main in the place of origin's dev.
 #
+# The private words (abscls-l05f.109): the repository is public, so a word that was pushed stays public, also when a
+# later commit takes it out. git rebase and git am run no pre-commit, and a commit can be from before a word was on the
+# list. So the planning folder's scripts/private-check reads the message, the added lines and the paths of each commit
+# that is new to the remote, for all the refs of the push in one call. A commit is new when neither the remote's refs of
+# this push nor a branch of origin's that this clone knows holds it. A release has none, and starts no program for this
+# part.
+# - The check gets "path:number<TAB>text", as from pre-commit: the sites' copyright line passes by its path. The number
+#   counts the lines of the whole push, and a second file gives each one's commit and line, which a refusal names.
+# - A refusal shows the word as <private>. A git, an awk or a private-check that fails refuses the push.
+# - With no planning folder, no list or no python there is no check, as in the two other hooks.
+#
 # The runs of Tests: Tests has a concurrency group for each commit (tests-<sha> in .github/workflows/tests.yml), so a
 # push cancels no run, and each commit keeps its result. For a push to dev, this hook asks GitHub for the runs of Tests
 # on dev, in the repository of the push's URL. For each run that is not completed (queued, in progress, waiting,
@@ -29,7 +47,14 @@
 # Windows runs it in its own sh.
 # Test: sh scripts/pre-push.test.sh
 
+export LC_ALL=C  # awk reads bytes, and [a-z] is the small letters alone, as in pre-commit
 bad=0
+usual() {  # whether a new branch may have the name $1
+	case $1 in dev | main | partner_test | ci/?*) return 0 ;; esac
+	id=${1#abscls-}
+	case $id in "$1" | "" | .* | *. | *..* | *[!a-z0-9.]*) return 1 ;; esac
+	case $id in *.*[!0-9.]*) return 1 ;; esac  # after the first dot, numbers alone
+}
 walk() {  # pre-commit's look for conflict markers in the diff of a git command: its arguments after --pushed
 	sh "${0%/*}/pre-commit" --pushed "$@" < /dev/null >&2  # the loop's stdin is git's list of the refs
 	case $? in
@@ -42,9 +67,21 @@ walk() {  # pre-commit's look for conflict markers in the diff of a git command:
 	esac
 }
 to_dev=
+sent=  # the commits of the refs that may hold a new commit
+held=  # what the remote has at the refs of this push
 while read -r _ local_sha remote_ref remote_sha; do
 	[ "$remote_ref" = refs/heads/dev ] && to_dev=1
+	held="$held $remote_sha"
 	case $local_sha in *[!0]*) ;; *) continue ;; esac  # all zeros: a deleted ref
+	case $remote_ref:$remote_sha in
+		*:*[!0]*) ;;  # the remote has it
+		refs/heads/*)
+			if [ "$NEW_BRANCH_OK" != 1 ] && ! usual "${remote_ref#refs/heads/}"; then
+				echo "pre-push: a new branch is named by its issue's id alone (abscls-l05f.109) or ci/<name>, as its" \
+					"push starts a Deploy and only the owner deletes it; NEW_BRANCH_OK=1 lets another name through" >&2
+				bad=1
+			fi ;;
+	esac
 	# --ignore-missing leaves out what this clone lacks: the zeros of a new ref, a commit of the remote's that was not
 	# fetched, and an origin's dev or main that is not there. No git looks for them first, as each program that starts
 	# here makes every push slower on Windows.
@@ -60,7 +97,101 @@ while read -r _ local_sha remote_ref remote_sha; do
 				walk "" log -c --root --format='commit %h' --ignore-missing "$local_sha" --not "$remote_sha" --remotes
 			fi ;;
 	esac
+	sent="$sent $local_sha"
 done
+
+unrun() {
+	echo "pre-push: the check of private words did not run to its end (a git, an awk or private-check failed, or the" \
+		"disk is full): it found nothing and cleared nothing" >&2
+	bad=1
+}
+# tag: each message line, path and added line of the git log on stdin as "path:number<TAB>text", and in the file $1, on
+# the line of that number, "commit<TAB>line" (no line for a path). A merge's diff (-c) has one sign for each parent, and
+# the merge itself added a line whose signs are all +. A pure rename, an empty file and a binary one have no +++ line,
+# so the path is from the header: "diff --git path path" with no prefix, or "rename to path".
+tag() {
+	awk -v map="$1" '
+		function give(where, line, text) {
+			printf "%s:%d\t%s\n", where, ++count, text
+			print commit "\t" line > map
+		}
+		/^\001commit / { commit = $2; message = 1; n = 0; next }
+		message && /^\001end$/ { message = 0; header = 1; next }
+		message { give("the message", ++n, $0); next }
+		/^diff --/ {
+			header = 1
+			path = $0
+			if (sub(/^diff --(cc|combined) /, "", path)) { give(path, "", path); next }
+			path = substr($0, 12)
+			half = (length(path) - 1) / 2
+			if (substr(path, 1, half) " " substr(path, 1, half) != path) next  # a rename
+			path = substr(path, 1, half)
+			give(path, "", path)
+			next
+		}
+		header && /^rename to / { path = substr($0, 11); give(path, "", path); next }
+		/^@@/ {
+			header = 0
+			parents = index($0, " ") - 2
+			sub(/^@@+ (-[^ ]+ )+\+/, "")
+			sub(/[, ].*/, "")
+			n = $0 + 0
+			next
+		}
+		header { next }
+		{
+			signs = substr($0, 1, parents)
+			if (signs !~ /^[ +]+$/) next
+			if (signs !~ / /) give(path, n, substr($0, parents + 1))
+			n++
+		}'
+}
+# private: refuses the push when private-check finds a word in a new commit. $new.* hold the lines, private words too.
+private() {
+	umask 077
+	new=$(mktemp) || { unrun; return; }
+	trap 'rm -f "$new" "$new".*' EXIT
+	trap 'exit 1' HUP INT QUIT PIPE TERM  # dash runs no EXIT trap when a signal ends it
+	log="log -p -c --root -U0 --inter-hunk-context=0 -M --no-color --no-ext-diff --no-prefix --submodule=short"
+	log="$log --no-show-signature --diff-filter=AMRT --format=%x01commit%x20%h%n%B%n%x01end"
+	range="--ignore-missing $sent --not $held --remotes=origin"
+	# The second git log is for a file that its textconv cannot read, as in pre-commit: the first one stops there.
+	git -c core.quotepath=false $log $range > "$new.log" ||
+		git -c core.quotepath=false $log --no-textconv $range >> "$new.log" || { unrun; return; }
+	[ -s "$new.log" ] || return  # no commit is new
+	main=$(git rev-parse --path-format=absolute --git-common-dir) || { unrun; return; }
+	main=${main%/*}
+	check=
+	for c in "$main/scripts/private-check" "$main/../scripts/private-check" "${0%/*}/../scripts/private-check"; do
+		[ -f "$c" ] && { check=$c; break; }
+	done
+	[ -n "$check" ] || return
+	if command -v python > /dev/null 2>&1; then py=python; else py=python3; fi  # the Mac: python3 when mise's is not on
+	if ! command -v "$py" > /dev/null 2>&1; then
+		echo "pre-push: no python, so the check of private words is off" >&2
+		return
+	fi
+	tag "$new.map" < "$new.log" > "$new.tagged" || { unrun; return; }
+	PYTHONUTF8=1 "$py" "$check" --tagged < "$new.tagged" > "$new.found" && return
+	# Each line that it found, with the commit and the line in the place of the number. The awk ends with 1 when there is
+	# none: the check stopped with an error.
+	awk '
+		{ sub(/\r$/, "") }
+		FILENAME == ARGV[1] { at[FNR] = $0; next }
+		match($0, /:[0-9]+ holds a private word: /) {
+			split(at[substr($0, RSTART + 1) + 0], commit, "\t")
+			print "pre-push: " commit[1] " " substr($0, 16, RSTART - 16) (commit[2] == "" ? "" : ":" commit[2]) \
+				substr($0, RSTART + index(substr($0, RSTART), " ") - 1)
+			found = 1
+			next
+		}
+		{ print }
+		END { exit !found }' "$new.map" "$new.found" >&2 || { unrun; return; }
+	echo "pre-push: take each word out in the commit that holds it, not in a later one: git commit --amend for the last" \
+		"one, else git rebase -i <commit>~" >&2
+	bad=1
+}
+[ -z "$sent" ] || private
 [ "$bad" = 0 ] || { echo "pre-push: nothing was pushed" >&2; exit 1; }
 [ -n "$to_dev" ] || exit 0
 

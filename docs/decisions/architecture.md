@@ -1452,3 +1452,36 @@ job's limit cancelled it. No WebKit case ran.
   `archive.ubuntu.com`. On Windows it took 9 seconds. Not run on GitHub: a cut in dpkg's work, and the limits of 4 and
   2 minutes.
 - **`flips.yml` stays as it is.** Its install is one step with no limit of its own. No merge waits for that workflow.
+
+### The pre-push hook refuses a made-up branch name and a private word (2026-12-30)
+
+abscls-l05f.109. A branch went to origin under a made-up name that nobody needed (`abscls-gpaeg-packages`). Its push
+started a Deploy, only the owner can delete the branch, and nobody had looked for private words before it.
+
+- **The name.** A new branch is an issue's id alone, `ci/<name>`, `dev`, `main` or `partner_test`. `NEW_BRANCH_OK=1`
+  lets another name through. The refusal does not print the name, which can hold a private word.
+- **The names so far.** Of the branches in the runs of Deploy and Tests that GitHub lists, on origin and in the merges,
+  the rule would have refused six. Five were trials or proofs of a workflow (`abscls-ch8v.1-fakefault`,
+  `abscls-jxc5.35-skip`, two `probe/...` and `deploy-test`), and `ci/<name>` is their form now. A test of Deploy itself
+  needs the switch, as `ci/` starts no Deploy. The sixth is `abscls-gpaeg-packages`.
+- **The private words, commit by commit.** A word that a later commit takes out stays public. A commit is new when
+  neither origin's refs of the push nor a branch of origin's that the clone knows holds it. This differs from the
+  conflict markers' range on `dev`, which reads again what only another branch of origin's holds: such a word is public
+  already.
+- **One call of private-check for a push.** Its rule for the sites' copyright line takes exactly `path:number`, so the
+  commit cannot go in there. The number counts the lines of the whole push, and the hook turns it back into the commit
+  and the line for a refusal.
+- **The time** on the Windows machine: the median of ten runs of the hook alone, the old and the new in turn, with a
+  fake `gh` and the real private-check. A release starts no program for the new parts.
+
+  | Push | Before | After |
+  | --- | --- | --- |
+  | 1 commit to `dev` | 248 ms | 513 ms |
+  | 20 commits to `dev` | 444 ms | 964 ms |
+  | 1 commit on an issue's branch | 227 ms | 469 ms |
+  | 20 commits on an issue's branch | 266 ms | 750 ms |
+  | A release, with no new commit | 64 ms | 57 ms |
+
+- **Checked** on Windows, not on GitHub's Linux: `scripts/pre-push.test.sh` passed its 171 checks with the real
+  private-check and 170 with the stand-in. With the old hook, each refusal's cases failed. Over the last 200 commits of
+  `dev`, the check refused none. With a common word on the list, it named 199 of them.

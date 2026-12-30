@@ -1,9 +1,10 @@
 # A stand-in for the planning folder's scripts/private-check, for the tests of the Git hooks on a machine with no
-# planning folder, such as GitHub's runner. scripts/commit-msg.test.sh and scripts/pre-commit.test.sh copy it into their
-# throwaway planning folder as scripts/private-check. It has the real one's arguments, output and exit status as the two
-# hooks use them, so the tests see which lines and paths a hook hands over, and what it does with the answer. How the
-# real one matches a word and finds its list is tested in hearth. Here the word is the list's one line, anywhere in a
-# line and in any case. The list is the file that PRIVATE_WORDS names, or .machine/private-words of the folder above.
+# planning folder, such as GitHub's runner. scripts/commit-msg.test.sh, scripts/pre-commit.test.sh and
+# scripts/pre-push.test.sh copy it into their throwaway planning folder as scripts/private-check. It has the real one's
+# arguments, output and exit status as the three hooks use them, so the tests see which lines and paths a hook hands
+# over, and what it does with the answer. How the real one matches a word and finds its list is tested in hearth. Here
+# the word is the list's one line, anywhere in a line and in any case. The list is the file that PRIVATE_WORDS names, or
+# .machine/private-words of the folder above.
 import os
 import re
 import sys

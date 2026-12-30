@@ -3,8 +3,10 @@
 #   sh scripts/pre-push.test.sh
 # Each test runs the hook in a throwaway repository, as Git runs it for a push to origin, with a fake gh first on PATH.
 # The fake gh writes its arguments to a file, and then prints $FAKE_GH_OUT (the lines that the hook's --jq filter would
-# print) or fails with $FAKE_GH_FAIL. Two tests push through Git, to a throwaway origin on this disk. No test reaches
-# GitHub.
+# print) or fails with $FAKE_GH_FAIL. Some tests push through Git, to a throwaway origin on this disk. No test reaches
+# GitHub. The tests of private words put the planning folder's scripts/private-check beside the throwaway repository, or
+# scripts/private-check.stand-in.py where there is no planning folder (the workflow's), with a made-up list of words. A
+# line "REAL ONLY" names the case that needs the real one. A shell with no python skips them.
 # The job "test (long)" of .github/workflows/tests.yml runs this file, so a branch's run has it before the merge.
 
 hooks=$(pwd)/.githooks
@@ -13,7 +15,7 @@ shell=$(command -v sh)
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
 failed=0
-unset FAKE_GH_OUT FAKE_GH_FAIL
+unset FAKE_GH_OUT FAKE_GH_FAIL NEW_BRANCH_OK
 
 mkdir "$dir/bin"
 cat > "$dir/bin/gh" <<'EOF'
@@ -124,8 +126,9 @@ check "a push of a tag passes" exits 0
 check "  it calls no gh" empty "$dir/log"
 check "  it prints nothing" empty "$dir/err"
 
-push "refs/heads/abscls-fa50 $sha refs/heads/dev-old $zero" FAKE_GH_OUT="$run1"
-check "a push to a branch whose name starts with dev passes" exits 0
+push "refs/heads/abscls-fa50 $sha refs/heads/dev-old $sha" FAKE_GH_OUT="$run1"
+check "a push to a branch whose name starts with dev passes, where the remote has it" exits 0
+check "  it calls no gh" empty "$dir/log"
 
 push "$dev$nl$tag" FAKE_GH_OUT="$run1"
 check "a push of dev and a tag together goes ahead and names the run" exits 0
@@ -210,14 +213,46 @@ git_push() {
 		> "$dir/err" 2>&1
 	status=$?
 }
-git_push "$sha:refs/heads/dev" "$sha:refs/heads/old"
+git_push "$sha:refs/heads/dev" "$sha:refs/heads/abscls-old"
 check "Git pushes a clean commit to dev" exits 0
 git_push "$rebased:refs/heads/dev"
 check "Git pushes no commit with a marker" refused "$rebased" doc.md:1 "$head_mark"
 git -C "$dir/origin.git" for-each-ref > "$dir/refs"
 check "  origin's dev stays where it was" has "$dir/refs" "$sha commit	refs/heads/dev"
-git_push --delete old
+git_push --delete abscls-old
 check "Git deletes a branch of origin's" passes
+
+# The name of a new branch (abscls-l05f.109).
+back
+named="pre-push: a new branch is named by its issue's id alone (abscls-l05f.109) or ci/<name>"
+# misnamed: the push is refused, in one line for the name, which it does not print.
+misnamed() { exits 1 && has "$dir/err" "$named" && has "$dir/err" "NEW_BRANCH_OK=1" && lines "$dir/err" 2 &&
+	has "$dir/err" "pre-push: nothing was pushed"; }
+for name in abscls-l05f.109 abscls-tdk0u abscls-shfz.18.46 ci/x ci/abscls-l05f.57 dev main partner_test; do
+	push "$(to "refs/heads/$name")"
+	check "a new branch $name passes" passes
+done
+for name in abscls-gpaeg-packages abscls-l05f.109-fix abscls-l05f.x abscls-l05f. abscls-l05f..1 abscls-.1 abscls- \
+	abscls-L05F l05f.109 my-abscls-l05f dev-old dev/x ci ci/ cix/y feature/x; do
+	push "$(to "refs/heads/$name")"
+	check "a new branch $name is refused" misnamed
+done
+push "$(to refs/heads/made-up)"
+check "a refusal does not print the name" lacks "$dir/err" made-up
+push "$(to refs/heads/made-up)" NEW_BRANCH_OK=1
+check "  the switch lets it through" passes
+push "$(to refs/heads/made-up "$sha" "$sha")"
+check "  it passes where the remote has the branch" passes
+push "(delete) $zero refs/heads/made-up $sha"
+check "  and so does its deletion" passes
+push "$(to refs/tags/made-up)"
+check "a new tag passes, whatever its name" passes
+push "$(to refs/heads/dev)$nl$(to refs/heads/made-up)"
+check "a made-up name beside dev is refused" misnamed
+git_push "$sha:refs/heads/made-up"
+check "Git pushes no new branch with a made-up name" exits 1
+git -C "$dir/origin.git" for-each-ref > "$dir/refs"
+check "  origin does not get it" lacks "$dir/refs" made-up
 
 # A marker that a later commit of the same push takes out.
 back
@@ -324,6 +359,151 @@ for ref in refs/heads/dev "$topic"; do
 	check "an awk that fails refuses a push to $ref" exits 1
 	check "  it says that the check did not run" has "$dir/err" "pre-push: the check of the conflict markers did not run"
 done
+
+# The private words (abscls-l05f.109). private-check is found as in scripts/pre-commit.test.sh, and goes into the folder
+# above the throwaway repository. The list's one word is made up.
+main=$(git rev-parse --path-format=absolute --git-common-dir 2> /dev/null) && main=$(dirname "$main")
+source=
+for c in "$main/scripts/private-check" "$main/../scripts/private-check"; do
+	[ -f "$c" ] && { source=$c; break; }
+done
+scripts=${source%/private-check}
+if [ -n "$source" ] && hearth=$("$scripts/places" hearth 2> /dev/null) &&
+	[ -f "$hearth/core/scripts/private-check" ]; then
+	scripts=$hearth/core/scripts
+fi
+stopped="pre-push: the check of private words did not run to its end"
+# worded <commit> <where>: the push is refused, a line names the commit and the place, and no line holds the word.
+worded() { exits 1 && has "$dir/err" "pre-push: $(short "$1") $2 holds a private word: " && hides; }
+words() {
+	n=$(grep -c "holds a private word: " "$dir/err")
+	[ "$n" -eq "$1" ] || { why="$n lines name a word, expected $1"; return 1; }
+}
+hides() { ! grep -qi hostbox "$dir/err" || { why="the output holds the word"; return 1; }; }
+if ! command -v python > /dev/null 2>&1 && ! command -v python3 > /dev/null 2>&1; then
+	echo "SKIP  the private words: no python"
+else
+	back
+	save word.txt "ssh to hostbox$nl"
+	bad=$head
+	push "$(to "$topic")"
+	check "with no planning folder there is no check of private words" passes
+	mkdir "$dir/scripts"
+	if [ -n "$source" ]; then
+		cp "$scripts/private-check" "$scripts/places.py" "$dir/scripts/"
+	else
+		cp scripts/private-check.stand-in.py "$dir/scripts/private-check"
+	fi
+	printf 'hostbox\n' > "$dir/words"
+	export PRIVATE_WORDS="$dir/words"
+
+	save word.txt "ssh to it$nl"  # a later commit takes the word out
+	save other.txt "one${nl}two$nl"
+	for ref in refs/heads/dev refs/heads/main "$topic" refs/heads/ci/x refs/tags/v2; do
+		push "$(to "$ref")"
+		check "a word that a later commit takes out is refused at a push to $ref" worded "$bad" word.txt:1
+		check "  for that commit alone" words 1
+	done
+	git_push "$head:$topic"
+	check "Git pushes no commit with a private word" worded "$bad" word.txt:1
+	push "$(to "$topic" "$head" "$bad")"
+	check "a word that the remote's branch holds already passes" passes
+	g update-ref refs/remotes/origin/ci/y "$bad"
+	push "$(to refs/heads/dev "$head" "$sha")"
+	check "a word that another branch of origin's holds already passes" passes
+	g update-ref -d refs/remotes/origin/ci/y
+	push "(delete) $zero $topic $head"
+	check "the deletion of a branch whose commit holds a word passes" passes
+	back "$head"
+	push "$(to refs/heads/main "$head" "$sha")"
+	check "a release of a word that origin's dev holds already passes" passes
+	save more.txt "one$nl"
+	push "$(to refs/heads/dev "$head" "$(g rev-parse "$head~")")"
+	check "a commit with no word, after one that origin holds, passes" passes
+
+	back
+	save one.txt "one$nl" "The subject
+
+A body on HostBox."
+	bad=$head
+	save two.txt "one$nl"
+	push "$(to "$topic")"
+	check "a word in a message is refused, in any case" worded "$bad" "the message:3"
+	back
+	save one.txt "one${nl}two${nl}three$nl"
+	save one.txt "one${nl}two${nl}three${nl}+++ hostbox$nl"
+	bad=$head
+	save three.txt "1${nl}2${nl}hostbox$nl"
+	push "$(to "$topic")"
+	check "a line's own number is named" worded "$bad" one.txt:4
+	check "  and each commit that holds a word" worded "$head" three.txt:3
+	back
+	save clean.txt "one$nl"
+	clean=$head
+	back
+	save b.txt "hostbox$nl"
+	push "$(to refs/heads/dev "$clean")$nl$(to "$topic" "$head")"
+	check "the second ref of a push is read for words" worded "$head" b.txt:1
+	push "$(to "$topic" "$head")$nl$(to refs/heads/dev "$clean")"
+	check "the first ref of a push is read for words" worded "$head" b.txt:1
+
+	back
+	save "a hostbox.txt" ""
+	push "$(to "$topic")"
+	check "a word in the path of an empty file is refused" worded "$head" "a <private>.txt"
+	back "$head"
+	g mv "a hostbox.txt" "a name.txt"
+	g commit -q --no-verify -m "A rename"
+	push "$(to "$topic" "$(g rev-parse HEAD)")"
+	check "a rename that takes a word out of a path passes" passes
+	back
+	g mv doc.md hostbox.md
+	g commit -q --no-verify -m "A rename"
+	head=$(g rev-parse HEAD)
+	push "$(to "$topic")"
+	check "a pure rename to a path with a word is refused" worded "$head" "<private>.md"
+	back
+	save side.txt "side$nl"
+	side=$head
+	back
+	save ours.txt "ours$nl"
+	g merge -q --no-commit "$side" > /dev/null 2>&1
+	printf 'side\nhostbox\n' > "$repo/side.txt"
+	printf 'ours\nhostbox\n' > "$repo/ours.txt"
+	printf 'hostbox\n' > "$repo/new.txt"
+	g add side.txt ours.txt new.txt
+	g commit -q --no-verify -m "A merge"
+	head=$(g rev-parse HEAD)
+	push "$(to "$topic")"
+	check "a word that a merge itself adds is refused" worded "$head" new.txt:1
+
+	if [ -n "$source" ]; then
+		back
+		mkdir -p "$repo/packages/site/src"
+		save packages/site/src/copyright.ts "export const SITE_COPYRIGHT = \"© 2026 hostbox\";$nl"
+		push "$(to "$topic")"
+		check "the sites' copyright line passes" passes
+	else
+		echo "REAL ONLY  the sites' copyright line passes (left out with the stand-in for private-check)"
+	fi
+
+	back
+	save c.txt "one$nl"
+	push "$(to "$topic")" PRIVATE_WORDS="$dir/no-such-list"
+	check "a machine with no list passes" exits 0
+	check "  it says that the check is off" has "$dir/err" "the check is off"
+	for tool in git-fails awk-fails; do
+		push "$(to "$topic")" PATH="$dir/$tool:$dir/bin:$PATH"
+		check "a check of private words that could not run refuses the push ($tool)" exits 1
+		check "  it says so" has "$dir/err" "$stopped"
+	done
+	printf 'raise SystemExit("private-check stopped")\n' > "$dir/scripts/private-check"
+	push "$(to "$topic")"
+	check "a private-check that stops with an error refuses the push" exits 1
+	check "  it says so" has "$dir/err" "$stopped"
+	check "  it prints the error" has "$dir/err" "private-check stopped"
+	rm -r "$dir/scripts"
+fi
 
 # A folder of hooks whose pre-commit is not there, and one whose pre-commit is from before --pushed: it reads the staged
 # files and ends with 0 or 1.
