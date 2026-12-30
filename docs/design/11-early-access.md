@@ -580,8 +580,6 @@ have these parts.
   of the cookies and of the browser's stores (`watchLogin` in `tests/userscript-page.ts`). Only the page's own code asks
   for a game.
 
-**The work to come:** the words, which are the sentence on both Tools pages.
-
 The buttons of both sites go live in one release. Each change of the tools' code marks every installed userscript as out
 of date until it updates itself.
 

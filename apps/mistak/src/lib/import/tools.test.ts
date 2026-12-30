@@ -49,7 +49,7 @@ test("the version of the script's code counts each file that the script carries,
   const tools = fileURLToPath(new URL("./tools.ts", import.meta.url));
   const { carried, others } = carriedFiles(tools, userscriptSource(ORIGIN, "1", "abc"));
   assert.deepEqual([...USERSCRIPT_FILES].sort(), carried.sort());
-  // A new file here gives the script a name or a picture at most. Other data of the script belongs in a file that counts.
+  // The script has no code of these. Their names and pictures do not count. Other data of the script belongs in a file that does.
   assert.deepEqual(others.map(file => basename(file)).sort(), ["bookmarklet.ts", "brand.ts", "brandGradient.ts", "copyright.ts", "historyButtons.ts", "logo.ts", "site.ts"]);
 });
 
