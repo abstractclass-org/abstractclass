@@ -47,11 +47,12 @@ export async function siteDeletes(page: Page, deleted: number): Promise<unknown[
 }
 
 /** After a load of the page that sends the events that PostHog's client still holds (posthog.ts, keepBeacons): the
- *  game's practice_end came, once, within 30 s, and no store_refused came. The practice_end shows that the events
- *  came, so that a check of no store_refused cannot pass because no event came at all. */
-export async function expectEndNotRefused(page: Page, events: Sent[]) {
+ *  practice_end of each game that ended (`ends`, one by default) came within 30 s, and no store_refused came. The
+ *  practice_end shows that the events came, so that a check of no store_refused cannot pass because no event came at
+ *  all. */
+export async function expectEndNotRefused(page: Page, events: Sent[], ends = 1) {
   await expect.poll(async () => named(await withBeacons(page, events), "practice_end").length, { timeout: 30_000 })
-    .toBe(1);
+    .toBe(ends);
   expect(named(await withBeacons(page, events), "store_refused")).toEqual([]);
 }
 

@@ -17,7 +17,8 @@ import { keepBefore } from "./keep-before.ts";
 import { practiceBot } from "./practice-bot.ts";
 import { NOT_KEPT, STORE_FAILURES, expectFaultEnd, expectFaultReview, expectTabOnly, expectTabReview, expectWorkersEnd,
          failAfterLoad, failBeforeLoad, faultWrites } from "./not-kept.ts";
-import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons } from "./posthog.ts";
+import { answerPostHog, keepBeacons, lookLikeAVisitor } from "./posthog.ts";
+import { expectEndNotRefused } from "./practice-store.ts";
 import { CONSENT_KEY, ENGINE_KEY, PRACTICE_CHOICES_KEY } from "../src/lib/keys.ts";
 import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY, PRACTICE_CHOICES_KEY as CYANOTYPE_CHOICES_KEY }
   from "../../cyanotype/src/lib/site.ts";
@@ -138,11 +139,12 @@ for (const { site, base, choicesKey, engineKey } of SITES) {
         await end(page, "Resign");
         await review.click();
         await expectFaultReview(page);
-        const all = await withBeacons(page, sent);
-        expect(named(all, "store_refused")).toEqual([]); // a fault is no refusal
-        // Abort, after a load of the page, so that the tab holds no game of the same moves: the card says the fault,
-        // then until when, and has no line that says that the game is in Your games
+        // A load of the page sends the events that PostHog's client still holds: the two games' ends came, and a fault
+        // is no refusal
         await page.goto(new URL("/practice", base()).href);
+        await expectEndNotRefused(page, sent, 2);
+        // Abort, after that load, so that the tab holds no game of the same moves: the card says the fault, then until
+        // when, and has no line that says that the game is in Your games
         await play();
         await end(page, "Abort");
         await expect(red).toBeVisible();

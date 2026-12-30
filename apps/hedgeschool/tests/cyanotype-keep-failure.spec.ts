@@ -22,8 +22,8 @@ import { declineGames } from "./cyanotype-consent.ts";
 import { keepBefore } from "./keep-before.ts";
 import { CYANOTYPE, LITE, noReview, openReviewTab, pasteRecord, sharedReview, testRecord, toolLink }
   from "./cyanotype-review.ts";
-import { FAULT, NOT_KEPT, STORE_FAILURES, blockStorage, expectFaultReview, expectMissingGame, expectReported,
-         expectTabReview, failAfterLoad, failBeforeLoad, faultWrites, missingText, uncopyableWrites }
+import { NOT_KEPT, STORE_FAILURES, blockStorage, expectFaultReview, expectMissingGame, expectPasteKeepsNothing,
+         expectReported, expectTabReview, failAfterLoad, failBeforeLoad, faultWrites, missingText }
   from "./not-kept.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
 import { ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
@@ -112,21 +112,7 @@ test.describe("a fault of the store", () => {
   });
 
   test("a value that the browser cannot copy keeps nothing: the line as before, no review, and one console error",
-       async ({ page }) => {
-    const copies: string[] = [];
-    page.on("console", m => {
-      if (m.type() === "error" && m.text().includes("a value the browser cannot copy")) copies.push(m.text());
-    });
-    await uncopyableWrites(page);
-    await pasteRecord(page, testRecord());
-    // Not even the tab's memory holds the game: the reason and its help, and the Review tab stays
-    await expect(page.getByRole("alert")).toHaveText(NOT_KEPT.blocked.why, { timeout: 60_000 });
-    await expect(page.getByText(FAULT.help, { exact: true })).toBeVisible();
-    await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
-    await expect(page.locator("[data-tab-only]")).toHaveCount(0);
-    await expectReported(page, sent, "import_failed", "rejected");
-    expect(copies).toHaveLength(1);
-  });
+       ({ page }) => expectPasteKeepsNothing(page, sent, () => pasteRecord(page, testRecord())));
 
   test("the control: a refusal sends store_refused once, with why", async ({ page }) => {
     await blockStorage(page);

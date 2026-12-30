@@ -16,9 +16,9 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
 import { fileInput } from "./review-file.ts";
 import { keepAll } from "./keep-before.ts";
-import { FAULT, NOT_KEPT, STORE_FAILURES, blockStorage, expectFaultReview, expectReported, expectTabReview,
-         failAfterLoad, failBeforeLoad, faultWrites, keepInOlderTab, laterOpen, missingText, olderTab,
-         uncopyableWrites } from "./not-kept.ts";
+import { NOT_KEPT, STORE_FAILURES, blockStorage, expectFaultReview, expectPasteKeepsNothing, expectReported,
+         expectTabReview, failAfterLoad, failBeforeLoad, faultWrites, keepInOlderTab, laterOpen, missingText,
+         olderTab } from "./not-kept.ts";
 import { openKeptReview, servePartner } from "./partner-page.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
 import { paths } from "./start-moves.ts";
@@ -185,24 +185,12 @@ test.describe("a fault of the store", () => {
   });
 
   test("a value that the browser cannot copy keeps nothing: the line as before, no review, and one console error",
-       async ({ page }) => {
-    const copies: string[] = [];
-    page.on("console", m => {
-      if (m.type() === "error" && m.text().includes("a value the browser cannot copy")) copies.push(m.text());
-    });
-    await uncopyableWrites(page);
+       ({ page }) => expectPasteKeepsNothing(page, sent, async () => {
     await page.goto("/review");
     await expect(fileInput(page).and(page.locator("[data-ready]"))).toBeAttached({ timeout: 60_000 });
     await page.getByLabel("A game record").fill(text);
     await page.getByRole("button", { name: "Review", exact: true }).click();
-    // Not even the tab's memory holds the game: the reason and its help, and the Review tab stays
-    await expect(page.getByRole("alert")).toHaveText(NOT_KEPT.blocked.why, { timeout: 60_000 });
-    await expect(page.getByText(FAULT.help, { exact: true })).toBeVisible();
-    await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
-    await expect(page.locator("[data-tab-only]")).toHaveCount(0);
-    await expectReported(page, sent, "import_failed", "rejected");
-    expect(copies).toHaveLength(1);
-  });
+  }));
 
   test("the control: a refusal sends store_refused once, with why", async ({ page }) => {
     await blockStorage(page);

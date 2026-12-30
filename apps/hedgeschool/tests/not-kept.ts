@@ -146,6 +146,26 @@ export async function expectReported(page: Page, sent: Sent[], event: "import_fa
   expect(all.filter(e => ["import_game", "load_saved", "store_refused"].includes(e.event))).toEqual([]);
 }
 
+/** The case of a paste whose game the browser cannot copy (uncopyableWrites), on each site: `paste` opens the Review
+ *  tab and sends a record. Nothing holds the game, not even the tab's memory: the page says why, with the line that
+ *  helps, reports the failure (expectReported) and opens no review, and the console shows one error. The event goes as
+ *  the paste fails, in the step that would open a held game's review (packages/review's ReviewTab.svelte). So the
+ *  checks of no review come after it: a review that opened then would show by now. */
+export async function expectPasteKeepsNothing(page: Page, sent: Sent[], paste: () => Promise<void>) {
+  const copies: string[] = [];
+  page.on("console", m => {
+    if (m.type() === "error" && m.text().includes("a value the browser cannot copy")) copies.push(m.text());
+  });
+  await uncopyableWrites(page);
+  await paste();
+  await expect(page.getByRole("alert")).toHaveText(NOT_KEPT.blocked.why, { timeout: 60_000 });
+  await expect(page.getByText(FAULT.help, { exact: true })).toBeVisible();
+  await expectReported(page, sent, "import_failed", "rejected");
+  await expect(page).toHaveURL(url => url.pathname === "/review" && !url.hash);
+  await expect(page.locator("[data-tab-only]")).toHaveCount(0);
+  expect(copies).toHaveLength(1);
+}
+
 /** Practice's lines of its last game after a fault, at the game's end and on the settings card: the fault's line
  *  (NotKeptLine) and its help, then the line that says until when the player can review it (TabOnlyLine, `told`),
  *  in the words of the last game, as the fault's line says it. */
