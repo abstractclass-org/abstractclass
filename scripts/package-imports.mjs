@@ -6,11 +6,15 @@
 // code computes, such as a join of the site's folder. So it refuses a dynamic import of a computed path too, but in the
 // files that COMPUTED_PATHS names with what they load.
 //
+// In a Git work tree the check reads only the files that Git does not ignore (gitKept). Outside a work tree, or when
+// Git does not run, it reads every file and says why on one line.
+//
 //   node scripts/package-imports.mjs [ROOT]
 //
 // It prints each import that it refuses, with its file and line, and exits 1 when there is one. ROOT is the
 // repository's root (the default: this script's). npm run check:all runs it (scripts/check-all.mjs).
 // Tests: node --test "scripts/*.test.mjs"
+import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { gameSites } from "./sites.mjs";
@@ -84,30 +88,73 @@ export function codeFiles(dir, names = CODE) {
   });
 }
 
-/** Each import in the packages of the repository at `root` that the check refuses, with its file (from the root) and
- *  line: an import of a site (its `specifier`), or a dynamic import of a path that the code computes (`specifier`
- *  null) in a file that COMPUTED_PATHS does not name. */
+/** `path` from `root`, with forward slashes, as Git and the messages give it. */
+export const fromRoot = (root, path) => relative(root, path).replaceAll("\\", "/");
+
+/** The first line of a message from Git or Node: a check reports why it reads every file on one line. */
+const firstLine = text => text.trim().split(/\r?\n/)[0] || "no message";
+
+/** The environment of a Git call, without the variables that name a repository (a Git hook sets GIT_DIR): Git finds
+ *  the repository from the folder that it runs in. The tests' Git calls use it too. */
+export const gitEnv = () => Object.fromEntries(Object.entries(process.env)
+  .filter(([name]) => !/^GIT_(?:DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|OBJECT_DIRECTORY)$/i.test(name)));
+
+/** The files of `paths` (under `root`) that Git does not ignore, from one `git check-ignore` call at the root: the
+ *  files that a checkout holds, and an untracked file that Git does not ignore. A tracked file is never ignored.
+ *  - `kept`: the set of the paths to read;
+ *  - `readAll`: null, or why the check reads every path (not a work tree, or Git did not run): readAllLine prints it.
+ *  The three checks of the packages use it, each with one call for all its files. */
+export function gitKept(root, paths) {
+  const names = paths.map(path => fromRoot(root, path));
+  const run = spawnSync("git", ["check-ignore", "-z", "--stdin"], {
+    cwd: root, env: gitEnv(), encoding: "utf8", input: names.map(name => `${name}\0`).join(""),
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  const all = readAll => ({ kept: new Set(paths), readAll });
+  // No status: Git did not start (ENOENT: no Git on the PATH), or a signal ended it.
+  if (run.status === null)
+    return all(run.signal ? `git check-ignore ended by ${run.signal}`
+                          : `Git did not run (${run.error.code ?? firstLine(run.error.message)})`);
+  // Exit 1: no path is ignored. 128: a fatal error, such as a root that is not in a work tree. Git then stops before it
+  // reads a long list of paths, and Node gives an error too (EOF or EPIPE): Git's status and message say why.
+  if (run.status > 1) return all(`git check-ignore exited ${run.status}: ${firstLine(run.stderr)}`);
+  const ignored = new Set(run.stdout.split("\0"));
+  return { kept: new Set(paths.filter((_, i) => !ignored.has(names[i]))), readAll: null };
+}
+
+/** The line with which the check `name` says that it read every file, and why (gitKept's `readAll`). */
+export const readAllLine = (name, readAll) =>
+  `${name}: read every file, also those that Git ignores: ${readAll}`;
+
+/** The check of the repository at `root`:
+ *  - `refused`: each import in the packages that the check refuses, with its file (from the root) and line: an import
+ *    of a site (its `specifier`), or a dynamic import of a path that the code computes (`specifier` null) in a file
+ *    that COMPUTED_PATHS does not name;
+ *  - `readAll`: null, or why it read the files that Git ignores too (gitKept). */
 export function check(root) {
   const apps = join(root, "apps");
   const sites = new Set(gameSites(root).map(s => s.name));
-  return codeFiles(join(root, "packages")).flatMap(path => {
-    const file = relative(root, path).replaceAll("\\", "/"), text = readFileSync(path, "utf8");
+  const { kept, readAll } = gitKept(root, codeFiles(join(root, "packages")));
+  const refused = [...kept].flatMap(path => {
+    const file = fromRoot(root, path), text = readFileSync(path, "utf8");
     const ofSites = specifiers(text).filter(({ specifier }) => importsSite(path, specifier, apps, sites))
       .map(({ specifier, line }) => ({ file, line, specifier }));
     const computed = COMPUTED_PATHS.has(file) ? [] : computedImports(text).map(line => ({ file, line, specifier: null }));
     return [...ofSites, ...computed];
   });
+  return { refused, readAll };
 }
 
 if (import.meta.main) {
   const root = process.argv[2] ?? join(import.meta.dirname, "..");
-  const found = check(root);
-  for (const { file, line, specifier } of found)
+  const { refused, readAll } = check(root);
+  if (readAll) console.log(readAllLine("package-imports", readAll));
+  for (const { file, line, specifier } of refused)
     console.log(specifier === null
       ? `${file}:${line}: imports a path that the code computes, which this check cannot read. Import a literal ` +
         `path, or name the file in COMPUTED_PATHS (scripts/package-imports.mjs) with what it loads.`
       : `${file}:${line}: imports "${specifier}", a site's. No package imports a site (design 29, item 1).`);
-  console.log(found.length ? `package-imports: ${found.length} import(s) refused`
-                           : "package-imports: no package imports a site, and no other file imports a computed path");
-  process.exit(found.length ? 1 : 0);
+  console.log(refused.length ? `package-imports: ${refused.length} import(s) refused`
+                             : "package-imports: no package imports a site, and no other file imports a computed path");
+  process.exit(refused.length ? 1 : 0);
 }

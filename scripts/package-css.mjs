@@ -18,10 +18,10 @@
 // computes (`var(--${label})`) it cannot see. It can also miss a class in a template literal inside another
 // one (NESTED gives the limit).
 //
-// In a Git work tree the check reads only the files that Git does not ignore (gitKept): the files of a checkout, and a
-// new file before its commit. A worktree's saved builds (apps/*/runs/) hold compiled CSS with Tailwind's utilities,
-// which no app's own CSS defines (abscls-nksyf). Outside a work tree, or when Git does not run, it reads every file and
-// says why on one line.
+// In a Git work tree the check reads only the files that Git does not ignore (gitKept, in package-imports.mjs): the
+// files of a checkout, and a new file before its commit. A worktree's saved builds (apps/*/runs/) hold compiled CSS
+// with Tailwind's utilities, which no app's own CSS defines (abscls-nksyf). Outside a work tree, or when Git does not
+// run, it reads every file and says why on one line.
 //
 // Tailwind's own utilities and variants are no package's names: this check never refuses them. Where a package's CSS
 // defines a name that Tailwind also gives (the dark: variant, the white and black colours, the mono font), the name
@@ -37,11 +37,10 @@
 // It prints each name that it refuses, with its file and line, and exits 1 when there is one. ROOT is the repository's
 // root (the default: this script's). npm run check:all runs it (scripts/check-all.mjs).
 // Tests: node --test "scripts/*.test.mjs"
-import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 import { listed, manifests, reach } from "./package-deps.mjs";
-import { codeFiles, lineOf } from "./package-imports.mjs";
+import { codeFiles, fromRoot, gitKept, lineOf, readAllLine } from "./package-imports.mjs";
 
 /** The package.json fields of the packages that an app gets with a package. Not devDependencies: packages/site lists
  *  the analysis there for its tests alone (design 29, "The packages' order"). */
@@ -216,39 +215,6 @@ function uses(text, keys, css = false) {
   });
 }
 
-/** `path` from `root`, with forward slashes, as Git and the messages give it. */
-const fromRoot = (root, path) => relative(root, path).replaceAll("\\", "/");
-
-/** The first line of a message from Git or Node: the check reports why it reads every file on one line. */
-const firstLine = text => text.trim().split(/\r?\n/)[0] || "no message";
-
-/** The environment of a Git call, without the variables that name a repository (a Git hook sets GIT_DIR): Git finds
- *  the repository from the folder that it runs in. The tests' Git calls use it too. */
-export const gitEnv = () => Object.fromEntries(Object.entries(process.env)
-  .filter(([name]) => !/^GIT_(?:DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|OBJECT_DIRECTORY)$/i.test(name)));
-
-/** The files of `paths` (under `root`) that Git does not ignore, from one `git check-ignore` call at the root: the
- *  files that a checkout holds, and an untracked file that Git does not ignore. A tracked file is never ignored.
- *  - `kept`: the set of the paths to read;
- *  - `readAll`: null, or why the check reads every path (not a work tree, or Git did not run). */
-export function gitKept(root, paths) {
-  const names = paths.map(path => fromRoot(root, path));
-  const run = spawnSync("git", ["check-ignore", "-z", "--stdin"], {
-    cwd: root, env: gitEnv(), encoding: "utf8", input: names.map(name => `${name}\0`).join(""),
-    maxBuffer: 64 * 1024 * 1024,
-  });
-  const all = readAll => ({ kept: new Set(paths), readAll });
-  // No status: Git did not start (ENOENT: no Git on the PATH), or a signal ended it.
-  if (run.status === null)
-    return all(run.signal ? `git check-ignore ended by ${run.signal}`
-                          : `Git did not run (${run.error.code ?? firstLine(run.error.message)})`);
-  // Exit 1: no path is ignored. 128: a fatal error, such as a root that is not in a work tree. Git then stops before it
-  // reads a long list of paths, and Node gives an error too (EOF or EPIPE): Git's status and message say why.
-  if (run.status > 1) return all(`git check-ignore exited ${run.status}: ${firstLine(run.stderr)}`);
-  const ignored = new Set(run.stdout.split("\0"));
-  return { kept: new Set(paths.filter((_, i) => !ignored.has(names[i]))), readAll: null };
-}
-
 /** A test's file: no site shows its classes. */
 const isTest = file => /\.(?:test|spec)\.[mc]?[jt]s$/.test(file) || /\/(?:tests?|__tests__)\//.test(file);
 
@@ -338,7 +304,7 @@ export function check(root) {
 if (import.meta.main) {
   const root = process.argv[2] ?? join(import.meta.dirname, "..");
   const { refused, unread, fromApps, files, readAll } = check(root);
-  if (readAll) console.log(`package-css: read every file, also those that Git ignores: ${readAll}`);
+  if (readAll) console.log(readAllLine("package-css", readAll));
   for (const { file, line, text, name, user, where } of refused) {
     const owners = [...new Set(where.map(w => w.owner))];
     console.log(`${file}:${line}: ${user} takes ${text}, ${name}, which only ${owners.join(" and ")} defines ` +

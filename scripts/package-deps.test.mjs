@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { check, cycles } from "./package-deps.mjs";
+import { gitEnv } from "./package-imports.mjs";
 
 const script = join(import.meta.dirname, "package-deps.mjs");
 
@@ -81,6 +82,30 @@ test("an import of an @abstractclass package that the importer's package.json do
     { file: "apps/hedgeschool/src/routes/+page.svelte", line: 3, name: "@abstractclass/storage" },
     { file: "packages/site/src/a.ts", line: 4, name: "@abstractclass/record" },
   ]);
+});
+
+test("in a Git work tree, a file that Git ignores does not count, and a new file that it does not ignore does", t => {
+  // A new site lists only some of the packages at first, and a script in its runs/ can import another one.
+  const text = 'import { textOf } from "@abstractclass/record/texts.ts";\n';
+  const root = repository(t, {
+    "packages/record": pkg("@abstractclass/record"),
+    "apps/mistak": pkg("mistak"),
+  }, { ".gitignore": "/apps/mistak/runs/\n", "apps/mistak/runs/look/look.mjs": text });
+  const run = extra =>
+    spawnSync(process.execPath, [script, root], { encoding: "utf8", env: { ...gitEnv(), ...extra } });
+  // Outside a work tree (Git looks no higher than the made-up repository's folder), the check reads every file.
+  const outside = run({ GIT_CEILING_DIRECTORIES: dirname(root) });
+  assert.equal(outside.status, 1, outside.stdout);
+  assert.match(outside.stdout,
+               /^package-deps: read every file, also those that Git ignores: git check-ignore exited 128: /m);
+  assert.match(outside.stdout, /^apps\/mistak\/runs\/look\/look\.mjs:1: imports @abstractclass\/record, /m);
+  assert.equal(spawnSync("git", ["init", "-q"], { cwd: root, env: gitEnv() }).status, 0);
+  const inside = check(root);
+  assert.deepEqual([inside.unlisted, inside.readAll], [[], null]);
+  mkdirSync(join(root, "apps/mistak/src"));
+  writeFileSync(join(root, "apps/mistak/src/look.mjs"), text);
+  assert.deepEqual(check(root).unlisted,
+                   [{ file: "apps/mistak/src/look.mjs", line: 1, name: "@abstractclass/record" }]);
 });
 
 test("the script exits 1 and names the cycle, and 0 on a repository with none", t => {

@@ -9,14 +9,18 @@
 // refuses an import of an @abstractclass package that the file's package.json does not list: without that line, the
 // first part of the check cannot see the dependency.
 //
+// In a Git work tree it reads only the files that Git does not ignore (gitKept): an app's runs/ holds saved builds and
+// throwaway scripts, whose imports are no dependency of the app. Outside a work tree, or when Git does not run, it
+// reads every file and says why on one line.
+//
 //   node scripts/package-deps.mjs [ROOT]
 //
 // It prints each cycle and each import that it refuses, and exits 1 when there is one. ROOT is the repository's root
 // (the default: this script's). npm run check:all runs it (scripts/check-all.mjs).
 // Tests: node --test "scripts/*.test.mjs"
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
-import { codeFiles, specifiers } from "./package-imports.mjs";
+import { join } from "node:path";
+import { codeFiles, fromRoot, gitKept, readAllLine, specifiers } from "./package-imports.mjs";
 
 const SCOPE = "@abstractclass/";
 const FIELDS = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
@@ -71,27 +75,35 @@ export function manifests(root, top) {
 export const listed = (manifest, fields = FIELDS) =>
   [...new Set(fields.flatMap(field => Object.keys(manifest[field] ?? {})).filter(name => name.startsWith(SCOPE)))];
 
-/** The cycles among the @abstractclass dependencies of the repository at `root`, and each import of an @abstractclass
- *  package that the importer's package.json does not list (its file from the root, its line and the package). */
+/** The check of the repository at `root`:
+ *  - `cycles`: the cycles among the @abstractclass dependencies;
+ *  - `unlisted`: each import of an @abstractclass package that the importer's package.json does not list (its file from
+ *    the root, its line and the package);
+ *  - `folders`: each package's name with its folder;
+ *  - `readAll`: null, or why it read the files that Git ignores too (gitKept). */
 export function check(root) {
   const all = ["packages", "apps"].flatMap(top => manifests(root, top));
   const graph = new Map(all.map(({ manifest }) => [manifest.name, listed(manifest)]));
+  // Git drops the files that it ignores, of all the folders with one call.
+  const filesOf = new Map(all.map(({ folder }) => [folder, codeFiles(join(root, folder))]));
+  const { kept, readAll } = gitKept(root, [...filesOf.values()].flat());
   const unlisted = all.flatMap(({ folder, manifest }) => {
     const known = new Set([manifest.name, ...listed(manifest)]);
-    return codeFiles(join(root, folder)).flatMap(path => {
-      const file = relative(root, path).replaceAll("\\", "/");
+    return filesOf.get(folder).filter(path => kept.has(path)).flatMap(path => {
+      const file = fromRoot(root, path);
       return specifiers(readFileSync(path, "utf8"))
         .map(({ specifier, line }) => ({ file, line, name: specifier.split("/").slice(0, 2).join("/") }))
         .filter(({ name }) => name.startsWith(SCOPE) && !known.has(name));
     });
   }).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
   const folders = new Map(all.map(({ folder, manifest }) => [manifest.name, folder]));
-  return { cycles: cycles(graph), unlisted, folders };
+  return { cycles: cycles(graph), unlisted, folders, readAll };
 }
 
 if (import.meta.main) {
   const root = process.argv[2] ?? join(import.meta.dirname, "..");
-  const { cycles: found, unlisted, folders } = check(root);
+  const { cycles: found, unlisted, folders, readAll } = check(root);
+  if (readAll) console.log(readAllLine("package-deps", readAll));
   for (const cycle of found)
     console.log(`A cycle of dependencies: ${cycle.join(" -> ")}. ` +
       `Each package depends only on packages below it (design 29). Remove one of these lines from its package.json ` +

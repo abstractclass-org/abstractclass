@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { installFault } from "./installed.mjs";
-import { gitEnv } from "./package-css.mjs";
+import { gitEnv } from "./package-imports.mjs";
 
 const FAULT = installFault();
 /** The options of a test that needs Svelte's parser. */
@@ -186,7 +186,7 @@ test("the command prints each reason, the notes and the counts, and refuses a BA
      WITH_SVELTE, t => {
   const root = repository(t, { [`${TESTS}a.spec.ts`]: "one;\n" },
     { [`${TESTS}a.spec.ts`]: "two;\n", "apps/hub/static/a.txt": "a\n" });
-  for (const file of ["specs-for.mjs", "package-css.mjs", "package-deps.mjs", "package-imports.mjs", "sites.mjs"]) {
+  for (const file of ["specs-for.mjs", "package-imports.mjs", "sites.mjs"]) {
     mkdirSync(join(root, "scripts"), { recursive: true });
     copyFileSync(join(import.meta.dirname, file), join(root, "scripts", file));
   }

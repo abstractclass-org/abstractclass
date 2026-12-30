@@ -21,7 +21,7 @@
 import { spawnSync } from "node:child_process";
 import { globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { gitEnv } from "./package-css.mjs";
+import { gitEnv } from "./package-imports.mjs";
 
 const LOCK = "engine.lock.json";
 /** The sites' locks at earlier paths: Hedge School's before the sites had folders (design 26), and Cyanotype's under

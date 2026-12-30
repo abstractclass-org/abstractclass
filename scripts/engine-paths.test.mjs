@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { check } from "./engine-paths.mjs";
-import { gitEnv } from "./package-css.mjs";
+import { gitEnv } from "./package-imports.mjs";
 
 const script = join(import.meta.dirname, "engine-paths.mjs");
 const X = "apps/x/engine.lock.json";

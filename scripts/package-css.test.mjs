@@ -4,7 +4,8 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { check, definitions, gitEnv, gitKept, withoutComments } from "./package-css.mjs";
+import { check, definitions, withoutComments } from "./package-css.mjs";
+import { gitEnv, gitKept } from "./package-imports.mjs";
 
 const script = join(import.meta.dirname, "package-css.mjs");
 

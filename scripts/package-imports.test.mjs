@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
-import { check, codeFiles, COMPUTED_PATHS, computedImports, specifiers } from "./package-imports.mjs";
+import { check, codeFiles, COMPUTED_PATHS, computedImports, gitEnv, specifiers } from "./package-imports.mjs";
 
 const script = join(import.meta.dirname, "package-imports.mjs");
 
@@ -65,7 +65,7 @@ test("a package that imports nothing of a site passes", t => {
     // A site imports a package: that is the way it should go.
     "apps/hedgeschool/scripts/engine.mjs": 'import { fetchEngine } from "@abstractclass/engine/fetch-engine.mjs";\n',
   });
-  assert.deepEqual(check(root), []);
+  assert.deepEqual(check(root).refused, []);
 });
 
 test("an import of a site's file or of a site's package stops the check, with its file, line and path", t => {
@@ -79,7 +79,7 @@ test("an import of a site's file or of a site's package stops the check, with it
     // A package's own node_modules is not the package's code.
     "packages/engine/node_modules/dep/index.js": 'import "../../../../apps/hedgeschool/x.js";\n',
   });
-  assert.deepEqual(check(root).sort((a, b) => a.file.localeCompare(b.file)), [
+  assert.deepEqual(check(root).refused.sort((a, b) => a.file.localeCompare(b.file)), [
     { file: "packages/analysis/src/load.ts", line: 1, specifier: "../../../apps/cyanotype/src/lib/game/record.ts" },
     { file: "packages/engine/src/step.mjs", line: 2, specifier: "../../../apps/hedgeschool/src/lib/game/record.ts" },
     { file: "packages/review/src/View.svelte", line: 2, specifier: "hedgeschool/src/lib/game/tools.ts" },
@@ -101,7 +101,26 @@ test("a dynamic import of a computed path stops the check, but in a file that CO
     "packages/engine/src/library.ts": "export const loadLibrary = (url: string) => import(/* @vite-ignore */ url);\n",
   });
   assert.ok(COMPUTED_PATHS.has("packages/engine/src/library.ts"));
-  assert.deepEqual(check(root), [{ file: "packages/engine/src/step.mjs", line: 2, specifier: null }]);
+  assert.deepEqual(check(root).refused, [{ file: "packages/engine/src/step.mjs", line: 2, specifier: null }]);
+});
+
+test("in a Git work tree, a file that Git ignores does not count, and a new file that it does not ignore does", t => {
+  const text = 'import "../../../apps/hedgeschool/x.ts";\n';
+  const root = repository(t, { ".gitignore": "/packages/engine/runs/\n", "packages/engine/runs/look.mjs": text });
+  const run = extra =>
+    spawnSync(process.execPath, [script, root], { encoding: "utf8", env: { ...gitEnv(), ...extra } });
+  // Outside a work tree (Git looks no higher than the made-up repository's folder), the check reads every file.
+  const outside = run({ GIT_CEILING_DIRECTORIES: dirname(root) });
+  assert.equal(outside.status, 1, outside.stdout);
+  assert.match(outside.stdout,
+               /^package-imports: read every file, also those that Git ignores: git check-ignore exited 128: /m);
+  assert.match(outside.stdout, /^packages\/engine\/runs\/look\.mjs:1: imports /m);
+  assert.equal(spawnSync("git", ["init", "-q"], { cwd: root, env: gitEnv() }).status, 0);
+  assert.deepEqual(check(root), { refused: [], readAll: null });
+  mkdirSync(join(root, "packages/engine/src"));
+  writeFileSync(join(root, "packages/engine/src/look.mjs"), text);
+  assert.deepEqual(check(root).refused,
+                   [{ file: "packages/engine/src/look.mjs", line: 1, specifier: "../../../apps/hedgeschool/x.ts" }]);
 });
 
 test("the script exits 1 and names the import, or exits 0", t => {

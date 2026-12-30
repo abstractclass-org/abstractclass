@@ -17,8 +17,7 @@ import { spawnSync } from "node:child_process";
 import { join, posix } from "node:path";
 import { parseArgs } from "node:util";
 import { parse } from "svelte/compiler";
-import { gitEnv } from "./package-css.mjs";
-import { specifiers } from "./package-imports.mjs";
+import { gitEnv, specifiers } from "./package-imports.mjs";
 
 const TESTS = "apps/hedgeschool/tests/";
 /** The lines on each side of a changed line of markup whose texts count too. */
