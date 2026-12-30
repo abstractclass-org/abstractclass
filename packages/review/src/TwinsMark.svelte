@@ -2,9 +2,9 @@
      candidates' table (ReviewView.svelte) and the opening book's table (Hedge School's BookTable.svelte) draw it. The
      board gives each twin the row's number (Hedge School's design 07, "A rank is a distinct move"). -->
 <script lang="ts" generics="M">
-  import { twinsTitle, type Twin } from "./twinsTitle.ts";
+  import { twinsTitle, type Twin, type TwinView } from "./twinsTitle.ts";
 
-  let { view, twins }: { view: { moveName(move: M): string; twinWords?: string }; twins: Twin<M>[] } = $props();
+  let { view, twins }: { view: TwinView<M>; twins: Twin<M>[] } = $props();
 </script>
 
 <span class="flex-none leading-none font-normal text-muted" title={twinsTitle(view, twins)}>⇅</span>

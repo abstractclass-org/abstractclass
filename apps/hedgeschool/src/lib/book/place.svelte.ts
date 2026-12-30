@@ -65,7 +65,7 @@ export class BookPlace {
   #komi: () => number = () => 0;
   #show = $state<BookChoice["show"]>("candidates");
   #pointed = $state<string | null>(null);
-  #twin = $state(false); // the number pointed at is on the row's twin (rows.ts, BookRow `twin`)
+  #onTwin = $state(false); // the number pointed at is on the row's twin (rows.ts, BookRow `twin`)
   #more = $state<string | undefined>(undefined); // the position where the player opened "Show more"
 
   /** `notations`: the notation of each position from the start to the position on screen (undefined where a position
@@ -88,7 +88,7 @@ export class BookPlace {
    *  too. */
   get pointed() { return this.#pointed; }
   set pointed(v: string | null) { this.#point(v, false); }
-  #point(row: string | null, twin: boolean) { this.#pointed = row; this.#twin = twin; }
+  #point(row: string | null, onTwin: boolean) { this.#pointed = row; this.#onTwin = onTwin; }
 
   /** The book's index has loaded: the table and its switch show. */
   get ready(): boolean { return !!this.book.book; }
@@ -146,7 +146,7 @@ export class BookPlace {
    *  the twin's number. */
   readonly numbered = $derived.by(() => {
     const row = this.shown.find(r => r.move === this.pointed);
-    return (this.#twin && row?.twin) || (row?.edges[0] ?? null);
+    return (this.#onTwin && row?.twin) || (row?.edges[0] ?? null);
   });
   /** The board's number on an edge pointed at: its row (rows.ts, rowAt). */
   point(edge: string | null) {
@@ -162,7 +162,7 @@ export class BookPlace {
    *  main line or a trap's refutation (rows.ts, rowLine). The twin's number draws the twin's own line. */
   readonly line = $derived.by(() => {
     const row = this.showsBook ? this.rows.find(r => r.move === this.pointed) : undefined, book = this.book.book;
-    return row && book ? rowLine(book, row, this.#twin).map(parseEdge) : null;
+    return row && book ? rowLine(book, row, this.#onTwin).map(parseEdge) : null;
   });
 
   /** "Study in Openings" (design 32, items 2 and 8): the address of Openings at the position on screen, from the review

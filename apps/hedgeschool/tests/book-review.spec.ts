@@ -10,6 +10,7 @@ import { bookLoads } from "./book-loads.ts";
 import { loadReviewFile, type ReviewFileInput } from "./review-file.ts";
 import { toMove } from "./move-header.ts";
 import { keepBefore } from "./keep-before.ts";
+import { drawnEdge, LIT, numberOn, START_PAIRS } from "./board-numbers.ts";
 import { CONSENT_KEY, DISPLAY_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 
 test.beforeEach(async ({ page }) => {
@@ -115,6 +116,32 @@ test.describe("desktop", () => {
       .toMatch(/^\d+\.\d%$/);
     await expect(table(page).getByRole("columnheader")).toHaveText(["#", "Edge", /^(Blue|Red) wins$/, "Line ends"]);
   });
+
+  for (const on of ["the review", "the Analysis board"])
+    test(`at the start of ${on}, both edges of a mirror pair have its row's number, light the row and play`, async ({ page }) => {
+      if (on === "the review") {
+        await open(page, "book-left-review.json");
+        await page.keyboard.press("Home");
+      } else await page.goto("/analysis");
+      await page.getByRole("group", { name: "The table shows" }).getByRole("button", { name: "Book" }).click();
+      for (const [k, pair] of START_PAIRS.entries())
+        for (const edge of pair) await expect(numberOn(page, edge)).toHaveText(String(k + 1));
+      const [own, twin] = START_PAIRS[0], lit = table(page).locator(`tr[data-move="${own}"]`);
+      for (const [edge, other] of [[own, twin], [twin, own]]) {
+        await numberOn(page, edge).locator("rect").hover();
+        await expect(lit).toHaveClass(LIT);
+        await expect(drawnEdge(page, edge)).toHaveCount(1);
+        await expect(drawnEdge(page, other)).toHaveCount(0);
+        // The pointer away: no row stays lit, and no line stays
+        await page.mouse.move(2, 2);
+        await expect(lit).not.toHaveClass(LIT);
+        await expect(page.locator("svg.board line.line-edge")).toHaveCount(0);
+        await numberOn(page, edge).locator("rect").click();
+        await expect(page.locator(".mv.here")).toHaveAttribute("data-path", edge);
+        await page.keyboard.press("ArrowLeft");
+        await expect(numberOn(page, edge)).toBeVisible();
+      }
+    });
 
   test("outside the book, the column shows the candidates alone; the table comes back at a book position", async ({ page }) => {
     await open(page, "book-left-review.json");

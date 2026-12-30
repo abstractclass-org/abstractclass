@@ -112,10 +112,11 @@ explorers that people use in chess and Go is [../research/03-opening-explorers.m
      highlights its row.
    - **At the start, a mirror pair is one row.** The start is its own mirror image, so the two edges of a mirror pair
      are the same move. The book's rows follow the rule of the candidates (design 07, "A rank is a distinct move").
-     The table has one row for the pair, with the mirror mark (⇅) after its badge, whose title names the other edge
-     ("Mirror: A10-D11"). The board draws the row's number on both edges. The pointer on either edge highlights the
-     row, and the board draws the line of the edge under the pointer. A click on a number plays the edge that it is
-     on, and a click on the row plays the row's edge. An edge that is its own mirror image has one number and no mark.
+     The table has one row for the pair, with the mirror mark (⇅) after its badge. The title of the mark names the
+     other edge ("Mirror: A10-D11"). The board draws the row's number on both edges. The pointer on either edge
+     highlights the row, and the board draws the line of the edge under the pointer. A click on a number plays the
+     edge that it is on, and a click on the row plays the row's edge. An edge that is its own mirror image has one
+     number and no mark.
 4. **The review:**
    - **The Report** has an opening row: "The game left the book at turn {n}: {side}, {move}, {label}." When the review
      labels a book move that the game played before it left worse than Good, the row names the worst one: "Before

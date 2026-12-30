@@ -150,7 +150,12 @@ test("a position that is not its own mirror image: no twins, and one number a ro
     seen++;
   }
   assert.equal(seen, all.length - 1, "the start alone is its own mirror image");
-  for (const p of starts) assert.ok((await byTurn(p)).every(r => r.twin === undefined), p.position);
+  for (const p of starts) {
+    const rows = await byTurn(p);
+    assert.ok(rows.every(r => r.twin === undefined), p.position);
+    // By turn: one number for each first edge
+    assert.deepEqual(rowCandidates(rows).map(c => edgeName(c.edge)), [...new Set(rows.map(r => r.edges[0]))], p.position);
+  }
 });
 
 // --- By turn (turnRows): at a turn's start, each row is a whole turn of two book moves -----------------------------

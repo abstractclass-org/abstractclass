@@ -170,10 +170,10 @@ function turnTrap(m1: BookMove, m2: BookMove): BookRow["trap"] {
 }
 
 /** The row's line, as the board draws it: its edges, then the book's main line after them while the book's parts that
- *  hold it are loaded (book.ts, `peek`), or a trap's refutation. A row outside the book has its edges only. `twin`: the
- *  line of the row's twin, which is the row's line turned over. */
-export function rowLine(book: Book, row: BookRow, twin = false): string[] {
-  if (twin) return rowLine(book, row).map(mirrorEdge);
+ *  hold it are loaded (book.ts, `peek`), or a trap's refutation. A row outside the book has its edges only. `ofTwin`:
+ *  the line of the row's twin, which is the row's line turned over. */
+export function rowLine(book: Book, row: BookRow, ofTwin = false): string[] {
+  if (ofTwin) return rowLine(book, row).map(mirrorEdge);
   const m = row.book;
   if (!m) return row.edges;
   if (row.trap) return [...row.edges, ...row.trap.refutation];
@@ -203,9 +203,10 @@ export const rowAt = (rows: BookRow[], edge: string) => rows.find(r => r.edges[0
 
 /** The row's line, or its twin's (rowLine), as the board draws it (Board.svelte, BoardLineEdge): each edge with its
  *  mover, from the edge count (@abstractclass/analysis/turns.ts, moverOf). */
-export function rowBoardLine(book: Book, p: BookPosition, row: BookRow, twin = false): { edge: Edge; player: Player }[] {
+export function rowBoardLine(book: Book, p: BookPosition, row: BookRow,
+                             ofTwin = false): { edge: Edge; player: Player }[] {
   const count = edgeCount(p);
-  return rowLine(book, row, twin).map((e, i) => ({ edge: parseEdge(e), player: moverOf(count + i).player }));
+  return rowLine(book, row, ofTwin).map((e, i) => ({ edge: parseEdge(e), player: moverOf(count + i).player }));
 }
 
 /** The count of the book rows, as the table announces it once a step: "4 book moves, 1 trap", or by turn (`noun`)
