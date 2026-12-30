@@ -44,7 +44,7 @@ export function jamRecord(g: JamGame): string {
     && Object.entries(a).every(([k, v]) => same(v, (b as Record<string, unknown>)[k])));
   const initial = (g.initial ?? {}) as { cells?: unknown; blueprints?: unknown };
   if (!same(initial.cells, cells) || !same(initial.blueprints, hands))
-    throw new Error("this game does not start from the standard start, and Cyanotype reads games from the standard start only");
+    throw new Error("this game starts from another position. Cyanotype reviews only games from the standard start.");
 
   // Turns: First's first turn has one move, every later turn two. A pass is one move: a player whose clock ran out.
   const MOVE = /^(?:[1-3]@-?\d+,-?\d+|[1-3]:-?\d+,-?\d+>[1-3]:-?\d+,-?\d+|pass)$/;

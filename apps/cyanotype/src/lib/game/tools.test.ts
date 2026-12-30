@@ -99,7 +99,7 @@ test("no game, or a game that the record refuses: the bookmarklet says why, and 
   assert.ok(none.alerts[0].includes(`click the ${TOOL_NAME} bookmark again`) && none.alerts[0].includes(`${ORIGIN}/tools`));
   const other = click({ game: { rules }, state: { ...state, initial: { ...START, cells: {} } } });
   assert.deepEqual(other.opened, []);
-  assert.match(other.alerts[0], /^Cyanotype: this game does not start from the standard start/);
+  assert.equal(other.alerts[0], "Cyanotype: this game starts from another position. Cyanotype reviews only games from the standard start.");
   const login = click({ game: { rules }, state: null, status: "login" });
   assert.match(login.alerts[0], /log in/);
 });

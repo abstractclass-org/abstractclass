@@ -112,7 +112,7 @@ test("a page with no game says why: no stage, a stage of no game, a login, a gam
 test("a game from another start, of other rules or of another version is refused by the record", () => {
   const other = { ...START, cells: { ...START.cells, "0,0": [0, "wall"] } };
   page(stage({ game: { rules: rules(capture.moves, [0, 0], null) }, state: state(capture.moves, { initial: other }) }));
-  assert.throws(() => jamRecord(findJamGame() as JamGame), /does not start from the standard start/);
+  assert.throws(() => jamRecord(findJamGame() as JamGame), /^Error: this game starts from another position\. Cyanotype reviews only games from the standard start\.$/);
   page(stage({ game: { rules: { ...rules(capture.moves, [0, 0], null), id: "enclosure", version: 1 } }, state: state(capture.moves) }));
   assert.throws(() => jamRecord(findJamGame() as JamGame), /a game of enclosure, not of Blueprints/);
   page(stage({ game: { rules: { ...rules(capture.moves, [0, 0], null), version: 2 } }, state: state(capture.moves) }));
