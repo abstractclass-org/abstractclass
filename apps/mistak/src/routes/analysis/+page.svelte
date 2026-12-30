@@ -146,7 +146,7 @@
 
   /** A board brought after the `#`: its tree, its place on the main line, what it is (for a notice), and the record
    *  whose moves the engine checks, else the start that the engine reads. */
-  interface Brought extends BroughtBoard<GameRecord> { board: KeptBoard; at: number }
+  interface Brought extends BroughtBoard<GameRecord> { at: number }
   /** What a board brought counts as (Hedge School's design 17): an import by its source, or a load of saved work.
    *  The address names the source (`via`): a tool's game or a pasted one from the import page, or the Import's paste.
    *  A record or a position with none is a link's. The site's own pages count as neither: the board editor's

@@ -103,8 +103,8 @@ export const failBroughtLine = (page: Page, line: string) =>
   page.addInitScript(failFirst, { action: "describe_game", line, times: 2 });
 /** In the page: fails the first request of `action` to a worker from now on (for a `start`, only a describe of that
  *  start with no moves, and for a `line`, only the first `times` of those moves in the tab), with the engine's "error"
- *  reply.
- *  `startTrapped` is false until then, and true after. It runs in the page, so it uses nothing from this module. */
+ *  reply. `startTrapped` is false until then, and true after. It runs in the page, so it uses nothing from this
+ *  module. */
 function failFirst({ action, start, line, times = 1 }: { action: string; start?: string; line?: string; times?: number }) {
   const post = Worker.prototype.postMessage;
   let failed = false;
@@ -112,10 +112,10 @@ function failFirst({ action, start, line, times = 1 }: { action: string; start?:
   Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
     const m = args[0] as { id?: number; request?: { action?: string; position?: string; moves?: unknown[] } };
     const r = m?.request;
-    const before = Number(sessionStorage.getItem("line-trapped"));
-    if ((line === undefined && failed) || r?.action !== action
+    const before = line === undefined ? Number(failed) : Number(sessionStorage.getItem("line-trapped"));
+    if (before >= times || r?.action !== action
         || (start !== undefined && (r.position !== start || r.moves?.length))
-        || (line !== undefined && (r.moves?.join(" ") !== line || before >= times)))
+        || (line !== undefined && r.moves?.join(" ") !== line))
       return Reflect.apply(post, this, args);
     failed = true;
     if (line !== undefined) sessionStorage.setItem("line-trapped", `${before + 1}`);

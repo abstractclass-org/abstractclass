@@ -15,7 +15,7 @@ import * as shared from "@abstractclass/engine/startCheck.ts";
 import type { BroughtLine } from "@abstractclass/analysis/broughtCheck.ts";
 import { illegalMoveProblem, moveName, moveRefused } from "@abstractclass/record/check.ts";
 import type { DescribeReply, GamePosition } from "#lib/engine/position.ts";
-import { moveTurn, type GameRecord } from "./record.ts";
+import { moveTurn, startTags, type GameRecord } from "./record.ts";
 
 /** What the checks ask of a rules worker. */
 type Rules = Pick<EngineWorker, "describe" | "describeGame">;
@@ -81,7 +81,7 @@ export const lineProblem = (rules: Pick<EngineWorker, "describeGame">, { main, s
   shared.answered(async () => { await rules.describeGame<GamePosition>(positionQuery(start ?? null, main)); return null; }, e => {
     const i = refusedMove(e);
     return i === null ? errorText(e)
-      : moveRefused("Edge", i, main[i], moveTurn({ tags: start ? { Position: start } : {}, moves: main }, i));
+      : moveRefused("Edge", i, main[i], moveTurn({ tags: startTags(start), moves: main }, i));
   });
 
 /** The engine's description of a set-up start. */

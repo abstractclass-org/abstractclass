@@ -20,6 +20,7 @@ import { CYANOTYPE, noReview } from "./cyanotype-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { MISTAK, NO_MISTAK } from "./mistak-review.ts";
 import { boardOfLine, type KeptBoard } from "../../../packages/analysis/src/kept.ts";
+import { prefixKeys } from "../../../packages/analysis/src/tree.ts";
 import { boardLink } from "../src/lib/game/board.ts";
 import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 import { boardLink as cyanotypeLink } from "../../cyanotype/src/lib/game/board.ts";
@@ -73,8 +74,8 @@ const SITES: Site[] = [{
   },
 }];
 
-/** The keys of a line's positions after its first `from` moves: each is the moves to it. */
-const keys = (line: string[], from = 0) => line.map((_, i) => line.slice(0, i + 1).join(" ")).slice(from);
+/** The keys of a line's positions after its first `from` moves. */
+const keys = (line: string[], from = 0) => prefixKeys(line).slice(from + 1);
 
 lookLikeAVisitor();
 

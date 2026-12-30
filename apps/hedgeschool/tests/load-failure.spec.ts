@@ -296,6 +296,16 @@ for (const site of SITES) {
       await expect(boardMoves(page)).toHaveCount(site.line.split(" ").length, { timeout: 120_000 });
     });
 
+    // The engine fails in the main line's check alone, and answers as the board loads.
+    test("a link whose main line the engine fails to check once opens whole, with one report", async ({ page, baseURL }) => {
+      await failLineOnce(page, site.line);
+      await page.goto(at(site.board, baseURL));
+      await expect(boardMoves(page)).toHaveCount(site.line.split(" ").length, { timeout: 120_000 });
+      expect(await trapped(page)).toBe(true);
+      await expect(alert(page).filter({ hasText: /\S/ })).toHaveCount(0);
+      await expectOneBoardReport(page, sent);
+    });
+
     // The check of the record fails first, and then the start of the player's own board.
     test("an engine that fails at a link's check and at the board's start sends one report", async ({ page, baseURL }) => {
       await failDescribes(page);

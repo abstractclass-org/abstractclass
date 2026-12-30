@@ -152,8 +152,8 @@ engine does by itself.
      engine's line at each visit.
    - **A refused move of the kept board drops with no word.** The rules allowed each of its moves when the board took
      it, so a refusal there means a damaged store or changed rules. The player brought nothing, and has nothing to open
-     again. A link or a
-     file is another case: its notice (item 5) tells the player that the sender's analysis is not whole.
+     again. A link or a file is another case: its notice (item 5) tells the player that the sender's analysis is not
+     whole.
    - **What the browser keeps in that visit** is the kept tree as it was, with the player's new moves after it, and the
      kept main line. So a new load of the page brings the analysis back whole, with the new moves. The board stays open
      because a module that fails at one kept line each time would else lock the player out of the board and its New

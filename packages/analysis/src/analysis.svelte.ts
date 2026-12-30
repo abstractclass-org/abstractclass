@@ -1221,7 +1221,7 @@ export class GameAnalysis<G extends GameTypes> {
     const parents = new Set(keys.map(parentKey)), since = this.deletions.length;
     const held = { nodes, main, failed: false };
     this.heldTree = held;
-    const lost = new Set<string>(); // the first node that the rules refused on each such line, which lines can share
+    const refused: string[] = []; // the first node that the rules refused on each such line, once where lines share it
     this.nextOrder = Math.max(-1, ...nodes.map(n => n[1])) + 1; // a move of the player's comes after them
     // Each leaf's line adds the nodes before it too, with one call of the rules. Where the rules refuse a move of a line,
     // the nodes before it are added one at a time, and the rest of the line is dropped.
@@ -1240,7 +1240,7 @@ export class GameAnalysis<G extends GameTypes> {
       try {
         if (await taken(leaf)) continue;
         for (const k of [...keys.filter(o => leaf.startsWith(`${o} `)).sort((a, b) => a.length - b.length), leaf])
-          if (k === leaf || !(await taken(k))) { lost.add(k); break; }
+          if (k === leaf || !(await taken(k))) { if (!refused.includes(k)) refused.push(k); break; }
       } catch (e) {
         this.error = errorText(e);
         if (e instanceof EngineFailed && !(e.cause instanceof Stopped)) this.openFailure ??= e;
@@ -1250,7 +1250,6 @@ export class GameAnalysis<G extends GameTypes> {
         held.failed = true;
       }
     }
-    const refused = [...lost];
     if (!held.failed) {
       this.heldTree = null;
       if (refused.length) this.unkept.push({ refused });
@@ -1264,7 +1263,8 @@ export class GameAnalysis<G extends GameTypes> {
    *  Call after start(). A node that the rules refuse is dropped, with the rest of its line, and the main line stops
    *  before it. So does the main line on screen where the engine fails (addNodes): the kept one stays (keptBoard).
    *  Answers what the rules refused, by path key: the first dropped node of each line, each once (leftOutNotice). A page
-   *  checks a link's or a file's main line before it loads the board (broughtCheck.ts), so those are of its variations. */
+   *  checks a link's or a file's main line before it loads the board (broughtCheck.ts), so those are of its variations,
+   *  but where the engine failed in that check. */
   async loadBoard(kept: KeptBoard): Promise<string[]> {
     this.boardNetwork = kept.network;
     const refused = await this.addNodes(kept.nodes, kept.main);
@@ -1337,8 +1337,8 @@ export class GameAnalysis<G extends GameTypes> {
   }
 
   /** Board: makes `main`, a line of `nodes`, the main line, carried on along each position's first node to its end
-   *  (mainLine, but where the page sets the main line, AnalysisOptions `fixedMain`), and the other nodes the variations. Every
-   *  position is a node already: nothing is asked of the rules or searched. */
+   *  (mainLine, but where the page sets the main line, AnalysisOptions `fixedMain`), and the other nodes the
+   *  variations. Every position is a node already: nothing is asked of the rules or searched. */
   private reindex(nodes: Record<string, BranchNode<G>>, main: string[]) {
     const line = this.fixedMain ? [...main] : mainLine(Object.entries(nodes).map(([k, n]) => [k, n.order] as const), main);
     const rest = { ...nodes }, positions = [this.positions[0]], played: G["played"][] = [], analysis = [this.analysis[0]];

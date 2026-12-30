@@ -18,7 +18,7 @@ import { PLAYER_NAMES } from "#lib/board/position.ts";
 import { checkCaptures, effectOf, type Checked } from "#lib/game/check.ts";
 import { moveText } from "#lib/game/notation.ts";
 import { enginePosition, moveTurn, setUpStart } from "#lib/game/position.ts";
-import type { GameRecord } from "#lib/game/record.ts";
+import { startTags, type GameRecord } from "#lib/game/record.ts";
 import type { BroughtLine } from "@abstractclass/analysis/broughtCheck.ts";
 import { illegalMoveProblem, moveRefused } from "@abstractclass/record/check.ts";
 import { ENGINE_NAME } from "#lib/site.ts";
@@ -72,12 +72,8 @@ export async function recordChecked(rules: Rules, record: GameRecord, what: Unre
     const start = setUpStart(record.tags.Position);
     const problem = start ? unreached(await rules.checkOf(start), what) : null;
     if (problem) return { problem, captures: [] };
-    let ps: GamePosition[];
-    try {
-      ps = await rules.describeGame(record.moves, start);
-    } catch (e) {
-      const i = refusesMove(e) ? await firstRefused(rules, record.moves, start) : null;
-      if (i === null) throw e;
+    const { positions: ps, refused: i } = await played(rules, record.moves, start);
+    if (!ps) {
       const move = moveText(record.moves[i], record.marked[i] ?? null);
       return { problem: illegalMoveProblem("Move", i, move, moveTurn(record, i)), captures: [] };
     }
@@ -114,21 +110,27 @@ async function firstRefused(rules: Rules, moves: string[], start?: string): Prom
   return lo <= moves.length ? lo - 1 : null;
 }
 
+/** The positions of `moves` from `start` by the engine's rules, or the first move that they refuse, counted from 0.
+ *  Throws any other error of the engine. */
+async function played(rules: Rules, moves: string[], start?: string):
+    Promise<{ positions: GamePosition[]; refused?: undefined } | { positions?: undefined; refused: number }> {
+  try {
+    return { positions: await rules.describeGame(moves, start) };
+  } catch (e) {
+    const refused = refusesMove(e) ? await firstRefused(rules, moves, start) : null;
+    if (refused === null) throw e;
+    return { refused };
+  }
+}
+
 /** What is wrong with the main line of a link or of an analysis file by the engine's rules, or null
  *  (@abstractclass/analysis's broughtCheck.ts): the move that they refuse, named as a record's. An engine that fails
  *  throws an EngineFailed. */
 export const lineProblem = (rules: Rules, { main, start }: BroughtLine): Promise<string | null> =>
   shared.answered(async () => {
-    const from = setUpStart(start);
-    try {
-      await rules.describeGame(main, from);
-    } catch (e) {
-      const i = refusesMove(e) ? await firstRefused(rules, main, from) : null;
-      if (i === null) throw e;
-      const tags: Record<string, string> = from ? { Position: from } : {};
-      return moveRefused("Move", i, moveText(main[i], null), moveTurn({ tags, moves: main }, i));
-    }
-    return null;
+    const from = setUpStart(start), { refused: i } = await played(rules, main, from);
+    return i === undefined ? null
+      : moveRefused("Move", i, moveText(main[i], null), moveTurn({ tags: startTags(from), moves: main }, i));
   }, engineProblem);
 
 /** What is wrong with a record by the engine's rules, or null (recordChecked). */
