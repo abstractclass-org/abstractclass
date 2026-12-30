@@ -44,7 +44,8 @@ test("a record whose start is not the position given is refused, and so is a siz
 test("a position given apart is read as the board editor reads it, and its problem is said once", () => {
   assert.equal(givenStart(SET_UP), SET_UP);
   assert.throws(() => givenStart("x5/x5"), { message: "a position must look like x5/x5/x5/x5/x5 1 1" });
-  assert.throws(() => readPasted("a1", "x5/x5", 5), { message: "a position must look like x5/x5/x5/x5/x5 1 1" });
+  // With moves too, the error says that it is about the position (aboutBox)
+  assert.throws(() => readPasted("a1", "x5/x5", 5), { message: "a position must look like x5/x5/x5/x5/x5 1 1", box: "position" });
 });
 
 test("a move that the notation does not read says where it is in the pasted text", () => {

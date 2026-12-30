@@ -314,11 +314,12 @@ test("a start given apart becomes the record's Position tag, unless the record h
   assert.equal(withStartTag("apple", undefined), "apple"); // the standard start
 });
 
-test("a pasted record's problem says where it is in the pasted text, without the start's tag", () => {
+test("a pasted record's problem says where it is in the pasted text, without the start's tag, and is about the moves", () => {
   const problem = (text: string) => { try { read(text); } catch (e) { return e as RecordError; } throw new Error("read"); };
   const pasted = "apple\nbee 9z", tagged = withStartTag(pasted, "x");
   assert.equal(pastedError(problem(pasted), pasted, pasted).message, '"9z" is not a word, a turn label or a result (line 2, column 5).');
-  assert.equal(pastedError(problem(tagged), pasted, tagged).message, '"9z" is not a word, a turn label or a result (line 2, column 5).');
+  const { message, box } = pastedError(problem(tagged), pasted, tagged);
+  assert.deepEqual([message, box], ['"9z" is not a word, a turn label or a result (line 2, column 5).', "moves"]);
 });
 
 test("the game's own page comes from a web address in Site, and from nothing else", () => {

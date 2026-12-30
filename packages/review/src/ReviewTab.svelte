@@ -77,7 +77,7 @@
   // game the player brought: there is no sample game (Hedge School's design 11). An analysis file loaded here goes to the
   // Analysis board. A site gives its game's words, its box, its store, its files, its exports and its events (each site's
   // src/lib/review/ReviewHome.svelte).
-  import { untrack } from "svelte";
+  import { flushSync, untrack } from "svelte";
   import { loadReviewTabFile, type TabFileProblem } from "@abstractclass/analysis/files.ts";
   import { cannotLook, keepHelp, listLine, loadFailure } from "@abstractclass/analysis/games.ts";
   import { loadManifest } from "@abstractclass/engine/client.ts";
@@ -178,6 +178,9 @@
     if (importing) return;
     form.problem = "";
     importHelp = null;
+    // The old line leaves the page before the text is read, which can fail in the same step. The same problem again is
+    // then a new line, and a screen reader says it again. No frame shows the page without the line.
+    flushSync();
     const { text } = form, source = imports.source(text);
     let game: TabBrought | null = null, id: string;
     importing = true;

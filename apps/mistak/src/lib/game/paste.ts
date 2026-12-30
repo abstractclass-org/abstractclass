@@ -6,7 +6,7 @@
 // import's (takeRecord): it refuses a size, an opening or a komi that the network does not learn. A record that cannot
 // be read says where, by line and column, as on the two other sites.
 import { errorText } from "@abstractclass/engine/errors.ts";
-import { pastedError, withTags } from "@abstractclass/record/record.ts";
+import { aboutBox, pastedError, withTags } from "@abstractclass/record/record.ts";
 import { editablePosition } from "../editor/position.ts";
 import { RecordError, startOf, takeRecord, type GameRecord } from "./record.ts";
 import { readPosition, setUpStart, writePosition } from "./tps.ts";
@@ -15,10 +15,10 @@ export interface Pasted { record: GameRecord; recordText: string }
 
 /** A position given apart (the Import's position field, the address's `position`) as the board keeps its start, in
  *  TPS. Throws an Error that says what is wrong with it, in the board editor's words (editablePosition): a text that
- *  is no TPS, or a size that the network does not learn. */
+ *  is no TPS, or a size that the network does not learn. The error is about the Import's position. */
 export function givenStart(text: string): string {
   const p = editablePosition(text);
-  if (typeof p === "string") throw new Error(p);
+  if (typeof p === "string") throw aboutBox(new Error(p), "position");
   return writePosition(p);
 }
 

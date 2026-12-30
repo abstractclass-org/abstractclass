@@ -504,12 +504,18 @@ export const setUpRefusalParts = (site: string): [before: string, board: string,
    "the Analysis board", "."];
 export const setUpRefusal = (site: string): string => setUpRefusalParts(site).join("");
 
+/** One of the two boxes of a board's Import (@abstractclass/review's ImportDialog.svelte). */
+export type ImportBox = "position" | "moves";
+/** The error `e` with the box that it is about, which the Import then marks alone. An error with no `box` can be about
+ *  each box that holds text. */
+export const aboutBox = (e: Error, box: ImportBox): Error & { box: ImportBox } => Object.assign(e, { box });
+
 /** A RecordError of `read`, the text that `pasted` became with a start's tag before it (withStartTag), as an Error that
- *  says where the problem is in the pasted text, by line and column. */
-export function pastedError(e: RecordError, pasted: string, read: string): Error {
+ *  says where the problem is in the pasted text, by line and column. It is about the Import's moves. */
+export function pastedError(e: RecordError, pasted: string, read: string): ReturnType<typeof aboutBox> {
   const tag = read.length - pasted.length; // the start's tag, put before the pasted text
   const before = pasted.slice(0, Math.max(0, e.offset - tag)).split("\n");
-  return new Error(`${e.message} (line ${before.length}, column ${before.at(-1)!.length + 1}).`);
+  return aboutBox(new Error(`${e.message} (line ${before.length}, column ${before.at(-1)!.length + 1}).`), "moves");
 }
 
 /** Why a record cannot take its start given apart (withStartTag: a board's Import, its address's `position`), or null:
