@@ -4,8 +4,9 @@
 //     [--run ID]
 // TABLE is flips.mjs's: a JSON file, or an .mjs file with a default export. It goes to GitHub as JSON, so what an .mjs
 // table imports or reads is read here, from the current folder, and not at REV. Before the start it looks at the table
-// as flips.mjs does (that header says what is refused), with the files at REV. It names here an edit that leaves a
-// syntax error, as GitHub's runner has no parser before its npm ci.
+// as flips.mjs does (that header says what is refused), with the files at REV. Here alone
+// it names an edit that leaves a syntax error, and refuses a `must` inside a statement that fails at another line:
+// GitHub's runner has no parser before its npm ci. With no node_modules here, a "not checked" line says so.
 // --only is flips.mjs's too. GitHub gets the chosen runs alone, and what this header says of the table is about them.
 // REV is the commit under test. GitHub must have it: this script pushes nothing, and names the push that is missing.
 // BRANCH (dev when left out) is a branch of origin that has flips.yml. Its flips.mjs is the one that runs.

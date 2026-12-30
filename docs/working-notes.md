@@ -178,19 +178,23 @@ learn one, and remove a note when it stops being true. The work itself is in bea
     in the spec.
   - **`must`:** no line of the case holds it, or more than one does. A check in a helper is not in the case. Name its
     line as `"FILE:LINE:"`, which the refusal gives.
-  - **`"FILE:LINE:"`:** the file or the line is not there.
+  - **`"FILE:LINE:"`:** the file or the line is not there, or the line is in a statement that fails at another line.
+    Playwright gives the line of the matcher's name. For an `expect.poll(` of eight lines that is the last one, with
+    `.toEqual(`. The refusal names it.
   - **`edits`:** a file is not there, or it does not hold the text exactly once.
 
-  These refusals need no package, so they are the same on GitHub's runner. The look also parses each edited `.ts`,
-  `.mjs`, `.js` and `.svelte` file, with the parsers in this machine's node_modules. An edit that leaves a syntax error
+  These refusals need no package, so they are the same on GitHub's runner, but for the statement that fails at another
+  line. For that one, and for each edited `.ts`, `.mjs`, `.js` and `.svelte` file, the look uses the parsers in this
+  machine's node_modules. An edit that leaves a syntax error
   is not refused, and a line "a syntax error by the edit" names its run, file and line. Correct the edit, unless the
   build has to fail.
 
   The look knows a case whose title is one plain string, in
   no loop and under no condition, in a spec with no `test.only`. What the spec's text leaves open is not refused, for
   example a title that is built in a loop over the sites. The look then refuses a text in `must` only when helpers alone
-  hold it. Else the run goes on, and a line "not checked before the start" names it. No look at the text shows that
-  another check, before the line that `must` names, now stops the case: only the run shows that.
+  hold it. Else the run goes on, and a line "not checked before the start" names it. So does a `"FILE:LINE:"` in a
+  statement of several lines when that line can fail itself, as a call in a poll's callback can. No look at the text
+  shows that another check, before the line that `must` names, now stops the case: only the run shows that.
 
   A case whose fault shows on Windows or in Segoe UI alone stays on this machine: `node scripts/flips.mjs TABLE` in one
   job of `scripts/machine run` (2 threads). There too, `--only NAME` does one run of the table again. The headers of the

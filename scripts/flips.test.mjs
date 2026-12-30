@@ -169,6 +169,7 @@ async function ahead(changes, files = {}, ...load) {
   const runs = changes.map((change, i) => ({ ...RUN, name: `r${i + 1}`, edits: [], must: "passes", ...change }));
   return lookAhead(runs, COMMIT, git, ...load);
 }
+const noErrors = async () => ({ parseSync: () => ({ errors: [], program: {} }) }); // the packages can be missing here
 
 test("a must that is not in one line of the case is refused, with the lines that hold it", async () => {
   await assert.rejects(ahead([{ must: "toBe(1)" }]), ({ message }) => {
@@ -188,14 +189,14 @@ test("a must that is not in one line of the case is refused, with the lines that
 
 test("a must with a file and a line is refused when they are not there", async () => {
   const spec = "a.spec.ts:1: const helper";
-  assert.deepEqual(await ahead([{ must: "a.spec.ts:1:" }, { must: spec }, { must: "b.ts:2:" }]), []);
+  assert.deepEqual(await ahead([{ must: "a.spec.ts:1:" }, { must: spec }, { must: "b.ts:2:" }], {}, noErrors), []);
   await assert.rejects(ahead([{ must: "b.ts:3:" }]),
     /r1 cannot start at 01234567: b\.ts has 2 lines, and "must" names line 3$/);
   await assert.rejects(ahead([{ must: "b.ts:0:" }]), /names line 0$/);
   await assert.rejects(ahead([{ must: "c.ts:1:" }]), /no file c\.ts/);
   await assert.rejects(ahead([{ must: "b.ts:2: three" }]), /the line is "b\.ts:2: two"/);
   // One of two files with the name has the line
-  assert.deepEqual(await ahead([{ must: "b.ts:3:" }], { "packages/b.ts": "1\n2\n3" }), []);
+  assert.deepEqual(await ahead([{ must: "b.ts:3:" }], { "packages/b.ts": "1\n2\n3" }, noErrors), []);
 });
 
 test("a case text that two titles hold is refused with both, for a control too", async () => {
@@ -211,7 +212,6 @@ test("a case text that two titles hold is refused with both, for a control too",
 test("a run's own edits of the spec count", async () => {
   const file = "apps/hedgeschool/tests/a.spec.ts";
   const put = { file, text: "toBe(3);", to: "toBe(3);\n  expect(own).toBe(8);" };
-  const noErrors = async () => ({ parseSync: () => ({ errors: [] }) }); // the packages can be missing here
   assert.deepEqual(await ahead([{ must: "toBe(8)", edits: [put] },
     { must: "a.spec.ts:6: expect(own)", edits: [put] }], {}, noErrors), []);
   await assert.rejects(ahead([{ must: "toBe(8)", edits: [put] }, { must: "toBe(8)" }]), /^Error: r2 cannot[^;]*$/);
@@ -302,6 +302,101 @@ test("with no packages the look goes on, and one line names the runs whose edits
   assert.deepEqual(await ahead([inTs, inSvelte, inCss, {}], PARSED, none), ["not checked before the start: "
     + "r1, r2: the syntax of the edited files, as a parser does not work here (ERR_MODULE_NOT_FOUND)"]);
   await assert.rejects(ahead([inTs, { must: "toBe(1)" }], PARSED, none), /^Error: r2 cannot start [^;]*$/);
+});
+
+// Statements of several lines. The mark at a line's end is what a must that names it gets: a number is a refusal with
+// the line where the statement fails, "ok" passes, and "?" is left open. The lines are those that Playwright 1.63 gave.
+const FORMS = {
+  "a value over several lines": `expect( // 3
+  kept, // 3
+).toBe(1); // ok`,
+  "a matcher on a line of its own": `expect(kept) // 3
+  .not // 3
+  .toBe( // ok
+    1, // 3
+  ); // 3`,
+  "an expected value over several lines": `expect(kept).toEqual({ // ok
+  a: 1, // 1
+}); // 1`,
+  "a poll": `const board = page => // ?
+  expect.poll(async () => { // 9
+    try { // 9
+      const b = await stored(page); // ?
+      return b && { start: 1 }; // 9
+    } catch { // 9
+      return "\u{1F600}"; // 9
+    } // 9
+  }, { timeout: 120_000 }).toEqual(board); // ok`,
+  "a poll whose callback has a matcher": `await expect.poll(async () => { // 4
+  expect(kept).toBe(1); // ok
+  return kept; // 4
+}).toBe(2); // ok`,
+  "toPass": `await expect(async () => { // 7
+  await page.click(); // 7
+  expect(kept).toBe(1); // 7
+  expect.soft(kept).toBe(1); // ?
+  await page.evaluate(() => { // 7
+    kept(); // ?
+  }); }).toPass({ timeout: 1000 }); // ok`,
+  "a soft one": `expect.soft( // 3
+  kept, // 3
+).toBe(1); // ok
+await expect.soft.poll( // 6
+  () => kept, // 6
+).toBe(2); // ok`,
+  "a value that can throw": `expect( // 5
+  await page.title(), // ?
+  kept.title, // ?
+  [...kept], // ?
+).toBe(1); // ok`,
+  "two matchers in a callback": `await test.step("a", async () => { // ?
+  expect(kept).toBe(1); // ok
+  expect(kept) // 4
+    .toBe(2); // ok
+}); // ?`,
+  "a chain of plain calls": `await page // ?
+  .getByRole("button") // ?
+  .click(); // ?
+await page.click(); // ok`,
+  "matchers in an array": `await Promise.all([ // ?
+  expect(kept).toBe(1), // ok
+  expect(kept) // 4
+    .toBe(2), // ok
+]); // ?`,
+};
+
+test("a must inside a statement that fails at another line is refused with that line", WITH_PARSERS, async t => {
+  for (const [form, text] of Object.entries(FORMS)) {
+    await t.test(form, async () => {
+      for (const [i, line] of text.split("\n").entries()) {
+        const [, mark] = line.match(/ \/\/ (\S+)$/), must = `forms.ts:${i + 1}:`;
+        const got = await ahead([{ must }], { "packages/forms.ts": text }).catch(error => error.message);
+        const wanted = mark === "ok" ? [] : mark === "?"
+          ? ["not checked before the start: r1: the text does not show whether the line of \"must\" is where its "
+            + "statement fails"]
+          : `r1 cannot start at 01234567: "${must}" is in a statement that fails at forms.ts:${mark}:`;
+        assert.deepEqual(got, wanted, line);
+      }
+    });
+  }
+});
+
+test("a must inside a statement is read with the run's edits, and with the words after its line", WITH_PARSERS,
+  async () => {
+    const file = "packages/forms.ts", files = { [file]: "expect(kept).toBe(1);\n" };
+    const edits = [{ file, text: ".toBe", to: "\n  .toBe" }];
+    assert.deepEqual(await ahead([{ must: "forms.ts:1: expect(kept)" }], files), []);
+    await assert.rejects(ahead([{ must: "forms.ts:1: expect(kept)", edits }], files),
+      /"forms\.ts:1: expect\(kept\)" is in a statement that fails at forms\.ts:2:$/);
+    // Another file with the name has the line as the must says
+    assert.deepEqual(await ahead([{ must: "forms.ts:1:", edits }], { ...files, "apps/forms.ts": "kept();\n" }), []);
+  });
+
+test("with no packages a must with a file and a line is left open, and one line says so", async () => {
+  const none = async () => { throw Object.assign(new Error("Cannot find package"), { code: "ERR_MODULE_NOT_FOUND" }); };
+  assert.deepEqual(await ahead([{ must: "b.ts:2:" }, { must: "a.spec.ts:1:" }, {}], {}, none), ["not checked before "
+    + 'the start: r1, r2: where the statement of "must" fails, as a parser does not work here (ERR_MODULE_NOT_FOUND)']);
+  await assert.rejects(ahead([{ must: "b.ts:3:" }], {}, none), /b\.ts has 2 lines/);
 });
 
 test("one refusal names the faults of all runs, on one line", async () => {

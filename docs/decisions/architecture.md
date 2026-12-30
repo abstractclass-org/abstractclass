@@ -1216,6 +1216,12 @@ now look at the spec's text first (`lookAhead` in `scripts/flips.mjs`).
   without the edit. A run can want a build that fails, so this is a line of the output. The parsers are in
   node_modules, so `flips-github.mjs` finds the error before it starts GitHub's run, and the runner says that it did
   not check.
+- **A `must` like `"keep-board.ts:44:"` inside a statement that fails at another line is refused with that line**
+  (abscls-jxc5.146). Playwright 1.63 gives a failure the place of the innermost call in the tests' own files, and a
+  call is at its name: `.toEqual(` at line 51 for the `expect.poll(` at line 44. A small run of 26 forms showed it. A
+  throw in a poll's callback keeps its own line, and `toPass` takes what its callback throws. A line that can fail
+  itself is left open. In the logs of 134 tables on GitHub, the look refuses none of the 981 lines where a case
+  really failed, and it refuses the 3 runs that named line 44.
 - **The first rule for a title that is not known was left out.** It refused the run when no line with `test(` opened a
   case that holds `must`. Small specs, run in Playwright, showed 11 forms of a right run that it refused, such as a case
   opened by another name than `test`, or made in another file. A failure counts only with its case's first line around

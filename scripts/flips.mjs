@@ -9,7 +9,8 @@
 //   spec     the spec file in apps/hedgeschool/tests
 //   case     a text of one case's title there
 //   must     a text of the line where the case must fail, which one line of the case holds, or "passes".
-//            "FILE:LINE:" names a line of a helper, or one of two equal lines, as the run's edits leave the file
+//            "FILE:LINE:" names a line of a helper, or one of two equal lines, as the run's edits leave the file. In a
+//            statement of several lines it is the line of the matcher's name, such as "}).toEqual(board)"
 //   minutes  the case's time limit (5 when left out), of each repeat with `times`
 //   times    how often the case runs on the run's build, 2 or more (once when left out). The run is as it must only
 //            when each repeat is. Its line says how many were, and what each other repeat did. A repeat with no result
@@ -22,10 +23,12 @@
 // What the text of the spec leaves open is not refused: the run goes on, and a line "flips: not checked before the
 // start: <the runs>: <why>" says so (lookAhead). This needs no package, so GitHub's runner does the same before its
 // npm ci.
+// It also refuses a "FILE:LINE:" in a statement whose matcher is at another line, and names that line (failingLine). A
+// line of such a statement that can fail itself, such as a call in a poll's callback, is left open.
 // An edit that leaves a syntax error in a .ts, .mjs, .js or .svelte file is not refused. A line "flips: a syntax error
 // by the edit: <the runs>: FILE:LINE: <why>" names it. The parsers are those of the builds, in this checkout's
-// node_modules. GitHub's runner has none at that point, and a "not checked" line says so: scripts/flips-github.mjs has
-// looked before, on the machine that starts the run.
+// node_modules, and failingLine reads with them too. GitHub's runner has none at that point, and a "not checked" line
+// says so: scripts/flips-github.mjs has looked before, on the machine that starts the run.
 // It works in a worktree of its own at REV (HEAD of the current folder when left out), so a change that is not
 // committed is not in it. Runs with the same edits outside the specs share one build, whose time counts in the first of
 // them. The sites' previews take the ports N, N+1 and so on, or free ones. FOLDER holds the logs.
@@ -207,6 +210,8 @@ function caseFault({ spec, case: words, must }, text) {
   return { open: holders.length !== 1 || !one };
 }
 
+const SCRIPT = /\.(ts|mjs|js)$/; // what rolldown's parser reads
+
 /** The first syntax error of a file's text as "FILE:LINE: words", or undefined. `load` imports a parser, and it throws
  *  when the parser is not there. */
 async function syntaxFault(file, text, load) {
@@ -216,11 +221,69 @@ async function syntaxFault(file, text, load) {
       if (!error.start) throw error; // no fault of the text
       return `${file}:${error.start.line}: ${error.message.split("\n")[0]}`;
     }
-  } else if (/\.(ts|mjs|js)$/.test(file)) {
+  } else if (SCRIPT.test(file)) {
     const { parseSync } = await load("rolldown/utils"); // Vite builds with it
     const [error] = parseSync(file, text).errors, at = error?.labels?.[0]?.start;
     if (error) return `${file}:${at === undefined ? "?" : text.slice(0, at).split("\n").length}: ${error.message}`;
   }
+}
+
+// The nodes that no failure is at: their parts can fail, not they. A node that is not here can fail
+const HARMLESS = new RegExp(`^(${[
+  "Program", "TS.*", "(Block|Empty|Expression|Return|If|Try)Statement", "CatchClause", "VariableDeclarat(ion|or)",
+  "(ArrowFunction|Function|Object|Array|Conditional|Logical|Unary|Parenthesized)Expression", "Property", "Identifier",
+  "Literal", "TemplateLiteral", "TemplateElement",
+].join("|")})$`);
+
+/** The matcher that a node of a syntax tree calls, or undefined: its `name`, the function that toPass calls again
+ *  (`retried`), whether it is `soft`, and the `own` nodes of `expect(a).not.toBe(b)`: all but `a` and `b`. */
+function matcherOf(node, text) {
+  if (node?.type !== "CallExpression" || node.callee.type !== "MemberExpression") return undefined;
+  const { property: name, object } = node.callee, own = [node, node.callee];
+  let head = object;
+  for (; head.type === "MemberExpression"; head = head.object) own.push(head);
+  const [words] = head.type === "CallExpression"
+    && text.slice(head.callee.start, head.callee.end).match(/^expect(\.(soft|poll))*$/) || [];
+  if (!words) return undefined;
+  for (let part = head; part; part = part.callee ?? part.object) own.push(part);
+  return { name, own, soft: words.includes("soft"), retried: name.name === "toPass" && head.arguments[0] };
+}
+
+/** The line where the statement at `line` of a script fails, by the script's syntax tree. It is `line` itself when
+ *  nothing speaks against it, and undefined when the text does not settle it. Playwright 1.63 gives a failure the place
+ *  of the innermost call in the tests' own files, which is the called name: `toBe` in `expect(a).toBe(b)`. What a
+ *  poll's callback throws keeps its own line. toPass takes what its callback throws, but for a soft expect. */
+function failingLine(program, text, line) {
+  const lines = text.split("\n"), start = lines.slice(0, line - 1).join("\n").length + (line > 1 ? 1 : 0);
+  const end = start + lines[line - 1].length, on = at => at >= start && at <= end;
+  const holds = node => node?.start < start && node.end > end; // the whole line, and more
+  const own = new Set(); // the nodes of the matchers: none fails but at the matcher's name
+  let fails = false, open = false, whole = true, around, retry, softly = false;
+  const visit = node => {
+    if (Array.isArray(node)) return node.forEach(visit);
+    if (typeof node?.type !== "string" || node.start > end || node.end < start) return undefined;
+    const matcher = matcherOf(node, text);
+    if (matcher) {
+      matcher.own.forEach(part => own.add(part));
+      fails ||= on(matcher.name.start);
+      softly ||= matcher.soft;
+      around = matcher.name;
+      if (!retry && holds(matcher.retried)) retry = matcher;
+    }
+    // A function in toPass's callback can run when nothing waits for it
+    if (retry && node !== retry.retried && /Function/.test(node.type) && holds(node)) softly = true;
+    if (/(Statement|Declaration)$/.test(node.type)) whole = on(node.start) && on(node.end);
+    const at = (node.callee?.property ?? node.property ?? node).start;
+    const waits = node.type === "AwaitExpression" && matcherOf(node.argument, text);
+    if (!own.has(node) && !waits && !HARMLESS.test(node.type) && on(at)) open = true;
+    return Object.values(node).forEach(visit);
+  };
+  visit(program);
+  const lineOf = name => text.slice(0, name.start).split("\n").length;
+  if (retry) return softly ? undefined : lineOf(retry.name);
+  if (fails) return line;
+  if (around) return open ? undefined : lineOf(around);
+  return whole ? line : undefined;
 }
 
 /** Looks at the runs before any of them starts, in the files at `commit` with each run's edits. It throws why the table
@@ -237,16 +300,35 @@ export async function lookAhead(runs, commit, git, load = name => import(name)) 
     return texts.get(file);
   };
   let paths;
-  /** Why no line is the one that `must` names, or undefined. */
-  const lineFault = (must, now) => {
+  const noParser = error => `as a parser does not work here (${error.code ?? error.message})`;
+  /** Why the line that `must` names is not there, or is not where its statement fails. It is a `fault`, or what stays
+   *  `open`. One right line, in one of the files with the name, is enough. */
+  const lineFault = async (must, now) => {
     const [, name, number] = must.match(NAMED), line = Number(number);
     paths ??= git("ls-tree", "-r", "--name-only", "--full-tree", commit).stdout.split("\n");
-    const files = paths.filter(file => basename(file) === name).map(file => now(file).replace(/\n$/, "").split("\n"));
-    const found = files.filter(lines => line > 0 && line <= lines.length).map(lines => placeOf(name, lines, line));
-    if (found.some(place => place.startsWith(must))) return undefined;
-    if (!files.length) return `no file ${name}, which "must" names`;
-    return found.length ? `"must" is ${JSON.stringify(must)}, and the line is ${JSON.stringify(found[0])}`
-      : `${name} has ${files.map(lines => lines.length).join(" or ")} lines, and "must" names line ${line}`;
+    const files = paths.filter(file => basename(file) === name)
+      .map(file => ({ file, lines: now(file).replace(/\n$/, "").split("\n") }));
+    if (!files.length) return { fault: `no file ${name}, which "must" names` };
+    const found = files.filter(({ lines }) => line > 0 && line <= lines.length)
+      .map(({ file, lines }) => ({ file, place: placeOf(name, lines, line) }));
+    if (!found.length) {
+      const counts = files.map(({ lines }) => lines.length).join(" or ");
+      return { fault: `${name} has ${counts} lines, and "must" names line ${line}` };
+    }
+    const right = found.filter(({ place }) => place.startsWith(must)), what = JSON.stringify(must);
+    if (!right.length) return { fault: `"must" is ${what}, and the line is ${JSON.stringify(found[0].place)}` };
+    const fails = [];
+    for (const { file } of right.filter(one => SCRIPT.test(one.file))) {
+      try {
+        const { parseSync } = await load("rolldown/utils"), { program, errors } = parseSync(file, now(file));
+        fails.push(errors.length ? undefined : failingLine(program, now(file), line));
+      } catch (error) { return { open: `where the statement of "must" fails, ${noParser(error)}` }; }
+    }
+    if (fails.length < right.length || fails.includes(line)) return {};
+    if (!fails.includes(undefined)) {
+      return { fault: `${what} is in a statement that fails at ${fails.map(at => `${name}:${at}:`).join(" or ")}` };
+    }
+    return { open: 'the text does not show whether the line of "must" is where its statement fails' };
   };
   /** Names each file that parses without the run's edits and not with them. */
   const lookAtSyntax = async (name, files) => {
@@ -256,8 +338,7 @@ export async function lookAhead(runs, commit, git, load = name => import(name)) 
         if (why && !await syntaxFault(file, read(file), load)) broken.push([name, why]);
       }
     } catch (error) {
-      const why = error.code ?? error.message;
-      open.push([name, `the syntax of the edited files, as a parser does not work here (${why})`]);
+      open.push([name, `the syntax of the edited files, ${noParser(error)}`]);
     }
   };
   for (const run of runs) {
@@ -265,10 +346,11 @@ export async function lookAhead(runs, commit, git, load = name => import(name)) 
     try {
       read(spec);
       const files = edited(edits, read), now = file => files.get(file) ?? read(file);
-      const look = caseFault(run, now(spec)), named = NAMED.test(must) && lineFault(must, now);
-      for (const why of [named, look.fault]) if (why) faults.push([name, why]);
+      const look = caseFault(run, now(spec)), named = NAMED.test(must) ? await lineFault(must, now) : {};
+      for (const why of [named.fault, look.fault]) if (why) faults.push([name, why]);
       const why = `the text of ${run.spec} does not show for sure which one case has the title`;
       if (look.open) open.push([name, why]);
+      if (named.open) open.push([name, named.open]);
       await lookAtSyntax(name, files);
     } catch (error) { faults.push([name, error.message]); }
   }
