@@ -17710,3 +17710,20 @@ Cyanotype reviews only games from the standard start.", as Hedge School's do.
 counted the list's two files, Mistak's too, whose script carries neither. Each edit of the list would tell Mistak's
 players to update for nothing. Each site names its files, and a test compares the names with the script itself
 ([design 29](../design/29-shared-packages.md), item 11).
+
+### The words for the history lists' buttons (2026-12-30)
+
+Both Tools pages, both userscripts' descriptions and one message changed. The design is in
+[design 11](../design/11-early-access.md), "Buttons in the history lists".
+
+- **The steps go through the history list,** for the bookmarklet and for the userscript. The way from a game's own
+  page is a paragraph after the steps, because it is another way and not a later step.
+- **Both pages have the same words,** but for the names, the pictures and the places of the buttons. Cyanotype's page
+  now also has the last step, the choice between the review and the Analysis board, which only Hedge School's had.
+- **Hedge School's step on the reload of a player's own game on meaf.us went.** A game from the list needs no second
+  click, and the bookmarklet's message says what to do when the reload comes.
+- **A finished game with no moves in meaf.us's page:** the message said that the game ended before its first move. In
+  the moment before the page has loaded the moves, this was untrue, and the page cannot tell the two apart. The
+  message now says that the page has no moves now, to wait and click again, and that a game which ended before its
+  first move has none.
+- **The layout test** sweeps Cyanotype's tools page too. It swept Hedge School's and Mistak's alone.

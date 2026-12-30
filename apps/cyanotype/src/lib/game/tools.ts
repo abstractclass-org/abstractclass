@@ -66,7 +66,7 @@ const svg = (size: number) => svgElement(LOGO, size);
 /** Cyanotype's parts of both tools (@abstractclass/import's UserscriptSite). */
 const SITE: UserscriptSite<typeof PAGE_CODE> = {
   name: SITE_NAME, toolName: TOOL_NAME, id: "cyanotype", icon: svg, places: BUTTON_PLACES,
-  description: "Opens the game of Blueprints on the strategyjam.org page in Cyanotype. It reads the game from the page. It sends no request to strategyjam.org, and it does not use your login.",
+  description: "Adds a button to each game page of Blueprints on strategyjam.org, and beside each finished game in the history list. The button opens the game in Cyanotype, to review it or to analyze it on the board. From the history list, the game opens on its own site first. It reads the game from the page. It sends no request to strategyjam.org, and it does not use your login.",
   author: COPYRIGHT_HOLDER, homepage: "https://yhkao.com",
   matches: ["https://strategyjam.org/blueprints/*"], // the game pages, and the page with the history list
   page: PAGE_CODE,

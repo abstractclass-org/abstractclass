@@ -28,6 +28,7 @@ test("the userscript's header names the script, its pages, its rights and its fi
   const text = userscriptSource(ORIGIN, "2026.10.27.1200", "abc");
   assert.deepEqual(meta(text, "name"), [TOOL_NAME]);
   assert.deepEqual(meta(text, "match"), ["https://strategyjam.org/blueprints/*"]); // the game pages and the history list
+  assert.match(meta(text, "description").join(), /beside each finished game in the history list.* on its own site first/);
   assert.deepEqual(meta(text, "sandbox"), ["raw"]);
   assert.deepEqual(meta(text, "grant").sort(), ["GM_openInTab", "GM_registerMenuCommand"]);
   assert.deepEqual(meta(text, "updateURL"), [`${ORIGIN}/cyanotype.meta.js`]);

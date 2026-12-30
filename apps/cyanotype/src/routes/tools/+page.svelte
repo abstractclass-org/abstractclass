@@ -18,9 +18,11 @@
   <h1 class="text-2xl font-bold">Bring your games from strategyjam.org</h1>
   <p>
     <a href="https://strategyjam.org/blueprints/">strategyjam.org</a> does not let other sites read its games, so this
-    site cannot get them. A bookmarklet can get them: you keep it in your browser's bookmarks bar, and click it on a
-    game page of Blueprints. It reads the game from that page and opens it here. It sends nothing to strategyjam.org and
-    reads nothing from your login. At each click it loads its code from this site, so it always has the newest code.
+    site cannot get them. A bookmarklet can get them: you keep it in your browser's bookmarks bar. In the history list
+    of Blueprints, a click on it puts a button beside each finished game. On a game page, a click on it opens that game
+    here, to review it or to analyze it on the board. It sends nothing to strategyjam.org and reads nothing from your
+    login. A button in the history list opens the game on its own site first, as you do by hand, and then here. At each
+    click, the bookmarklet loads its code from this site, so it always has the newest code.
   </p>
   <ol class="grid gap-2.5 pl-5 list-decimal">
     <li>Show the bookmarks bar. In Chrome and Edge, press Ctrl+Shift+B. In Firefox, press Ctrl+Shift+B, or use the View
@@ -30,15 +32,22 @@
       {#if href}<a class="inline-block ml-1.5 px-3 py-1 rounded-full bg-accent text-on-accent font-semibold no-underline cursor-grab"
                    {href} onclick={e => e.preventDefault()}>{TOOL_NAME}</a>{/if}
     </li>
-    <li>Open a game of Blueprints on strategyjam.org: a game that you play or watch, or a finished game from the History
-      list. To see a finished game, log in to strategyjam.org first.</li>
-    <li>Click <strong>{TOOL_NAME}</strong> in the bookmarks bar. Cyanotype opens the game in a new tab.</li>
+    <li>Open the history list of Blueprints. On strategyjam.org, log in, and then click <strong>History</strong>.</li>
+    <li>Click <strong>{TOOL_NAME}</strong> in the bookmarks bar. The buttons show the Cyanotype logo. They stay
+      until you leave the page or load it again. A game with no moves has no button.</li>
+    <li>Click the button beside a game. Cyanotype opens the game in a new tab.</li>
+    <li>Click <strong>Review the game</strong> or <strong>Analyze on the board</strong>. The Analysis board shows the
+      position after the last move.</li>
   </ol>
+  <p>
+    On a game page, click <strong>{TOOL_NAME}</strong> in the bookmarks bar. The Analysis board then shows the same
+    position as the game's page. This also works for a game that you play or watch.
+  </p>
   <h2 class="mt-2 text-lg font-bold">Or with Tampermonkey</h2>
   <p>
-    With the Tampermonkey extension, a userscript does the same. It adds a button to the game pages of Blueprints, and
-    an entry to Tampermonkey's menu. It updates itself. It sends nothing to strategyjam.org and reads nothing from your
-    login.
+    With the Tampermonkey extension, a userscript does the same. It puts the buttons in the history list by itself. It
+    also adds a button to the game pages, and an entry to Tampermonkey's menu. It updates itself. It sends nothing to
+    strategyjam.org and reads nothing from your login.
   </p>
   <ol class="grid gap-2.5 pl-5 list-decimal">
     <li>Install <a href="https://www.tampermonkey.net/">Tampermonkey</a>. In Chrome and Edge from version 138, also set
@@ -46,10 +55,14 @@
       of the browser.</li>
     <li>Open <a href="/cyanotype.user.js" data-sveltekit-reload>the Cyanotype userscript</a>. Tampermonkey shows
       it with an <strong>Install</strong> button. Click <strong>Install</strong>.</li>
-    <li>Open a game of Blueprints on strategyjam.org. Then click the Cyanotype button, or click <strong>Open this
-      game in Cyanotype</strong> in Tampermonkey's menu. The button shows the Cyanotype logo. It is at the end of the
-      row that has the <strong>Sandbox</strong> button. Cyanotype opens the game in a new tab.</li>
+    <li>Open the history list of Blueprints. On strategyjam.org, log in first.</li>
+    <li>Click the Cyanotype logo beside a game. Cyanotype opens the game in a new tab.</li>
+    <li>Click <strong>Review the game</strong> or <strong>Analyze on the board</strong>.</li>
   </ol>
+  <p>
+    On a game page, click the Cyanotype logo, or click <strong>Open this game in Cyanotype</strong> in Tampermonkey's
+    menu. The logo is at the end of the row that has the <strong>Sandbox</strong> button.
+  </p>
   <p class="text-sm text-muted">
     Both depend on how strategyjam.org builds its pages. If strategyjam.org changes its page, they possibly find no game
     there until this site updates them. Both then update themselves.

@@ -14,8 +14,8 @@
 // place of the win bar, and one case each does so on Cyanotype and on Mistak, at the position where that site's
 // players' cards are widest. The import page shows the choice for a userscript's game, with the notice to update the
 // userscript. Three tests check that the monospaced font draws no ligatures, on Hedge School, on Cyanotype
-// (CYANOTYPE_BASE_URL) and on Mistak (MISTAK_BASE_URL). One sweeps Cyanotype's home page, and one its Notices
-// page. Seven sweep Mistak's home page, About page, Notation page, Notices page, How a review works, tools page and
+// (CYANOTYPE_BASE_URL) and on Mistak (MISTAK_BASE_URL). Three sweep Cyanotype's home page, Notices page and
+// tools page. Seven sweep Mistak's home page, About page, Notation page, Notices page, How a review works, tools page and
 // its board lab.
 // One walks Mistak's board with the keys. Four sweep Mistak's Review tab and import page, and one checks where that
 // page leads. One sweeps Mistak's review while the engine's network loads, once it has loaded, and with its Analysis
@@ -309,13 +309,15 @@ for (const [site, urls] of Object.entries({
   });
 }
 
-// Cyanotype's home page, Notices page, How a review works and page for developers (its design 33), when
+// Cyanotype's home page, Notices page, How a review works, page for developers and tools page (its design 33), when
 // CYANOTYPE_BASE_URL gives its preview. The home page: the invitation, the board's scene from a reviewed game, and the
 // ways in. The Notices page: the engine's terms and the licences, with their texts in code blocks, which scroll
 // sideways on purpose. How a review works: its table of bands and its formulas in code blocks. For developers: its
-// code blocks too. Each sweep checks the header's row, with the site's menu closed below 900 pixels.
+// code blocks too. The tools page: as Mistak's. Each sweep checks the header's row, with the site's menu closed below
+// 900 pixels.
 for (const [name, path] of [["home page", "/"], ["Notices page", "/notices"],
-                            ["How a review works", "/how-reviews-work"], ["page for developers", "/developers"]]) {
+                            ["How a review works", "/how-reviews-work"], ["page for developers", "/developers"],
+                            ["tools page", "/tools"]]) {
   test(`layout of Cyanotype's ${name}`, async ({ page }) => {
     test.skip(!CYANOTYPE, "CYANOTYPE_BASE_URL gives no Cyanotype preview");
     await page.goto(new URL(path, CYANOTYPE).href);

@@ -373,8 +373,6 @@ import page (`/import`). Without it, a player opens a game from the list first, 
 second. The userscript draws the buttons by itself. The bookmarklet draws them after a click on the history page, and
 they stay until the player leaves the page.
 
-**To come:** the sentence on both Tools pages.
-
 **What the lists are.** The facts on meaf.us come from a saved copy of the site's code, which the engine repository's
 folder holds outside Git, and from the styles of its public page. No one looked at its live list, which needs a login.
 
@@ -492,14 +490,15 @@ folder holds outside Git, and from the styles of its public page. No one looked 
    | The press opens no game | The message of a page with no game (`explain`). |
    | The player is not logged in | Log in (`explain`). On meaf.us, when the press opens no game. |
    | Other rules, or another version of the rules | The record's message (`meaf.ts`, `strategyjam.ts`). |
-   | A game that ended with no moves | "this game ended before its first move. It has no moves to review." |
+   | A finished game with no moves in meaf.us's page | "this page has no moves of this game now. Wait some seconds. Then click again. A game that ended before its first move has no moves to review." |
    | A set-up start | "this game starts from another position. Hedge School reviews only games from the standard start." Cyanotype's names Cyanotype. |
    | The browser blocks the new tab | "the browser blocked the new tab. Allow pop-ups for strategyjam.org. Then click the button again." |
 
    - **The bookmarklet says nothing while it waits.** Its message is the browser's own box, which stops the page until
      the player closes it, and the page has to load the moves.
-   - The message of a game that ended with no moves shows after a click of the tool on that game's own page. In the
-     list, the game has no button.
+   - The message of a finished game with no moves shows after a click of the tool on that game's own page. In the list,
+     a game with no moves has no button. The page can also hold no moves in the moment before they load, and the tool
+     cannot tell the two apart. So the words are true in both cases.
    - On meaf.us, a set-up start gets the message of another rule variant.
    - The message on the blocked tab shows on the list, because no other tab is open.
    - **An aborted game with moves** opens, with the result `*`, as from its own page today.
@@ -548,8 +547,16 @@ login (`/sst1/api/game?id=ID` on meaf.us, `/api/games/ID/record` on strategyjam.
 - A request with the player's login was refused before for this reason ([product.md](../decisions/product.md), "The
   bookmarklet on a game just over").
 
-**The Tools pages** get one sentence on the buttons (to come), in both sites' words: "A button in the history list opens
-the game on its own site first, as you do by hand, and then here."
+**The Tools pages** of both sites give the way through the history list as their steps, for the bookmarklet and for the
+userscript. A paragraph after each list of steps gives the way from a game's own page. The two pages use the same
+words, but for the names, the pictures and the places of the buttons.
+
+- Beside the promise stands one sentence: "A button in the history list opens the game on its own site first, as you do
+  by hand, and then here." The userscripts' descriptions, which Tampermonkey shows, name the buttons and say this too.
+- The Analysis board shows the position after the last move for a game from the list, and the position of the game's
+  page for a game from there. The pages say both.
+- The pages do not describe the reload of a player's own game on meaf.us. The tool's message says what to do when it
+  comes, and a game from the list needs no second click.
 
 **What was measured,** in headless Chromium 153, on made-up pages and with no request to either site:
 
@@ -580,8 +587,8 @@ have these parts.
   of the cookies and of the browser's stores (`watchLogin` in `tests/userscript-page.ts`). Only the page's own code asks
   for a game.
 
-The buttons of both sites go live in one release. Each change of the tools' code marks every installed userscript as out
-of date until it updates itself.
+Each change of the tools' code marks every installed userscript as out of date until it updates itself. So the parts of
+one change go live in one release.
 
 ## Alternatives
 
@@ -648,6 +655,7 @@ of date until it updates itself.
   game's review links back to its game" (2026-10-21), "The Privacy page says what goes where, in less detail"
   (2026-10-22), "Cyanotype's early access, as Hedge School's" (2026-11-07), "PostHog in place of Google Analytics"
   (2026-11-09), "PostHog's requests through the sites' own address" (2026-11-19),
-  "A proposal: buttons in the history lists" (2026-12-29), "Buttons in meaf.us's history list" (2026-12-29).
+  "A proposal: buttons in the history lists" (2026-12-29), "Buttons in meaf.us's history list" (2026-12-29),
+  "The words for the history lists' buttons" (2026-12-30).
 - [decisions/architecture.md](../decisions/architecture.md): "The site's repository is public" (2026-10-17), "The
   repository's variables name their site" (2026-11-13).

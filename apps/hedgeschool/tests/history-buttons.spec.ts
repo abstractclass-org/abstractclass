@@ -192,7 +192,7 @@ for (const tool of TOOLS) {
     await page.clock.runFor(1_000);
     if (tool === "userscript") await page.getByRole("button", { name: "Open this game in Hedge School" }).click();
     else await start();
-    await expect.poll(message).toBe("Hedge School: this game ended before its first move. It has no moves to review.");
+    await expect.poll(message).toBe("Hedge School: this page has no moves of this game now. Wait some seconds. Then click again. A game that ended before its first move has no moves to review.");
 
     await page.getByRole("button", { name: "History" }).click();
     await page.getByRole("button", { name: "Next" }).click();

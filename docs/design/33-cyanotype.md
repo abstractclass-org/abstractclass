@@ -764,10 +764,11 @@ Cyanotype has Hedge School's bookmarklet and userscript for strategyjam.org (des
    partner's save page, and opens its review at once ("Partner sites", item 1). The page refuses a link with no
    record. A partner's page that sends a review that it kept (`from=`) gets the review's arrival step ("Partner
    sites", item 7).
-8. **The tools page** (`/tools`) gives the steps to install the bookmarklet and the userscript, in strict Simplified
-   Technical English with the glossary's words. Its link is in the footer below 640 pixels, in the site's menu from
-   640 pixels, and in the header from 900 pixels. Hedge School's is in the same places, with its header from 1,024
-   pixels (design 22).
+8. **The tools page** (`/tools`) gives the steps to install the bookmarklet and the userscript, and to bring a game from
+   the history list or from its own page, in strict Simplified Technical English with the glossary's words. Hedge
+   School's page says the same in the same words (design 11, "Buttons in the history lists"). Its link is in the footer
+   below 640 pixels, in the site's menu from 640 pixels, and in the header from 900 pixels. Hedge School's is in the
+   same places, with its header from 1,024 pixels (design 22).
 
 The bookmarklet has run on strategyjam.org itself, in a logged-in page: on Blueprints' history list, and on the game's
 page that a button opens. Each click brought the right game. The userscript has not: it needs Tampermonkey in the
