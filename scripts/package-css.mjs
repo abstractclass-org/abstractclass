@@ -203,7 +203,9 @@ const patterns = new Map();
  *  property counts anywhere. */
 function uses(text, keys, css = false) {
   const places = css ? null : classPlaces(text);
-  return keys.flatMap(key => {
+  // Each pattern holds its key's name as it is (a utility's `NAME-*` without the star). The filter leaves out each key
+  // whose name is not in the text: without it, the search with every pattern took most of the check's time.
+  return keys.filter(key => text.includes(parse(key)[1].replace(/\*$/, ""))).flatMap(key => {
     if (!patterns.has(key)) patterns.set(key, usePattern(key));
     const [kind, name] = parse(key), anywhere = css || kind === "var";
     return [...text.matchAll(patterns.get(key))].filter(m => anywhere || places[m.index]).map(m => ({
