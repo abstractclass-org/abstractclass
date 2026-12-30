@@ -17718,14 +17718,15 @@ Both Tools pages, both userscripts' descriptions and one message changed. The de
 
 - **The steps go through the history list,** for the bookmarklet and for the userscript. The way from a game's own
   page is a paragraph after the steps, because it is another way and not a later step.
-- **Both pages have the same words,** but for the names, the pictures and the places of the buttons. Cyanotype's page
-  now also has the last step, the choice between the review and the Analysis board, which only Hedge School's had.
+- **Both pages have the same words,** but for the names, the pictures, the places of the buttons and the sentences on
+  meaf.us. Cyanotype's page now also has the last step, the choice between the review and the Analysis board, which only
+  Hedge School's had.
 - **The step that opens the list has the links to the sites, and says to log in on both.** meaf.us shows a visitor its
   sign-in page at every address, so its list needs a login too.
 - **Hedge School's step on the reload of a player's own game on meaf.us went.** A game from the list needs no second
   click, and the bookmarklet's message says what to do when the reload comes.
 - **A finished game with no moves in meaf.us's page:** the message said that the game ended before its first move. In
   the moment before the page has loaded the moves, this was untrue, and the page cannot tell the two apart. The
-  message now says that the page has no moves now, to wait and click again, and that a game which ended before its
-  first move has none.
+  new message is true in both cases. It says that the page has no moves at this time, and to wait and click again. It
+  adds that a game which ended before its first move has none.
 - **The layout test** sweeps Cyanotype's tools page too. It swept Hedge School's and Mistak's alone.

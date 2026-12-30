@@ -549,12 +549,12 @@ login (`/sst1/api/game?id=ID` on meaf.us, `/api/games/ID/record` on strategyjam.
 
 **The Tools pages** of both sites give the way through the history list as their steps, for the bookmarklet and for the
 userscript. A paragraph after each list of steps gives the way from a game's own page. The two pages use the same
-words, but for the names, the pictures and the places of the buttons.
+words, but for the names, the pictures, the places of the buttons and the sentences on meaf.us.
 
 - Beside the promise stands one sentence: "A button in the history list opens the game on its own site first, as you do
   by hand, and then here." The userscripts' descriptions, which Tampermonkey shows, name the buttons and say this too.
-- The Analysis board shows the position after the last move for a game from the list, and the position of the game's
-  page for a game from there. The pages say both.
+- For a game from the list, the Analysis board shows the position after the last move. For a game from its own page, it
+  shows the position that this page shows. The Tools pages say both.
 - The pages do not describe the reload of a player's own game on meaf.us. The tool's message says what to do when it
   comes, and a game from the list needs no second click.
 

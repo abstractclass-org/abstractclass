@@ -16,8 +16,8 @@
 
 <!-- The step that opens the history list, for both tools. Its link opens a new tab, so that the steps stay in view. -->
 {#snippet openList()}
-  Open Blueprints on <a href="https://strategyjam.org/blueprints/" target="_blank" rel="noopener noreferrer">strategyjam.org</a>,
-  and log in. To open the history list, click <strong>History</strong>.
+  Open Blueprints on <a href="https://strategyjam.org/blueprints/" target="_blank" rel="noopener noreferrer">strategyjam.org</a>.
+  Log in. To open the history list, click <strong>History</strong>.
 {/snippet}
 
 <main class="box-content max-w-184 mx-auto my-6 px-4 grid gap-4">
@@ -49,15 +49,15 @@
       <strong>Analyze on the board</strong>, the Analysis board shows the position after the last move.</li>
   </ol>
   <p>
-    On a game page, click <strong>{TOOL_NAME}</strong> in the bookmarks bar. Cyanotype opens the game in a new tab. If
-    you then click <strong>Analyze on the board</strong>, the Analysis board shows the same position as the game's page.
-    This also works for a game that you play or watch.
+    You can also start from a game's own page. Open a finished game, or a game that you play or watch. Click
+    <strong>{TOOL_NAME}</strong> in the bookmarks bar. Cyanotype opens the game in a new tab. If you then click
+    <strong>Analyze on the board</strong>, the Analysis board shows the same position as the game's page.
   </p>
   <h2 class="mt-2 text-lg font-bold">Or with Tampermonkey</h2>
   <p>
-    With the Tampermonkey extension, a userscript does the same. It puts the buttons in the history list by itself. It
-    also adds a button to the game pages, and an entry to Tampermonkey's menu. It updates itself. It sends nothing to
-    strategyjam.org and reads nothing from your login.
+    With the Tampermonkey extension, a userscript does the same. It puts a button beside each finished game in the
+    history list by itself. It also adds a button to the game pages, and an entry to Tampermonkey's menu. It updates
+    itself. It sends nothing to strategyjam.org and reads nothing from your login.
   </p>
   <ol class="grid gap-2.5 pl-5 list-decimal">
     <li>Install <a href="https://www.tampermonkey.net/">Tampermonkey</a>. In Chrome and Edge from version 138, also set
@@ -70,8 +70,8 @@
     <li>Click <strong>Review the game</strong> or <strong>Analyze on the board</strong>.</li>
   </ol>
   <p>
-    On a game page, click the Cyanotype logo, or click <strong>Open this game in Cyanotype</strong> in Tampermonkey's
-    menu. The logo is at the end of the row that has the <strong>Sandbox</strong> button.
+    On a game page, click the button with the Cyanotype logo, or click <strong>Open this game in Cyanotype</strong> in
+    Tampermonkey's menu. The button is at the end of the row that has the <strong>Sandbox</strong> button.
   </p>
   <p class="text-sm text-muted">
     Both depend on how strategyjam.org builds its pages. If strategyjam.org changes its page, they possibly find no game
