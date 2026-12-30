@@ -942,28 +942,32 @@ a push to `main` that the owner did not say to make. The owner's word to release
   launched site in a few minutes (Hedge School's build runs the unit tests and the type check again). A failed build
   leaves the live site as it was. A site that is not launched yet deploys nothing live ("The launch switch", above).
   Try a change first on `dev`'s preview.
-- **Check:** `node scripts/release-check.mjs <base URL> [<commit>]` in the site's folder (`apps/hedgeschool` or
-  `apps/cyanotype`) does the checks below against the live site or a preview, when the workflow **Deploy** has
-  finished. Without a commit, it takes `origin/main` for the live site and the project's address, and `origin/dev` for
-  dev's preview: run `git fetch` first. It checks the engine's files against the `engine.lock.json` of a commit, as
-  Git keeps it, never against the checkout's file. That commit is the one that the command names. When the command
-  names none, it is the commit that the home page's footer names, the deployed commit. So after a rollback, a run with
-  no commit says FAIL on the footer's line, which expects the branch's commit, and checks the engine's files against
-  the deployed commit's lock. Its first line names the lock's commit, and says `read from the footer` when the footer
-  gave it. A home page that does not answer, a footer that names no commit, or a commit that the clone does not have
-  stops it with exit code 2. For a commit that the clone does not have, its line says to run `git fetch`. Each line
-  says PASS, FAIL or INFO, and the last line says `release-check: PASS` or `release-check: FAIL`. The checks that both
+- **Check:** `node scripts/release-check.mjs <base URL> [<commit>]` in the site's folder (`apps/hedgeschool`,
+  `apps/cyanotype` or `apps/mistak`) does the checks below against the live site or a preview, when the workflow
+  **Deploy** has finished. Without a commit, it takes `origin/main` for the live site and the project's address, and
+  `origin/dev` for dev's preview: run `git fetch` first. It checks the engine's files against the `engine.lock.json` of
+  a commit, as Git keeps it, never against the checkout's file. That commit is the one that the command names. When the
+  command names none, it is the commit that the home page's footer names, the deployed commit. So after a rollback, a
+  run with no commit says FAIL on the footer's line, which expects the branch's commit, and checks the engine's files
+  against the deployed commit's lock. Its first line names the lock's commit, and says `read from the footer` when the
+  footer gave it. A home page that does not answer, a footer that names no commit, or a commit that the clone does not
+  have stops it with exit code 2. For a commit that the clone does not have, its line says to run `git fetch`. Each line
+  says PASS, FAIL or INFO, and the last line says `release-check: PASS` or `release-check: FAIL`. The checks that the
   sites share are in `packages/site/src/release-check.mjs`. Each site's script gives its addresses, its header's links
-  and its pages that lead home, and adds its own checks. The header's links, the pages that lead home and the site's
-  own checks come from the checkout's script, not from the commit. When the code that gives them (the site's script
-  and `packages/site/src/release-check.mjs`) differs between the commit and the checkout, each of their lines says
-  `(from this checkout)` after the name of its check. A request after the home page that gets no answer says FAIL on
-  its check's line, with `the request failed` and the reason, and the check goes on. Another error of a check, such
-  as a body that is not JSON, says FAIL with its message. The checks, all true on Hedge School's live site on
-  2026-10-18 at commit `b4f0472`, and on its dev preview on 2026-10-20 at commit `f50704c`:
+  and its pages that lead home. The check of the practice games' Function is a shared one too: a site's script asks for
+  it with `practiceGames: true`, as Hedge School's and Cyanotype's do. A script can add checks of its own (`ownChecks`).
+  Mistak's adds its own check of that Function, because its deployment can have no database yet: a line that says WAIT
+  is that check's, and it does not count ("Mistak's practice games", above). The header's links, the pages that lead
+  home, the practice games' check and the site's own checks come from the checkout's code, not from the commit. When the
+  code that gives them (the site's script and `packages/site/src/release-check.mjs`) differs between the commit and the
+  checkout, each of their lines says `(from this checkout)` after the name of its check. A request after the home page
+  that gets no answer says FAIL on its check's line, with `the request failed` and the reason, and the check goes on.
+  Another error of a check, such as a body that is not JSON, says FAIL with its message. The checks, all true on Hedge
+  School's live site on 2026-10-18 at commit `b4f0472`, and on its dev preview on 2026-10-20 at commit `f50704c`:
   - the footer's version is the commit that the deploy built.
   - the live address answers with no `X-Robots-Tag`, the project's address (`hedgeschool.pages.dev`,
-    `cyanotype-ztp.pages.dev`) and the previews with `noindex` (design 23), and an unknown address answers 404.
+    `cyanotype-ztp.pages.dev`, `mistak.pages.dev`) and the previews with `noindex` (design 23), and an unknown address
+    answers 404.
   - `/_app/immutable/…` and `/engine/<id>/<file>` carry `Cache-Control: public, max-age=31536000, immutable`, and
     `/engine/manifest.json` does not.
   - the manifest names every file of `engine.lock.json`, with its SHA-256. The CPU module is served as
@@ -973,7 +977,8 @@ a push to `main` that the owner did not say to make. The owner's word to release
     the early access. The check reads a link's whole text, without what is hidden from assistive technology.
   - the pages that are not in the early access lead home. Hedge School: `/puzzles`, `/learn` and `/lab/engine`.
     Cyanotype: `/lab/board`.
-  - on Hedge School and Cyanotype: the Function on `/api/practice-games` answers 400 to a request that is not JSON.
+  - the Function on `/api/practice-games` answers 400 to a request that is not JSON. On Mistak, a 503 is a WAIT while
+    the deployed build stores no practice games.
   - on the live site only: the domain's answers are signed (DNSSEC validated).
 
   A release's own changes need their own checks beside these.
