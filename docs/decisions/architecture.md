@@ -1408,3 +1408,41 @@ failed.
   issues.
 - **The trial:** with a rule that reads the mover's hand, the cases on the helper passed. Three cases of
   `annotate.test.ts` from before the repair threw, as on 2026-12-24.
+
+### The install of a browser has a time limit and a second try (2026-12-30)
+
+abscls-l05f.57. In run 51588475067 (2026-12-24), the install of WebKit in `test-webkit` ran for 43 minutes, until the
+job's limit cancelled it. No WebKit case ran.
+
+- **It was slow, and it did not hang.** apt still fetched packages, at the 78th request after 43 minutes. The install
+  steps of the ten newest green runs (2026-12-28 to 2026-12-30), in seconds:
+
+  | Job | Browser's cache | Jobs | Median | Longest |
+  | --- | --- | --- | --- | --- |
+  | `test (layout)` | miss | 10 | 16 | 256, then 34 |
+  | `test (long)` | miss | 10 | 21.5 | 32 |
+  | `test (other)` | miss | 10 | 16.5 | 150, then 31 |
+  | `test-webkit` | miss | 7 | 31 | 39 |
+  | `test-webkit` | hit | 3 | 31 | 940, then 31 |
+  | `test-windows`, each part | miss | 10 | 8 | 14, 9 and 10 |
+
+- **The cause is one runner's way to one mirror.** In the three slow jobs, apt got 110 to 290 kB/s from the image's
+  first mirror (`azure.archive.ubuntu.com`), in `apt-get update` and again in `apt-get install`. The other jobs of the
+  same runs started in the same seconds and got over 10 MB/s from the same mirror. The slow jobs' other downloads (npm,
+  the caches, Playwright's browser) were fast. The image's list of mirrors (`/etc/apt/apt-mirrors.txt`) changes to the
+  next one after an error or a stall of 15 seconds, and a slow mirror is neither.
+- **Decided: two steps in each job.** The first has `continue-on-error` and a limit of 4 minutes on Linux and 2 on
+  Windows. The second runs when the first failed or reached its limit. It has 10 minutes for Chromium, 25 for WebKit
+  and 5 on Windows, and its failure fails the job.
+- **On Linux, the second step first ends what is left of the first.** At a step's limit, the runner ends only the
+  step's shell on Linux (`NixKillProcessTree` in its `ProcessInvoker.cs`). npx lives on, and so does the root `apt-get`
+  with its lock. The step then runs `dpkg --configure -a`, takes the first mirror out of the image's list and installs
+  again. apt keeps the packages that it has.
+- **The cache cannot replace the system packages.** The image lacks 9 packages (22 MB) for Chromium and 187 (140 MB)
+  for WebKit. After a hit, the step's whole time is theirs. So `--with-deps` stays in each run.
+- **Checked** in WSL, on the image's Ubuntu 26.04, with the two WebKit steps' own commands, real apt, dpkg and sudo, and
+  a stand-in for the slow mirror. The first try was ended as the runner's source does it, but sooner. The second try
+  passed after a cut in `apt-get update`, in the fetch, while dpkg unpacked (48 packages were half done) and while it
+  set packages up (176). With no cleanup, it failed at once on apt's lock. With no mirror that answers, it failed with
+  apt's errors. Not run on GitHub: the steps' own limits, Windows, and the speed of `archive.ubuntu.com` from a runner.
+- **`flips.yml` stays as it is.** Its install is one step with no limit of its own. No merge waits for that workflow.

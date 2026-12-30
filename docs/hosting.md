@@ -887,6 +887,11 @@ a push to `main` that the owner did not say to make. The owner's word to release
     `check:all`. Its install of WebKit's system packages usually takes under a minute, but it took half an hour on a
     slow mirror. So it has a job and a time limit of its own: a slow install cannot stop the Chromium tests.
 
+  Each job installs its browser in two tries, each a step with its own time limit. The first try has 4 minutes on Linux
+  and 2 on Windows. When it fails or reaches its limit, the job stays green, and the step "second try" runs. On Linux,
+  that step ends what is left of the first try and lets apt take the image's next mirror. It has 10 minutes for
+  Chromium, 25 for WebKit and 5 on Windows. When the second try fails too, the job is red at that step.
+
   The sweep loads each page at every width from 360 to 1,920 pixels, with real scroll bars (tests/layout.spec.ts). A
   failed run keeps the failures' screenshots for a week (the run's **Artifacts**: `browser-tests-layout`,
   `browser-tests-long`, `browser-tests-other` and `browser-tests-webkit` for Linux, and `browser-tests-windows-` with

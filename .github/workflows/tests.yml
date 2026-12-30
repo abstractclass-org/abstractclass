@@ -116,9 +116,10 @@ jobs:
   # of them, "long" and "other" take 21 to 32 minutes of tests each, and up to 9 more for the other steps (a slow
   # install of Chromium's system packages): about 41. The two live reviews (cyanotype-live-review.spec.ts and
   # mistak-live-review.spec.ts), both in "long", take 1 to 3 minutes each and stop at 12, so one that stops there adds
-  # about 11: about 52. A job that reaches its limit ends as cancelled, without the failures' screenshots, and CI's run
-  # decides a merge. The WebKit cases (the load notice's, engine-leave.spec.ts and site-leave.spec.ts) run
-  # in the job test-webkit (abscls-xu4u), so a slow install of WebKit's system packages cannot stop the Chromium tests.
+  # about 11: about 52. An install that needs all of its two tries adds 14 at most: 66. A job that reaches its limit
+  # ends as cancelled, without the failures' screenshots, and CI's run decides a merge. The WebKit cases (the load
+  # notice's, engine-leave.spec.ts and site-leave.spec.ts) run in the job test-webkit (abscls-xu4u), so a slow install
+  # of WebKit's system packages cannot stop the Chromium tests.
   test:
     name: test (${{ matrix.part }})
     needs: after-deploy
@@ -242,7 +243,31 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.keys.outputs.playwright }}
-      - run: npx playwright install --with-deps --only-shell chromium
+      # The install has a time limit of its own and a second try (abscls-l05f.57). In the ten newest green runs before
+      # 2026-12-30, it took 19 seconds in the median of 30 jobs. 28 of them took up to 34 seconds, and two took 150 and
+      # 256. In those two, apt fetched the system packages from the image's first mirror at 110 to 240 kB/s, while other
+      # jobs of the same run got over 10 MB/s from it. The other downloads of the two jobs were fast. So the first try
+      # stops at 4 minutes, about 7 times the 34 seconds.
+      # A cache of the browsers does not help: the image lacks the system packages, so each run needs --with-deps.
+      - name: Install Chromium and its system packages
+        id: install
+        continue-on-error: true
+        timeout-minutes: 4
+        run: npx playwright install --with-deps --only-shell chromium
+      # The second try runs after a failure or a time limit, and its own failure fails the job. At a step's limit the
+      # runner ends only the step's shell. The first try's npx, and its apt-get, which runs as root and holds the lock
+      # of the packages, can live on, so this step ends them first. "dpkg --configure -a" repairs a package that was cut
+      # off. Then apt leaves out the image's first mirror and takes the next in its list (archive.ubuntu.com). It keeps
+      # the packages that the first try fetched. The limit of 10 is over twice the 256 seconds.
+      - name: Install Chromium and its system packages, second try
+        if: steps.install.outcome == 'failure'
+        timeout-minutes: 10
+        run: |
+          pkill -f 'playwright install' || true
+          while sudo pkill -x 'apt-get|dpkg'; do sleep 1; done
+          sudo dpkg --configure -a
+          sudo sed -i '/priority:1$/d' /etc/apt/apt-mirrors.txt
+          npx playwright install --with-deps --only-shell chromium
       # Cyanotype's preview (port 4174) beside the site's, for the tests that open a Cyanotype page, which run only when
       # CYANOTYPE_BASE_URL gives the preview's address. Its build is the one that check:all made in this run (the step
       # cyanotype-build), with the engine's files of the step cyanotype-engine, so a stale build cannot pass. Mistak's
@@ -345,7 +370,24 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: ${{ steps.keys.outputs.playwright }}
-      - run: npx playwright install --with-deps webkit
+      # Two tries, as in the job test. In the same ten runs, the install took 31 seconds in the median. Nine jobs took
+      # up to 39 seconds, and one took 940, with the browser from the cache: apt fetched 140 MB at 156 kB/s. So the
+      # first try stops at 4 minutes, 6 times the 39 seconds. The second has 25, so the two together allow the 27.8
+      # minutes that the slowest install took and passed, and leave 16 of the job's 45 for the rest.
+      - name: Install WebKit and its system packages
+        id: install
+        continue-on-error: true
+        timeout-minutes: 4
+        run: npx playwright install --with-deps webkit
+      - name: Install WebKit and its system packages, second try
+        if: steps.install.outcome == 'failure'
+        timeout-minutes: 25
+        run: |
+          pkill -f 'playwright install' || true
+          while sudo pkill -x 'apt-get|dpkg'; do sleep 1; done
+          sudo dpkg --configure -a
+          sudo sed -i '/priority:1$/d' /etc/apt/apt-mirrors.txt
+          npx playwright install --with-deps webkit
       - name: The WebKit cases (the load notice and a page left while it loads something)
         id: browser
         env:
@@ -441,8 +483,19 @@ jobs:
         with:
           path: ~/AppData/Local/ms-playwright
           key: ${{ steps.keys.outputs.playwright }}
-      # The headless shell only: the project chromium runs headless, with no channel.
-      - run: npx playwright install --only-shell chromium
+      # The headless shell only: the project chromium runs headless, with no channel. Two tries, as in the job test. The
+      # step installs no system packages, and on Windows the runner ends all processes of a step at its limit, so the
+      # second try has nothing to end. In the same ten runs, the install took 5 to 14 seconds in 30 jobs, 8 in the
+      # median. The first try stops at 2 minutes, over 8 times the longest.
+      - name: Install Chromium
+        id: install
+        continue-on-error: true
+        timeout-minutes: 2
+        run: npx playwright install --only-shell chromium
+      - name: Install Chromium, second try
+        if: steps.install.outcome == 'failure'
+        timeout-minutes: 5
+        run: npx playwright install --only-shell chromium
       # Bash, not the default PowerShell, for the commands of the Linux job: the previews in the background, the waits.
       # Cyanotype's preview and CYANOTYPE_BASE_URL, and Mistak's preview and MISTAK_BASE_URL, as on Linux, so that the
       # tests run on both sites' pages too, with Windows' fonts and rendering. The patterns of the parts write a dot as
