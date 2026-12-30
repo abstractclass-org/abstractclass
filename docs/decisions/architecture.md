@@ -1444,5 +1444,11 @@ job's limit cancelled it. No WebKit case ran.
   a stand-in for the slow mirror. The first try was ended as the runner's source does it, but sooner. The second try
   passed after a cut in `apt-get update`, in the fetch, while dpkg unpacked (48 packages were half done) and while it
   set packages up (176). With no cleanup, it failed at once on apt's lock. With no mirror that answers, it failed with
-  apt's errors. Not run on GitHub: the steps' own limits, Windows, and the speed of `archive.ubuntu.com` from a runner.
+  apt's errors.
+- **Checked on GitHub** in one trial (run 52700515463, commit f2828151, in no branch): a slowed first try with a limit
+  of 1 minute, then the second try as it stands. The limit cut each first try in its download, and all three jobs then
+  installed and started their browser. On Linux, the first try ended 12 to 13 seconds after its limit and left apt at
+  work. The second try ended it, and took 19 seconds for Chromium and 55 for WebKit, with 5.5 and 3.5 MB/s from
+  `archive.ubuntu.com`. On Windows it took 9 seconds. Not run on GitHub: a cut in dpkg's work, and the limits of 4 and
+  2 minutes.
 - **`flips.yml` stays as it is.** Its install is one step with no limit of its own. No merge waits for that workflow.
