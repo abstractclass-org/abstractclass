@@ -16,6 +16,7 @@ import { expect, test, type Locator, type Page } from "./page-log.ts";
 import type { SitePosition } from "../../cyanotype/src/lib/board/position.ts";
 import { moveText } from "../../cyanotype/src/lib/game/notation.ts";
 import { STANDARD_START, writePosition } from "../../cyanotype/src/lib/game/position.ts";
+import { openEditorPage } from "./editor-page.ts";
 import type { SiteName } from "./engine-page.ts";
 import { expectErrorColour } from "./error-colour.ts";
 import { newMenu } from "./keep-board.ts";
@@ -284,14 +285,14 @@ for (const site of SITES) {
     test("the Import: a page left while its check runs opens nothing", async ({ page }) => {
       const opened = await recordOpens(page);
       const { fill } = await openImport(page, site, async () => {
-        await page.goto(site.at("/notation"));
+        await openEditorPage(page, site.at("/editor")); // its code runs, so the link and Back load no page
         await page.getByRole("banner").getByRole("link", { name: "Analysis", exact: true }).click();
       });
       const { asked, answer } = await holdCheck(page);
       await fill(OF[site.name].start, OF[site.name].legal);
       await asked;
       await page.goBack();
-      await expect(page).toHaveURL(site.at("/notation"));
+      await expect(page).toHaveURL(url => url.pathname === "/editor");
       await endCheck(page, answer);
       expect(opened).toEqual([]);
     });
