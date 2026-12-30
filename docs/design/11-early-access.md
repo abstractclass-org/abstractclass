@@ -377,9 +377,11 @@ they stay until the player leaves the page.
 folder holds outside Git, and from the styles of its public page. No one looked at its live list, which needs a login.
 
 - **meaf.us** (`games/enclosure/tools/.site_cache/index-SqsmQbu0.js`):
-  - The history is a view of the one page, with no address of its own. Each row is a `<button>` in `.history-list`. It
-    shows the two players, the winner, the number of moves and the date. The row does not show the game's id, other
-    rules or an aborted game. Its number of moves tells a game with none.
+  - The history is a view of the one page, with no address of its own. Its button, "Game history", shows at once on the
+    page of a player who is logged in, beside "Practice Online" and "Strategy Jam". A visitor who is not logged in gets
+    "Sign in to play" and no button. Each row is a `<button>` in `.history-list`. It shows the two players, the winner,
+    the number of moves and the date. The row does not show the game's id, other rules or an aborted game. Its number of
+    moves tells a game with none.
   - The players stand at the row's left end, and the moves and the date at its right end, in a narrow window too. The
     names wrap when they have too little room. The page is dark alone. Nothing around the list scrolls by itself.
   - The search and the pages (20 games each) change the rows in place.
@@ -391,11 +393,14 @@ folder holds outside Git, and from the styles of its public page. No one looked 
   - Each game has its own list, at `/enclosure/#history` and `/blueprints/#history`. A game's page is
     `/enclosure/game/ID` or `/blueprints/game/ID`. The list and the game are two pages with a script each, so a step
     from one to the other in the same tab is a full load, which ends the bookmarklet's code.
-  - A look at the live list, signed in with the site's test account, gave the rest. The list is in a box that scrolls by
-    itself (`div.lobby`). Each row is an `<li>` (`li.game-row`), a flex box 77 pixels high, that holds one link to its
-    game (`a.game-pick`), with the players, the time and a second line (`.game-how`: the ending, the number of moves,
-    the minutes). The site cuts a name that is too long. "Show more" adds 50 rows. A filter changes the rows in place
-    and goes into the address (`#history?result=draw&player=NAME`). The list holds the games of all players.
+  - A look at the live list, signed in with the site's test account, gave the rest. The address with `#history` opens
+    the list at once. The site's own link to it, "History", is in the menu at the top left, which is closed at each
+    load, in a wide window too. What the address shows to a player who is not logged in is not known. The list is in a
+    box that scrolls by itself (`div.lobby`). Each row is an `<li>` (`li.game-row`), a flex box 77 pixels high, that
+    holds one link to its game (`a.game-pick`), with the players, the time and a second line (`.game-how`: the ending,
+    the number of moves, the minutes). The site cuts a name that is too long. "Show more" adds 50 rows. A filter changes
+    the rows in place and goes into the address (`#history?result=draw&player=NAME`). The list holds the games of all
+    players.
   - A game's page has no `Cross-Origin-Opener-Policy` header.
 
 **The design:**
@@ -551,6 +556,8 @@ login (`/sst1/api/game?id=ID` on meaf.us, `/api/games/ID/record` on strategyjam.
 userscript. A paragraph after each list of steps gives the way from a game's own page. The two pages use the same
 words, but for the names, the pictures, the places of the buttons and the sentences on meaf.us.
 
+- The step that opens the list says to log in first. Its link for strategyjam.org goes to the list itself, and one
+  sentence names the menu for a player who has the game open there. On meaf.us, the player clicks "Game history".
 - Beside the promise stands one sentence: "A button in the history list opens the game on its own site first, as you do
   by hand, and then here." The userscripts' descriptions, which Tampermonkey shows, name the buttons and say this too.
 - For a game from the list, the Analysis board shows the position after the last move. For a game from its own page, it

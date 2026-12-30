@@ -53,6 +53,6 @@
     <code>D10-G10</code>, a cut as <code>D10-G10x</code>, a timeout as <code>pass</code>. A plain list of edges works too.{/snippet}
   {#snippet from()}From <a href="https://strategyjam.org/enclosure/" target="_blank" rel="noopener noreferrer">strategyjam.org</a>
     or <a href="https://meaf.us/sst1/" target="_blank" rel="noopener noreferrer">meaf.us</a>: use the <a href="/tools">bookmarklet or the
-    userscript</a>, one click on the game's page.{/snippet}
+    userscript</a> in the history list or on the game's page.{/snippet}
   {#snippet footer()}<SiteFooter />{/snippet}
 </ReviewTab>

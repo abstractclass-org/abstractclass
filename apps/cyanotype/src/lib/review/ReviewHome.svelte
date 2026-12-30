@@ -53,6 +53,6 @@
     a placement as <code>2@1,-5</code>, an edit as <code>1:0,2>2:2,2</code>, a capture as <code>2@6,-5x</code> or
     <code>2@3,-7x+10</code>, a timeout as <code>pass</code>. A plain list of moves works too.{/snippet}
   {#snippet from()}From <a href="https://strategyjam.org/blueprints/" target="_blank" rel="noopener noreferrer">strategyjam.org</a>:
-    use the <a href="/tools">bookmarklet or the userscript</a>, one click on the game's page.{/snippet}
+    use the <a href="/tools">bookmarklet or the userscript</a> in the history list or on the game's page.{/snippet}
   {#snippet footer()}<SiteFooter />{/snippet}
 </ReviewTab>

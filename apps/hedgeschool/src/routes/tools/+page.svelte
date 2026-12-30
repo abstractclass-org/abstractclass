@@ -14,11 +14,15 @@
 <PageMeta title="Bring your games from strategyjam.org and meaf.us · Hedge School"
           description="Bring your Enclosure games from strategyjam.org and meaf.us to Hedge School in one click, with a bookmarklet or a Tampermonkey userscript, and review or analyze them." />
 
-<!-- The step that opens the history list, for both tools. Its links open new tabs, so that the steps stay in view. -->
+<!-- The step that opens the history list, for both tools. Its links open new tabs, so that the steps stay in view.
+     strategyjam.org's opens the list itself: the site's menu, which has History, is closed at each load. -->
 {#snippet openList()}
-  Open Enclosure on <a href="https://strategyjam.org/enclosure/" target="_blank" rel="noopener noreferrer">strategyjam.org</a>
-  or <a href="https://meaf.us/sst1/" target="_blank" rel="noopener noreferrer">meaf.us</a>. Log in. To open the
-  history list, click <strong>History</strong> on strategyjam.org, or <strong>Game history</strong> on meaf.us.
+  Log in to strategyjam.org or meaf.us. For strategyjam.org, open
+  <a href="https://strategyjam.org/enclosure/#history" target="_blank" rel="noopener noreferrer">the history list of
+  Enclosure</a>. If Enclosure is already open there, open the menu at the top left, and then click
+  <strong>History</strong>. For meaf.us, open
+  <a href="https://meaf.us/sst1/" target="_blank" rel="noopener noreferrer">Enclosure</a>. Then click
+  <strong>Game history</strong>.
 {/snippet}
 
 <main class="box-content max-w-184 mx-auto my-6 px-4 grid gap-4">
@@ -36,7 +40,7 @@
   </p>
   <ol class="grid gap-2.5 pl-5 list-decimal">
     <li>Show the bookmarks bar. In Chrome and Edge, press Ctrl+Shift+B. In Firefox, press Ctrl+Shift+B, or use the View
-      menu.</li>
+      menu. On a Mac, press Command+Shift+B.</li>
     <li>
       Drag this button to the bookmarks bar:
       {#if href}<a class="inline-block ml-1.5 px-3 py-1 rounded-full bg-accent text-on-accent font-semibold no-underline cursor-grab"

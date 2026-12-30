@@ -17721,8 +17721,14 @@ Both Tools pages, both userscripts' descriptions and one message changed. The de
 - **Both pages have the same words,** but for the names, the pictures, the places of the buttons and the sentences on
   meaf.us. Cyanotype's page now also has the last step, the choice between the review and the Analysis board, which only
   Hedge School's had.
-- **The step that opens the list has the links to the sites, and says to log in on both.** meaf.us shows a visitor its
-  sign-in page at every address, so its list needs a login too.
+- **The step that opens the list says to log in first, and has the links.** meaf.us shows a visitor its sign-in page at
+  every address, so its list needs a login too. On the real strategyjam.org, "History" is in a menu that is closed at
+  each load. So the link goes to the list's own address (`#history`), and the menu is for a player who is there already.
+- **The Review tab of both sites** says that the tools work in the history list or on the game's page. It said "one
+  click on the game's page". The words "one click" went: in the list, the bookmarklet's first click only draws the
+  buttons.
+- **The step on the bookmarks bar** gives the Mac's keys too.
+- **Cyanotype's Tools page** now ends as Hedge School's does: a player can always paste a game record in the Review tab.
 - **Hedge School's step on the reload of a player's own game on meaf.us went.** A game from the list needs no second
   click, and the bookmarklet's message says what to do when the reload comes.
 - **A finished game with no moves in meaf.us's page:** the message said that the game ended before its first move. In

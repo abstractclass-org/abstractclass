@@ -14,10 +14,13 @@
 <PageMeta title="Bring your games from strategyjam.org · Cyanotype"
           description="Bring your Blueprints games from strategyjam.org to Cyanotype in one click, with a bookmarklet or a Tampermonkey userscript." />
 
-<!-- The step that opens the history list, for both tools. Its link opens a new tab, so that the steps stay in view. -->
+<!-- The step that opens the history list, for both tools. Its link opens a new tab, so that the steps stay in view. It
+     opens the list itself: the site's menu, which has History, is closed at each load. -->
 {#snippet openList()}
-  Open Blueprints on <a href="https://strategyjam.org/blueprints/" target="_blank" rel="noopener noreferrer">strategyjam.org</a>.
-  Log in. To open the history list, click <strong>History</strong>.
+  Log in to strategyjam.org. Open
+  <a href="https://strategyjam.org/blueprints/#history" target="_blank" rel="noopener noreferrer">the history list of
+  Blueprints</a>. If Blueprints is already open there, open the menu at the top left, and then click
+  <strong>History</strong>.
 {/snippet}
 
 <main class="box-content max-w-184 mx-auto my-6 px-4 grid gap-4">
@@ -35,7 +38,7 @@
   </p>
   <ol class="grid gap-2.5 pl-5 list-decimal">
     <li>Show the bookmarks bar. In Chrome and Edge, press Ctrl+Shift+B. In Firefox, press Ctrl+Shift+B, or use the View
-      menu.</li>
+      menu. On a Mac, press Command+Shift+B.</li>
     <li>
       Drag this button to the bookmarks bar:
       {#if href}<a class="inline-block ml-1.5 px-3 py-1 rounded-full bg-accent text-on-accent font-semibold no-underline cursor-grab"
@@ -75,7 +78,8 @@
   </p>
   <p class="text-sm text-muted">
     Both depend on how strategyjam.org builds its pages. If strategyjam.org changes its page, they possibly find no game
-    there until this site updates them. Both then update themselves.
+    there until this site updates them. Both then update themselves. You can always paste a game record in the
+    <a href="/review">Review tab</a>.
   </p>
 </main>
 <SiteFooter />
