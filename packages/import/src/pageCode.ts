@@ -1,8 +1,9 @@
 // The functions that the bookmarklet (bookmarklet.ts) and the userscript (userscript.ts) run in the game's page: a
 // site's page code, which reads the game that a game site's page holds and writes its record. Hedge School's reads
-// meaf.us and strategyjam.org (its src/lib/game/tools.ts), Cyanotype's strategyjam.org. It can also find the games of a
-// site's history list, for the buttons beside them (historyButtons.ts). Each function is self-contained, so the tools
-// carry them as text: one object of them, by name, which the tool's own code takes as its argument.
+// meaf.us and strategyjam.org (its src/lib/game/tools.ts), Cyanotype's strategyjam.org, Mistak's playtak.com (its
+// src/lib/import/tools.ts). It can also find the games of a site's history list, for the buttons beside them
+// (historyButtons.ts). Each function is self-contained, so the tools carry them as text: one object of them, by name,
+// which the tool's own code takes as its argument.
 import type { Tool } from "./importHash.ts";
 
 /** Opens a game on the import page: its record (Found), and the position that the page shows. */
@@ -20,8 +21,8 @@ export type OpenGame = (record: () => string, at: string) => void;
 export type Found = { id: string; record: () => string; at: string; empty?: boolean }
   | { say: string; reload?: { url: string; id: string }; last?: boolean };
 
-/** A game in a site's history list, for a button beside it (historyButtons.ts), with the site's own way to the game. */
-export type HistoryRow = RowParts & (RowPress | RowLink);
+/** A game in a site's history list, for a button beside it (historyButtons.ts), with the way to the game. */
+export type HistoryRow = RowParts & (RowPress | RowLink | RowFetch);
 
 interface RowParts {
   /** The site's own element for the game, its button or its link. Our button is a sibling after it, before the next
@@ -36,6 +37,10 @@ interface RowParts {
    *  size of its own there. So it moves with its row, also in a list that scrolls in a box of its own. Without it, the
    *  button is out of the flow, at coordinates of the box that holds the list. */
   flow?: boolean;
+  /** Whether `row` is a cell of a table (playtak.com's). Our button is then the last child of the cell, at its right
+   *  end, and moves with it in each scroll. A table has no place for it after a cell. The cell must be the box that a
+   *  child's `position: absolute` counts from, and the page's own row does not hear of a click on our button. */
+  inside?: boolean;
 }
 
 /** A row that opens its game in the list's own document. */
@@ -50,6 +55,12 @@ export interface RowPress {
 export interface RowLink {
   url: string; // the game's page. Its address may get another query or hash while it loads, and no other path
   id: string; // the game's id, as `read` gives it on that page
+}
+
+/** A row whose game our import page fetches by its id, as from a link that holds the id: our button opens the import
+ *  page in a new tab at once, and no page of the game's site loads. */
+export interface RowFetch {
+  fetch: Record<string, string>; // the import page's parameter for the id (importHash.ts, `idParam`), and the id
 }
 
 /** A site's page code, the object `P`: functions, each a function declaration or an arrow function (a method's text is

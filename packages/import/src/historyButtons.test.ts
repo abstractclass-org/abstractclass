@@ -14,7 +14,7 @@ class El {
   children: El[] = [];
   parent: El | null = null;
   attributes = new Map<string, string>();
-  listeners = new Map<string, () => void>();
+  listeners = new Map<string, (event?: { stopPropagation(): void }) => void>();
   shadowRoot: { innerHTML: string; querySelector(selector: string): El } | null = null;
   title = "";
   spare = 0;
@@ -41,6 +41,7 @@ class El {
     return all[all.indexOf(this) + 1] ?? null;
   }
   append(...added: El[]) { for (const el of added) { el.remove(); el.parent = this; this.children.push(el); } }
+  get parentElement() { return this.parent; }
   after(el: El) {
     el.remove();
     el.parent = this.parent;
@@ -56,7 +57,7 @@ class El {
   setAttribute(name: string, value: string) { this.attributes.set(name, value); }
   hasAttribute(name: string) { return this.attributes.has(name); }
   removeAttribute(name: string) { this.attributes.delete(name); }
-  addEventListener(type: string, listener: () => void) { this.listeners.set(type, listener); }
+  addEventListener(type: string, listener: (event?: { stopPropagation(): void }) => void) { this.listeners.set(type, listener); }
   attachShadow() {
     const button = new El("button");
     return (this.shadowRoot = { innerHTML: "", querySelector: () => button });
@@ -96,6 +97,7 @@ interface PageState {
   game: { id: string; moves: number; counted?: boolean } | null;
   resized: (() => void)[]; did: string[]; pressed: string[];
   link: boolean; // each row has a link to its game's page, in place of a press
+  cells: boolean; // each row is a table's cell, whose game the import page fetches
   opened: string[]; // the addresses of the new tabs
   tab: Tab | null; // what the browser gives for the next one: null when it blocks it
 }
@@ -118,7 +120,7 @@ const code = {
     if (state.broken === site) throw new Error("a part of the list is not there");
     return state.list.children.filter(el => el.localName === "a").map(el => ({
       row: el, players: [el.title, "birch"], ...(state.under && { under: state.under }),
-      ...(state.link ? { url: `https://play.example/game/${el.title}?from=list`, id: el.title } : { press() { state.pressed.push(el.title); state.address = `?game=${el.title}`; return el.title === "none" ? "" : el.title; } }),
+      ...(state.cells ? { inside: true, fetch: { game: `n-${el.title}` } } : state.link ? { url: `https://play.example/game/${el.title}?from=list`, id: el.title } : { press() { state.pressed.push(el.title); state.address = `?game=${el.title}`; return el.title === "none" ? "" : el.title; } }),
     }) as unknown as HistoryRow);
   },
 };
@@ -132,7 +134,7 @@ beforeEach(() => {
   const list = new El("div");
   list.append(row("alder"), row("cedar"));
   state = { list, root: new El("html"), view: 1000, under: null, address: "", game: null, broken: "", resized: [], did: [], pressed: [],
-            link: false, opened: [], tab: null };
+            link: false, cells: false, opened: [], tab: null };
   Watch.all.clear();
   Object.defineProperty(globalThis, "innerWidth", { get: () => state.view, configurable: true });
   mock.timers.reset();
@@ -485,6 +487,62 @@ test("each tab has its own wait, which ends with its message: late moves, or a p
   mock.timers.tick(250); // the tab has loaded
   mock.timers.tick(250);
   assert.deepEqual(state.did, ["the tab waits", "the tab ends", "the tab says Log in."]);
+});
+
+/** The buttons that stand inside the rows. */
+const within = () => state.list.children.filter(el => el.localName === "a").map(el => el.children.map(h => h.shadowRoot!.querySelector("button")));
+
+test("a table's cell: the button is its last child, over room at its right end, and stays there", () => {
+  state.cells = true;
+  const [alder, cedar] = state.list.children;
+  cedar.style.cssText = "padding-right: 20px";
+  start();
+  assert.deepEqual(shown(), ["alder", "cedar"], "no button after a cell, where the table has its next one");
+  assert.deepEqual(within().map(all => all.map(b => b.attributes.get("aria-label"))),
+                   [["Open in Words: alder vs birch"], ["Open in Words: cedar vs birch"]]);
+  const css = alder.children[0].style.cssText;
+  assert.match(css, /position: absolute.*right: 6px; top: calc\(50% - 22px\)/);
+  assert.deepEqual(paddings(), [{ "padding-right": "50px" }, { "padding-right": "50px" }]); // 44, and 6 to the cell's edge
+  // The page rests, and a look of the timer changes nothing. A column's width is its widest cell's: no matter here.
+  const before = [alder.children[0], cedar.children[0]];
+  alder.need = 700;
+  mock.timers.tick(2000);
+  changed();
+  assert.deepEqual([alder.children[0], cedar.children[0], alder.children[0].style.cssText], [...before, css]);
+  // The page draws a cell again without our button, and takes our room: both come back.
+  alder.children[0].remove();
+  alder.style.cssText = "";
+  rest();
+  assert.deepEqual([within().map(all => all.length), paddings()[0]], [[1, 1], { "padding-right": "50px" }]);
+  state.broken = "words";
+  changed();
+  assert.deepEqual([within(), alder.style.cssText, cedar.style.cssText], [[[], []], "", "padding-right: 20px"]);
+});
+
+test("a row whose game the import page fetches: one new tab, at the number that the row shows at the click", () => {
+  state.cells = true;
+  state.tab = blank();
+  start();
+  const click = () => { let stopped = 0; within()[0][0].listeners.get("click")!({ stopPropagation() { stopped++; } }); return stopped; };
+  assert.equal(click(), 1, "the page's own row gets no click");
+  const address = (game: string) => `https://words.example/import#tool=userscript&v=7&site=play.example&game=n-${game}`;
+  assert.deepEqual([state.opened, state.did, state.pressed], [[address("alder")], [], []]);
+  state.list.children[0].title = "zinnia"; // no new element, so the watch has not looked yet
+  click();
+  assert.deepEqual(state.opened.slice(1), [address("zinnia")]);
+  mock.timers.tick(60_000);
+  assert.deepEqual(state.did, [], "nothing waits, and the tab gets no code");
+  state.tab = null;
+  click();
+  assert.deepEqual(state.did, ["says Words: the browser blocked the new tab. Allow pop-ups for play.example. Then click the button again."]);
+});
+
+test("a row that is no table's cell hears of neither: its button stands after it, and its click goes on to the page", () => {
+  start();
+  assert.deepEqual([shown(), within()], [["alder", "+", "cedar", "+"], [[], []]]);
+  assert.doesNotMatch(state.list.children[1].style.cssText, /calc|right:/);
+  buttons()[0].listeners.get("click")!({ stopPropagation: () => assert.fail("a click that the page does not see") });
+  assert.deepEqual(state.pressed, ["alder"]);
 });
 
 test("a site whose page code finds no rows carries none of this code", () => {

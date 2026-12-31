@@ -3,19 +3,20 @@
   // that comes in from outside, after the `#` (@abstractclass/import's importHash.ts). It takes a playtak game's number
   // (`playtak=`, a parameter that its payload names), which the site's Function fetches, a game from the tools for
   // playtak's pages (src/lib/import/tools.ts), with the tool, its version and the position that the page showed, and a
-  // record as the other sites take it (`record=`, from another site's link, with a partner's `save=`). The game leaves
+  // record as the other sites take it (`record=`, from another site's link, with a partner's `save=`). A tool's button
+  // in playtak's list of past games sends the game's number (`tool=` with `playtak=`) and no position. The game leaves
   // the address at once, and the visit counts start after that. The engine's rules then check the record once, with
   // each move's flattening mark (recordCheck.ts): a record that they refuse shows why, and opens nothing. Else the
   // player chooses the review or the Analysis board. The review's choice keeps the game in this browser (game/import.ts,
   // keepChecked, with this page's check), then opens its review by the game's id (openReview). A link (`record=` or
-  // `playtak=`) asks no choice: the page keeps its game, with the partner's save page when `save=` is on a partner's
-  // host (game/partners.ts), and opens its review at once. A partner's page that sends a review that it kept (`from=`)
-  // gets the review's arrival step (PartnerArrival.svelte). A browser that cannot keep the game stays on this page, with
-  // why. The Analysis board opens by its own address with the record, at the position that the game's page showed. For
-  // an out-of-date tool, the page also says how to update it, and counts it. The page counts the import as Hedge
-  // School's does (its design 17): the review's import once the game is kept, by its source, and the board's by the
-  // source that its address names (`via`), which the board counts. A game that the page cannot read, fetch, open or keep
-  // counts as a failed import to the review. The page alone goes to the tools, and counts nothing.
+  // `playtak=`, with no tool) asks no choice: the page keeps its game, with the partner's save page when `save=` is on
+  // a partner's host (game/partners.ts), and opens its review at once. A partner's page that sends a review that it
+  // kept (`from=`) gets the review's arrival step (PartnerArrival.svelte). A browser that cannot keep the game stays on
+  // this page, with why. The Analysis board opens by its own address with the record, at the position that the game's
+  // page showed. For an out-of-date tool, the page also says how to update it, and counts it. The page counts the
+  // import as Hedge School's does (its design 17): the review's import once the game is kept, by its source, and the
+  // board's by the source that its address names (`via`), which the board counts. A game that the page cannot read,
+  // fetch, open or keep counts as a failed import to the review. The page alone goes to the tools, and counts nothing.
   import { reportCheck } from "@abstractclass/site/checkReport.ts";
   import { inLinkWords } from "@abstractclass/site/engineLines.ts";
   import { openLinked, openPage } from "@abstractclass/site/tabPage.svelte.ts";
@@ -77,7 +78,7 @@
       if (stale) track("tool_out_of_date", { stale_tool: stale });
       if (sent.id !== null) {
         phase = { at: "playtak" };
-        brought = await bringPlaytak(sent.id, fetch);
+        brought = await bringPlaytak(sent.id, fetch, !sent.tool); // a button in the list has no link to name
       } else {
         if (!sent.record.trim()) throw new Error(sent.link ? NO_RECORD : "this link does not hold a game record");
         failure = "record";
@@ -90,7 +91,7 @@
       return;
     }
     // A link goes straight to the review: the page says that it imports the game while the rules check it.
-    const linked = sent.link || sent.id !== null;
+    const linked = !sent.tool && (sent.link || sent.id !== null);
     phase = linked ? { at: "keeping" } : { at: "checking", sent, brought, source };
     let checked: Checked;
     try {
@@ -143,8 +144,7 @@
 
   /** The position that the game's page showed, in words: `at` is the moves before it. PTN numbers two moves a number,
    *  White's first. */
-  function shown(at: number | null, moves: number): string {
-    if (at === null) return "The playtak.com page did not tell which position it showed.";
+  function shown(at: number, moves: number): string {
     if (at === 0) return "The playtak.com page showed the start of the game.";
     if (at >= moves) return "The playtak.com page showed the position after the last move.";
     return `The playtak.com page showed the position after ${at % 2 === 1 ? "White's" : "Black's"} move `
@@ -192,7 +192,9 @@
                 review={{ label: "Review the game", text: REVIEW_TEXT, onclick: reviewChosen }}
                 analyze={{ label: "Analyze on the board", text: analyzeText(sent),
                            onclick: () => analyzeChosen(sent, brought, source) }}>
-      {#if sent.tool}<p>{shown(sent.at, moves)}</p>{/if}
+      <!-- No position: the player chose the game in the list of past games, or the board's page did not tell it. The
+           board's text (analyzeText) says where the board opens. -->
+      {#if sent.tool && sent.at !== null}<p>{shown(sent.at, moves)}</p>{/if}
     </ToolChoice>
     {#if settled(phase.at)}
       <details>

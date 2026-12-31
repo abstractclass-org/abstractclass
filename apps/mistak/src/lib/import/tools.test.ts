@@ -3,7 +3,9 @@
 // from two games written by hand (a finished game, and one in progress), with made-up players: the import page's hash
 // that it sends, as the import page reads it (@abstractclass/import's importHash.ts), the record that Mistak takes from
 // it, and the messages for a page with no game, which reach the player although playtak's page replaces `alert` with
-// its own. The browser test on saved pages is apps/hedgeschool/tests/mistak-tools.spec.ts. Run: npm test.
+// its own. It also checks which rows of playtak's list of past games get a button, on a table that this test makes.
+// The browser tests on saved pages are apps/hedgeschool/tests/mistak-tools.spec.ts and mistak-list.spec.ts.
+// Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { basename } from "node:path";
@@ -12,8 +14,10 @@ import { carriedFiles } from "@abstractclass/import/carriedFiles.ts";
 import { readImportHash, staleTool } from "@abstractclass/import/importHash.ts";
 import { messageFrames, pageAlert } from "@abstractclass/import/messageFrames.ts";
 import { holdsGame } from "@abstractclass/site/addressHash.ts";
+import { TRAINED_SIZES } from "#lib/game/komi.ts";
 import { parseRecord, writeRecord } from "#lib/game/record.ts";
 import { SITE_COPYRIGHT } from "#lib/site.ts";
+import { playtakRows } from "./playtakPage.ts";
 import { bringRecord } from "./ways.ts";
 import { TOOL_NAME, bookmarkletHref, bookmarkletScript, userscriptHeader, userscriptSource } from "./tools.ts";
 import { USERSCRIPT_FILES } from "./userscriptFiles.ts";
@@ -50,7 +54,7 @@ test("the version of the script's code counts each file that the script carries,
   const { carried, others } = carriedFiles(tools, userscriptSource(ORIGIN, "1", "abc"));
   assert.deepEqual([...USERSCRIPT_FILES].sort(), carried.sort());
   // The script has no code of these. Their names and pictures do not count. Other data of the script belongs in a file that does.
-  assert.deepEqual(others.map(file => basename(file)).sort(), ["bookmarklet.ts", "brand.ts", "brandGradient.ts", "copyright.ts", "historyButtons.ts", "logo.ts", "site.ts"]);
+  assert.deepEqual(others.map(file => basename(file)).sort(), ["bookmarklet.ts", "brand.ts", "brandGradient.ts", "copyright.ts", "logo.ts", "site.ts"]);
 });
 
 test("the code that the userscript and the bookmarklet carry parses, with the site's address and name in it", () => {
@@ -84,7 +88,8 @@ function click({ data, rows, names = ["alder_test", "birch_test"], path = "/" }:
     gameData: data ?? undefined,
     document: {
       currentScript: { src: `${ORIGIN}/bookmarklet.js?bookmark=1` },
-      createElement: frames.createElement, documentElement: frames.documentElement,
+      createElement: frames.createElement,
+      documentElement: { ...frames.documentElement, hasAttribute: () => false }, // no buttons in a list (historyButtons.ts)
       querySelector: (selector: string) => (selector === "#moveslist" ? list
         : selector === ".player1-name" ? element(names[0]) : selector === ".player2-name" ? element(names[1]) : null),
     },
@@ -192,7 +197,64 @@ test("no game that the page can give: the bookmarklet says why, and opens nothin
   says({ data: null, rows: null }, /^Mistak: this page shows no game that Mistak can read\..* https:\/\/mistak\.example\/tools\.$/);
   says({ data: null, rows: null, path: "/games/123" }, /^Mistak: this page is a game from the history of playtak\.com\./);
   says({ data: FINISHED.data, rows: [] }, /^Mistak: this game has no moves yet\./);
-  // A game from a set-up position: the page keeps no position, only the cell "load", or the first move's number.
+  // A game from a set-up start: the page keeps no position, only the cell "load", or the first move's number.
   says({ data: FINISHED.data, rows: [["1.", "--", "load"], ["2.", "a1", ""]] }, /^Mistak: this game starts from a set-up position\./);
   says({ data: { ...FINISHED.data, move_start: 3 }, rows: FINISHED.rows }, /set-up position.*https:\/\/mistak\.example\/review\.$/);
+});
+
+// playtak's list of past games: its columns, in the page's order, and a row's texts. The game and its players are made
+// up. The real table's elements are in apps/hedgeschool/tests/fixtures/playtak-history.html.
+const COLUMNS = ["ID", "Size", "Rules", "Clock", "White", "Black", "Result", "Time UTC", "Type", "Notation", "Review"];
+const ROW: Record<string, string> = { ID: "999999901", Size: "5x5", Rules: "Komi: 2.0", White: "alder_test", Black: "birch_test", Result: "R-0" };
+
+/** The rows that get a button on a list of these games, each as "column number players": the column of its cell, the
+ *  number that it opens, and the names. `hidden`: the columns that the player hides, whose cells leave the page. */
+function listed(games: Record<string, string>[], { hidden = [] as string[], path = "/games/", heads = COLUMNS } = {}) {
+  const shown = heads.filter(name => !hidden.includes(name));
+  const cellOf = (name: string, row: Record<string, string>) => {
+    const text = row[name] ?? "", link = { textContent: text, getAttribute: () => `/games/${row.ID}/playtakviewer` };
+    // A name's cell holds its link and the rating, and a cell's text has the spaces and lines of the page's template.
+    return { name, textContent: name === "White" || name === "Black" ? `${text} 1234` : `\n ${text} `, querySelector: () => link };
+  };
+  const trs = games.map(game => ({ children: shown.map(name => cellOf(name, { ...ROW, ...game })) }));
+  const table = { querySelector: () => ({ children: shown.map(textContent => ({ textContent })) }), querySelectorAll: () => trs };
+  const stubs = { location: { pathname: path }, document: { querySelector: (s: string) => (s === "table.q-table" ? table : null) } };
+  Object.assign(globalThis, stubs);
+  try {
+    return playtakRows().map(r => {
+      assert.ok(r.inside && "fetch" in r);
+      assert.deepEqual(Object.keys(r.fetch), ["playtak"]); // the import page's parameter for a game's number
+      return `${(r.row as unknown as { name: string }).name} ${r.fetch.playtak} ${r.players.join("/")}`;
+    });
+  } finally {
+    for (const name of Object.keys(stubs)) delete (globalThis as Record<string, unknown>)[name];
+  }
+}
+
+test("the list of past games: a button in the ID cell of each finished game that Mistak takes, and in no other", () => {
+  const button = "ID 999999901 alder_test/birch_test";
+  for (const Result of ["R-0", "0-R", "F-0", "0-F", "1-0", "0-1", "1/2-1/2"]) assert.deepEqual(listed([{ Result }]), [button], Result);
+  for (const Result of ["0-0", "", "*"]) assert.deepEqual(listed([{ Result }]), [], Result);
+  for (const Rules of ["", "Komi: 2.0", "Komi: 0.5"]) assert.deepEqual(listed([{ Rules }]), [button], Rules);
+  for (const Rules of ["Double Black Stack", "Komi: 2.0 Double Black Stack", "Pieces: 25/2", "Komi: 2.0 Pieces: 25/2"])
+    assert.deepEqual(listed([{ Rules }]), [], Rules);
+  // The sizes are the ones that the engine learned: the page's code cannot import them (komi.ts).
+  for (let n = 3; n <= 8; n++) assert.deepEqual(listed([{ Size: `${n}x${n}` }]), TRAINED_SIZES.some(size => size === n) ? [button] : [], `${n}`);
+  for (const ID of ["", "0", "12345678901", "abc"]) assert.deepEqual(listed([{ ID }]), [], ID);
+  assert.deepEqual(listed([{ ID: "999999902", Black: "cedar_test" }, { Result: "0-0" }, {}]), ["ID 999999902 alder_test/cedar_test", button]);
+});
+
+test("a list with hidden columns: the Review cell takes the button without the ID, and a missing name leaves the number", () => {
+  assert.deepEqual(listed([{}, { Size: "8x8" }], { hidden: ["ID"] }), ["Review 999999901 alder_test/birch_test"]);
+  assert.deepEqual(listed([{}], { hidden: ["ID", "Review"] }), []); // no cell gives the number
+  assert.deepEqual(listed([{}], { hidden: ["White"] }), ["ID 999999901 birch_test"]);
+  assert.deepEqual(listed([{}], { hidden: ["White", "Black"] }), ["ID 999999901 game 999999901"]);
+  // What a hidden column does not say, the import page says after the click.
+  assert.deepEqual(listed([{ Size: "8x8", Rules: "Pieces: 25/2" }], { hidden: ["Size", "Rules"] }), ["ID 999999901 alder_test/birch_test"]);
+});
+
+test("another page, or a table with other columns, gets no button", () => {
+  assert.equal(listed([{}], { path: "/games" }).length, 1);
+  for (const path of ["/", "/games/123", "/games/123/playtakviewer", "/ratings"]) assert.deepEqual(listed([{}], { path }), [], path);
+  assert.deepEqual(listed([{}], { heads: ["Game", "Players"] }), []);
 });

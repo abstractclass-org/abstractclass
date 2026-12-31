@@ -1,7 +1,9 @@
 // Mistak's tools for playtak.com (docs/design/34-tak-site.md, "The tools for playtak's pages"): the bookmarklet and the
 // userscript, on the tools' frame (@abstractclass/import's bookmarklet.ts and userscript.ts), as Hedge School's
 // (design 11) and Cyanotype's, with Mistak's parts: its names and texts, the button's picture and place, and its page
-// code. The page code reads the game on playtak's board (playtakPage.ts) and writes its record in PTN. The site serves
+// code. The page code reads the game on playtak's board (playtakPage.ts) and writes its record in PTN. It also finds
+// the games in playtak's list of past games, for a button beside each (@abstractclass/import's historyButtons.ts), which
+// opens the import page with the game's number. The site serves
 // the tools' files at /bookmarklet.js, /mistak.user.js and /mistak.meta.js (src/routes), and its tools page gives the
 // bookmark (src/routes/tools). The texts are strict Simplified Technical English: the player follows them.
 import { bookmarkletHref as href, bookmarkletScript as script } from "@abstractclass/import/bookmarklet.ts";
@@ -14,7 +16,7 @@ import { drawingMarkup } from "@abstractclass/site/brandGradient.ts";
 import { COPYRIGHT_HOLDER } from "@abstractclass/site/copyright.ts";
 import { LOGO_SMALL } from "#lib/brand/logo.ts";
 import { SITE_NAME } from "#lib/site.ts";
-import { explain, findPlaytakGame, pageRecord } from "./playtakPage.ts";
+import { explain, findPlaytakGame, pageRecord, playtakRows } from "./playtakPage.ts";
 
 /** The functions that `read` reaches through its page: each self-contained. */
 const PAGE = { findPlaytakGame, pageRecord, explain };
@@ -28,7 +30,7 @@ function read(page: typeof PAGE, _tool: Tool, click: string, origin: string): Fo
 }
 
 /** The page code that the tools carry. */
-const PAGE_CODE = { read, ...PAGE };
+const PAGE_CODE = { read, rows: playtakRows, ...PAGE };
 
 /** The bookmark's name, and the userscript's in Tampermonkey's lists. */
 export const TOOL_NAME = `Open in ${SITE_NAME}`;
@@ -37,7 +39,7 @@ export const TOOL_NAME = `Open in ${SITE_NAME}`;
  *  list (the first move, the move before, the move after, the last move), so that it covers nothing of the board. The
  *  row is in the panel beside the board, and it is full: in playtak's own client, with its panel 198 pixels wide, a
  *  button at the end of the row went to a line of its own. The button shows only while the move list has a row: before
- *  a game, the page has nothing to open. */
+ *  a game, and on the list of past games, the page has no board to open. */
 const PLACE: ButtonPlace = {
   css: "display: block; width: fit-content; margin: 4px auto 0; --size: 30px",
   into: "#notationbar + .optlist", shows: "#moveslist tr",
@@ -51,9 +53,9 @@ const svg = (size: number) => svgTag(size, ' aria-hidden="true"') + drawingMarku
 /** Mistak's parts of both tools (@abstractclass/import's UserscriptSite). */
 const SITE: UserscriptSite<typeof PAGE_CODE> = {
   name: SITE_NAME, toolName: TOOL_NAME, id: "mistak", icon: svg, places: BUTTON_PLACES,
-  description: "Opens the game on the playtak.com board in Mistak. It reads the game from the page. It sends no request to playtak.com, and it does not use your login.",
+  description: "Adds a button to the playtak.com board, and beside each finished game that Mistak takes in the list of past games. The button opens the game in Mistak, to review it or to analyze it on the board. It reads the game from the board, or the number of the game from the list. It sends no request to playtak.com, and it does not use your login.",
   author: COPYRIGHT_HOLDER, homepage: "https://yhkao.com",
-  matches: ["https://playtak.com/*", "https://www.playtak.com/*"],
+  matches: ["https://playtak.com/*", "https://www.playtak.com/*"], // the board, and the list of past games (/games)
   page: PAGE_CODE,
 };
 

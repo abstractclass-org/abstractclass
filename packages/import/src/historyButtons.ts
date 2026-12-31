@@ -5,6 +5,8 @@
 //    reads nothing from the player's login. A row says how its site opens a game (HistoryRow):
 //    - `press`: our button presses the site's own row, and the game shows in the list's document (meaf.us);
 //    - `url`: our button opens the game's page in a new tab, and the list stays (strategyjam.org);
+//    - `fetch`: no page of the site loads. Our button opens the import page in a new tab with the game's id, and that
+//      page fetches the game (playtak.com, whose games are public). Steps 2 and 3 are not for such a row;
 // 2. the code waits until the page holds that very game, by its id, with its moves (waitForGame, with `read` as on a
 //    click of the tool). In a new tab, the list's page starts it there once the game's page has loaded. It runs on that
 //    page's own timers, so the wait no longer needs the list;
@@ -27,11 +29,14 @@
 // - When a text of the row does not wrap enough, and would reach under the button or make the row wider, the button
 //   stands under the texts at the right end, and the row grows for it. A text that the site cuts counts as far as it
 //   shows.
+// In a table (`inside`), the row is a cell, and the button its last child, over room at the cell's right end. The column
+// grows by that room, and no line of the table gets higher.
 // The tools of two sites on one list give a row a button each, side by side. The tool whose button is the first after
 // the row keeps the room for both. No tool insists on the place right after the row: two that do would move their
 // buttons past each other without end, and the page would stop.
 //
-// The place is taken when the row, the window or the page's elements change, and twice a second. It has two forms:
+// The place is taken when the row, the window or the page's elements change, and twice a second. In a cell it is one
+// rule of CSS, for each size and scroll. Else it has two forms:
 // - An offset from the box that holds both the row and the button (`offsetLeft`, `offsetTop`). It rests on this: no box
 //   that scrolls by itself is between the row and that box, as the button would then stay behind while the row scrolls.
 //   meaf.us's list has none.
@@ -111,6 +116,8 @@ export function historyButtons(d: HistoryData, page: AnyPageCode, by: HistoryToo
   const EDGE = 6; // between the button and the row's right edge, where the row's own padding has it
   const NARROW = 600; // a window under this width is narrow, for a site that cuts long names
   const FLOATS = "all: initial; position: absolute; z-index: 1"; // a button's element, out of the page's flow
+  // In a table's cell. No z-index: a button in a cell with no layer of its own scrolls under the table's fixed head.
+  const INSIDE = `all: initial; position: absolute; right: ${EDGE}px; top: calc(50% - ${SIZE / 2}px)`;
   const FLOWS = "all: initial; position: relative; z-index: 1; display: block; flex: none; align-self: flex-start; width: 0; height: 0";
 
   /** A row's button. `undo` takes our room away. `right` and `from` give the place: the button's left edge from the
@@ -123,15 +130,19 @@ export function historyButtons(d: HistoryData, page: AnyPageCode, by: HistoryToo
   const made = new Map<HTMLElement, Made>(); // by the row
   let stop = () => {}; // ends the wait in this page. One at a time: a new press ends the one before
 
+  /** Opens an address in a new tab. When the browser blocks it, says so and gives null. */
+  const newTab = (url: string) => {
+    const tab = window.open(url, "_blank");
+    if (tab && !tab.closed) return tab;
+    by.tell(`${d.name}: the browser blocked the new tab. Allow pop-ups for ${location.hostname}. Then click the button again.`);
+    return null;
+  };
   /** Opens the game's page in a new tab, and starts the wait there once that page has loaded (waitInTab). The wait is
    *  made from its text by the tab's own `eval`, so that it is the tab's: a function of this page would end with it.
    *  Each tab has its own wait. The browser may run a hidden page's timers once a second. */
   const openTab = ({ url, id }: RowLink) => {
-    const tab = window.open(url, "_blank") as (Window & { eval(code: string): void }) | null;
-    if (!tab || tab.closed) {
-      by.tell(`${d.name}: the browser blocked the new tab. Allow pop-ups for ${location.hostname}. Then click the button again.`);
-      return;
-    }
+    const tab = newTab(url) as (Window & { eval(code: string): void }) | null;
+    if (!tab) return;
     const { origin, pathname } = new URL(url), until = Date.now() + d.waitMs;
     const load = setInterval(() => {
       try {
@@ -153,6 +164,10 @@ export function historyButtons(d: HistoryData, page: AnyPageCode, by: HistoryToo
     if (made.get(m.found.row) !== m) return; // the row has no game with moves now
     const { found } = m;
     if ("url" in found) { openTab(found); return; }
+    if ("fetch" in found) {
+      newTab(by.origin + "/import#" + new URLSearchParams({ tool: by.tool, v: by.v, site: location.hostname, ...found.fetch }));
+      return;
+    }
     stop();
     let id = "";
     try { id = found.press(); } catch { /* as a press that opens no game */ }
@@ -163,8 +178,8 @@ export function historyButtons(d: HistoryData, page: AnyPageCode, by: HistoryToo
   };
 
   /** The style of a button's element before its place. In a flex box, a margin takes back the box's gap before it. */
-  const base = ({ row, flow }: HistoryRow) =>
-    (flow ? `${FLOWS}; margin-left: ${-(parseFloat(getComputedStyle(row.parentElement!).columnGap) || 0)}px` : FLOATS);
+  const base = ({ row, flow, inside }: HistoryRow) => (inside ? INSIDE
+    : flow ? `${FLOWS}; margin-left: ${-(parseFloat(getComputedStyle(row.parentElement!).columnGap) || 0)}px` : FLOATS);
   const make = (found: HistoryRow): Made => {
     const host = document.createElement(d.tag);
     host.style.cssText = base(found); // from the start: in the page's flow, it would move the rows that are then measured
@@ -181,7 +196,10 @@ export function historyButtons(d: HistoryData, page: AnyPageCode, by: HistoryToo
     const button = host.shadowRoot!.querySelector("button")!;
     const m: Made = { found, host, button, undo: [], right: 0, from: 0, state: "", css: "", x: 0, y: 0 };
     button.title = d.label;
-    button.addEventListener("click", () => press(m));
+    button.addEventListener("click", event => {
+      if (m.found.inside) event.stopPropagation(); // the button is in the page's row, which takes each click as its own
+      press(m);
+    });
     return m;
   };
   /** The tools' buttons of a row, in their order: ours, and another site's. Each is after the row, before the next. The
@@ -245,11 +263,18 @@ export function historyButtons(d: HistoryData, page: AnyPageCode, by: HistoryToo
   const isNarrow = (m: Made) => !!m.found.under && innerWidth < NARROW;
   /** What the room and the place depend on: a change of it calls for a new fit. */
   const stateOf = (m: Made) => {
-    const { row, players } = m.found, hosts = beside(row);
+    const { row, players, inside } = m.found, hosts = beside(row);
+    // In a cell, only our room. The width is the column's, which each cell of it changes.
+    if (inside) return `in ${row.style.cssText}`;
     return [isNarrow(m), row.offsetWidth, row.offsetHeight, hosts.length, hosts.indexOf(m.host), row.style.cssText, ...players].join(" ");
   };
   /** Keeps room free for the row's buttons, when ours is the first of them, and notes our place in it. */
   const fit = (m: Made) => {
+    if (m.found.inside) {
+      pad(m, m.found.row, "padding-right", SIZE + EDGE - parseFloat(getComputedStyle(m.found.row).getPropertyValue("padding-right")));
+      m.state = stateOf(m);
+      return;
+    }
     const { row, under } = m.found, hosts = beside(row), at = hosts.indexOf(m.host), room = SIZE * hosts.length;
     const strip = Math.min(EDGE, parseFloat(getComputedStyle(row).getPropertyValue("padding-right"))) + room;
     if (at === 0) {
@@ -278,7 +303,8 @@ export function historyButtons(d: HistoryData, page: AnyPageCode, by: HistoryToo
   };
   /** The button's place over that room, in the middle of its height. */
   const placeOf = (m: Made) => {
-    const { found: { row, flow }, right, from } = m;
+    const { found: { row, flow, inside }, right, from } = m;
+    if (inside) return INSIDE;
     if (flow) {
       const now = m.host.getBoundingClientRect(), box = row.getBoundingClientRect(), scale = scaleOf(row);
       const height = from ? heightOf(m.found) : box.height / scale; // with no text over it, in the middle of the row
@@ -302,6 +328,10 @@ export function historyButtons(d: HistoryData, page: AnyPageCode, by: HistoryToo
       m.found = r;
       const words = `${d.label}: ${r.players.join(" vs ")}`; // the page's names, as text alone. A page can reuse a row
       if (m.button.getAttribute("aria-label") !== words) m.button.setAttribute("aria-label", words);
+      if (r.inside) {
+        if (m.host.parentElement !== row) row.append(m.host);
+        continue;
+      }
       const hosts = beside(row);
       if (!hosts.includes(m.host)) (hosts.at(-1) ?? row).after(m.host);
     }

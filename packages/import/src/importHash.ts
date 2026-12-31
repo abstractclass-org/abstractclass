@@ -5,12 +5,14 @@
 //   - A site's tools for a game site's pages (bookmarklet.ts, userscript.ts) send the tool, its version, the site that
 //     it ran on, the position that its page showed, and the game's record. Hedge School's tools made before they said
 //     so send the record alone, and those made before they named the site send no site (meaf.us). The page uses the
-//     version to tell a player whose tool is out of date (design 11).
+//     version to tell a player whose tool is out of date (design 11). A tool's button in a history list can send the
+//     game's id in place of the record and the position (HistoryRow's `fetch`, pageCode.ts), for the way below.
 //   - A link from another site (design 18): `record`, the game's record, and `save`, the page where a partner site
 //     takes the review back (Hedge School's partners.ts).
 //   - A game that the site fetches by its id from a play site, in a parameter that the site names (readImportHash's
 //     `idParam`): Mistak's `playtak=<id>`, a playtak game's number, which its own Function fetches (Mistak's design
-//     34, item 5, "A game fetched by its id"). The sites without one give no `idParam`.
+//     34, item 5, "A game fetched by its id"). A link holds it alone, and a tool beside its own parameters. The sites
+//     without one give no `idParam`.
 // - The review's (`/review`): `game`, a game kept in this browser, and two loads (reviewLoads): `packed`, a shared
 //   review, and `from`, the origin of a partner's page that kept a review, which then sends the review file by a window
 //   message. Hedge School's review also takes a tool's game, from a tool older than its import page (reviewArrives).
@@ -45,13 +47,14 @@ const fromTool = (hash: string) => hash.startsWith("tool=");
 export interface FetchHash extends ImportHash { id: string | null }
 
 /** Reads the part after an import page's `#`. With `idParam`, the name of the site's parameter for a game that it
- *  fetches by its id (Mistak's "playtak"), it also gives that id. Without it, it gives what it always gave. */
+ *  fetches by its id (Mistak's "playtak"), it also gives that id, from a link or a tool. Without it, it gives what it
+ *  always gave. */
 export function readImportHash(hash: string): ImportHash;
 export function readImportHash(hash: string, idParam: string): FetchHash;
 export function readImportHash(hash: string, idParam?: string): ImportHash | FetchHash {
   const sent = readSent(hash);
   if (idParam === undefined) return sent;
-  return { ...sent, id: (fromTool(hash) ? null : hashParams(hash))?.get(idParam) ?? null };
+  return { ...sent, id: hashParams(hash)?.get(idParam) ?? null };
 }
 
 /** The record after the `#`, and what sent it. */

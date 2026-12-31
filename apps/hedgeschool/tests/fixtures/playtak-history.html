@@ -1,0 +1,152 @@
+<!doctype html>
+<!-- A stand-in of playtak.com's list of past games (https://playtak.com/games), written by hand for
+     mistak-list.spec.ts. No text, code or game of the real page is in it: the games, their numbers and the players are
+     made up. It has the shape that the tools for playtak.com read (apps/mistak/src/lib/import/playtakPage.ts), as the
+     real page showed it on 2026-12-31 (docs/design/34-tak-site.md, "The tools for playtak's pages"):
+     - one table.q-table in a box that scrolls both ways, with a head that stays at its top;
+     - the ID cell stays at the box's left end, over the cells that scroll under it;
+     - the cells of a row are in the order of the head's, and a hidden column leaves both;
+     - another page of the list, or a filter, writes its games into the same rows, cells and texts;
+     - a click on a row marks it.
+     It draws 15 games a page, where the real page draws 50 at first. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Past games (a stand-in)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 Roboto, Arial, sans-serif; background: #fff; color: #000; }
+  a { color: #03a9f4; }
+  header { height: 50px; padding: 0 16px; display: flex; align-items: center; background: #34495e; color: #fff; font-size: 20px; }
+  .sticky-header { position: relative; height: calc(100vh - 50px); display: flex; flex-direction: column; }
+  .q-table__top, .q-table__bottom { flex: none; padding: 12px 16px; display: flex; gap: 12px; align-items: center; background: #fafafa; }
+  .q-table__bottom { min-height: 50px; padding: 4px 16px; justify-content: flex-end; border-top: 1px solid #ddd; }
+  .q-table__middle { flex: 1 1 auto; min-height: 0; overflow: auto; }
+  .q-table { width: 100%; border-collapse: separate; border-spacing: 0; white-space: nowrap; }
+  .q-table th, .q-table td { padding: 7px 16px; text-align: left; border-bottom: 1px solid #e0e0e0; }
+  .q-table th { height: 48px; font-size: 12px; font-weight: 500; position: sticky; top: 0; z-index: 1; background: #fafafa; }
+  .q-table td { height: 48px; font-size: 13px; letter-spacing: 0.7px; }
+  .q-td { position: relative; }
+  .q-table th.id-header { left: 0; z-index: 2; }
+  .id-row { position: sticky !important; left: 0; z-index: 1; background-color: #fafafa !important; }
+  tr.selected td { background: #e1f5fe; }
+  .q-btn { width: 56px; height: 36px; border: 0; background: none; color: #03a9f4; font-size: 16px; }
+</style>
+</head>
+<body class="body--light">
+<header>Past games</header>
+<div class="q-table__container sticky-header">
+  <div class="q-table__top">
+    <label>Size <select id="size"><option value="">all</option><option>5</option><option>6</option><option>8</option></select></label>
+    <details><summary>Columns</summary><div id="columns"></div></details>
+  </div>
+  <div class="q-table__middle scroll">
+    <table class="q-table"><thead><tr></tr></thead><tbody></tbody></table>
+  </div>
+  <div class="q-table__bottom">
+    <span id="count"></span>
+    <button type="button" id="before" aria-label="The page before">‹</button>
+    <button type="button" id="next" aria-label="The next page">›</button>
+  </div>
+</div>
+
+<!-- The first page's games, in the list's order. `rules` is the text of the Rules cell, a line each. -->
+<script type="application/json" id="games">[
+  { "id": 999930, "size": 5, "rules": [], "white": "alder_test", "black": "birch_test", "result": "R-0" },
+  { "id": 999929, "size": 6, "rules": ["Komi: 2.0"], "white": "cedar_test", "black": "a_player_with_a_long_name_test", "result": "0-F" },
+  { "id": 999928, "size": 5, "rules": ["Double Black Stack"], "white": "elm_test", "black": "fir_test", "result": "R-0" },
+  { "id": 9999999927, "size": 6, "rules": ["Komi: 2.5"], "white": "hazel_test", "black": "ivy_test", "result": "1/2-1/2" },
+  { "id": 999926, "size": 8, "rules": [], "white": "juniper_test", "black": "larch_test", "result": "0-R" },
+  { "id": 999925, "size": 6, "rules": ["Komi: 2.0", "Pieces: 25/2"], "white": "maple_test", "black": "oak_test", "result": "F-0" },
+  { "id": 999924, "size": 6, "rules": ["Komi: 2.0"], "white": "pine_test", "black": "rowan_test", "result": "0-0" },
+  { "id": 999923, "size": 5, "rules": ["Komi: 2.0", "Double Black Stack"], "white": "sorrel_test", "black": "tansy_test", "result": "0-1" },
+  { "id": 999922, "size": 5, "rules": ["Komi: 0.5"], "white": "willow_test", "black": "yew_test", "result": "1-0" }
+]</script>
+<script>
+  // The page's own functions, as a script of its own: the tools use none of them.
+  const games = JSON.parse(document.querySelector("#games").textContent);
+  for (let n = 21; games.length < 40; n--) // more games of the two sizes that Mistak takes
+    games.push({ id: 999900 + n, size: 5 + (n % 2), rules: n % 3 ? ["Komi: 2.0"] : [], white: `white_${n}_test`, black: `black_${n}_test`, result: n % 2 ? "0-R" : "F-0" });
+  const PAGE = 15, marked = new Set();
+  const hidden = new Set();
+  let first = 0;
+
+  const el = (name, parts = {}, ...children) => {
+    const made = Object.assign(document.createElement(name), parts);
+    made.append(...children);
+    return made;
+  };
+  /** A text that a later game changes in its place. */
+  const text = of => { const node = document.createTextNode(""); return [node, game => { node.nodeValue = ` ${of(game)} `; }]; };
+  const link = (of, href, target = "_blank") => {
+    const a = el("a", { target }), node = a.appendChild(document.createTextNode(""));
+    return [a, game => { node.nodeValue = of(game); a.setAttribute("href", href(game)); }];
+  };
+  const player = side => [link(g => g[side], g => `./?player_${side}=${g[side]}&mirror=true`), [el("br"), () => {}], text(() => 1500)];
+  const COLUMNS = [
+    { name: "ID", head: "id-header", cell: "id-row", parts: () => [text(g => g.id)] },
+    { name: "Size", parts: () => [text(g => `${g.size}x${g.size}`)] },
+    { name: "Rules", parts: () => {
+      const span = el("span");
+      return [[span, g => span.replaceChildren(...g.rules.flatMap((rule, i) => (i ? [el("br"), rule] : [rule])))]];
+    } },
+    { name: "Clock", parts: () => [text(() => "10 + 20")] },
+    { name: "White", parts: () => player("white") },
+    { name: "Black", parts: () => player("black") },
+    { name: "Result", parts: () => [text(g => g.result)] },
+    { name: "Time UTC", parts: () => [text(() => "2026-01-02 03:04:05")] },
+    { name: "Type", parts: () => [text(() => "Normal")] },
+    { name: "Notation", parts: () => ["◉", "⧉", "⤓"].map(sign => [el("button", { type: "button", className: "q-btn", ariaHidden: "true", tabIndex: -1 }, sign), () => {}]) },
+    { name: "Review", parts: () => [link(() => "Play Tak", g => `/games/${g.id}/playtakviewer`), [el("br"), () => {}],
+                                    link(() => "PTN Ninja", g => `/games/${g.id}/ninjaviewer`)] },
+  ];
+
+  const head = document.querySelector("thead tr"), body = document.querySelector("tbody");
+  const rows = []; // each row that the page made: its element, its game, and its cells by their column
+  function draw() {
+    const size = document.querySelector("#size").value, all = games.filter(g => !size || g.size === Number(size));
+    const now = all.slice(first, first + PAGE), columns = COLUMNS.filter(c => !hidden.has(c.name));
+    head.replaceChildren(...columns.map(c => el("th", { className: c.head ?? "" }, c.name)));
+    while (rows.length < now.length) {
+      const row = { tr: el("tr", { className: "q-tr" }), cells: new Map(), game: null };
+      row.tr.addEventListener("click", () => {
+        if (!marked.delete(row.game)) marked.add(row.game);
+        draw();
+      });
+      rows.push(row);
+    }
+    rows.forEach((row, i) => {
+      row.game = now[i];
+      if (!row.game) { row.tr.remove(); return; }
+      for (const c of COLUMNS) {
+        if (hidden.has(c.name)) { row.cells.get(c.name)?.td.remove(); row.cells.delete(c.name); continue; }
+        if (!row.cells.has(c.name)) {
+          const parts = c.parts(), td = el("td", { className: `q-td ${c.cell ?? ""}` }, ...parts.map(([node]) => node));
+          row.cells.set(c.name, { td, set: parts.map(([, set]) => set) });
+          const after = COLUMNS.slice(COLUMNS.indexOf(c) + 1).map(next => row.cells.get(next.name)?.td).find(Boolean);
+          row.tr.insertBefore(td, after ?? null);
+        }
+        for (const set of row.cells.get(c.name).set) set(row.game);
+      }
+      row.tr.classList.toggle("selected", marked.has(row.game));
+      if (!row.tr.isConnected) body.append(row.tr);
+    });
+    document.querySelector("#count").textContent = `${first + 1}-${first + now.length} of ${all.length}`;
+    document.querySelector("#before").disabled = first === 0;
+    document.querySelector("#next").disabled = first + PAGE >= all.length;
+    // Like the real page, the address names what the list shows.
+    history.replaceState(null, "", `?${new URLSearchParams({ ...(size && { size }), page: first / PAGE + 1 })}`);
+  }
+  document.querySelector("#size").addEventListener("change", () => { first = 0; draw(); });
+  document.querySelector("#before").addEventListener("click", () => { first -= PAGE; draw(); });
+  document.querySelector("#next").addEventListener("click", () => { first += PAGE; draw(); });
+  for (const { name } of COLUMNS) {
+    const box = el("input", { type: "checkbox", checked: true });
+    box.addEventListener("change", () => { if (box.checked) hidden.delete(name); else hidden.add(name); draw(); });
+    document.querySelector("#columns").append(el("label", {}, box, ` ${name} `));
+  }
+  draw();
+</script>
+</body>
+</html>

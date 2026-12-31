@@ -5,14 +5,20 @@
 // - `gameData` (its src/js/game-interface.js): the game's number (`id`, 0 for the scratch board and for a game that a
 //   link loaded), its size, its komi as half flats (`komi`: playtak's server sends it so, and its own PTN writer halves
 //   it), its reserves (`pieces`, `capstones`), its opening, its result ("" while the game goes on), the first move's
-//   number from a set-up position (`move_start`) and the position on screen (`move_shown`). It is a `let` of the page's
+//   number from a set-up start (`move_start`) and the position on screen (`move_shown`). It is a `let` of the page's
 //   scripts: no property of `window`, so a script reads it by its name.
 // - The move list `#moveslist`: the moves exist only there, as PTN text, one row a number: [number, White's move,
 //   Black's move]. A result has a row of its own, but "0-0" (a game that ended with no result) takes a move's cell. A
-//   game from a set-up position starts with the cell "load". The double black stack's first move is written `2a1`.
+//   game from a set-up start begins with the cell "load". The double black stack's first move is written `2a1`.
 // - The players' names: the first `.player1-name` and `.player2-name` of the page.
 // Its own PTN export (getNotation, in its src/js/main.js) reads these too. The page shows one game at a time: one that
 // the player plays, watches or loaded, or one that ended there.
+// The list of past games (playtakRows) is another client, at /games
+// (github.com/USTakAssociation/playtak-games, with no licence, read for its shape only). Its table is Quasar's q-table.
+// A row's cells are in the order of the head's cells, and a column that the player hides leaves both. The next page and
+// a filter write other games into the same rows and cells. The ID cell stays at the left end of the box when the table
+// scrolls sideways. The Review cell links to /games/<number>/playtakviewer.
+import type { HistoryRow } from "@abstractclass/import/pageCode.ts";
 
 /** A game on playtak's page, as the tools read it. Each value is text, as the record writes it: "" for none. */
 export interface PlaytakGame {
@@ -26,7 +32,7 @@ export interface PlaytakGame {
 }
 
 /** Why the page gives no game: "none", the page holds no game of playtak's board; "empty", the game has no move yet;
- *  "start", the game starts from a set-up position, which the page does not keep; "history", the page is a game of
+ *  "start", the game has a set-up start, whose position the page does not keep; "history", the page is a game of
  *  playtak's history, which Mistak takes by its address. */
 export type PlaytakMissing = "none" | "empty" | "start" | "history";
 
@@ -96,4 +102,32 @@ export function explain(why: PlaytakMissing, click: string, origin: string): str
     : why === "empty" ? `this game has no moves yet. Wait for the first move. Then click ${click} again.`
     : why === "start" ? `this game starts from a set-up position. The page does not keep that position, so Mistak cannot read the game from the page. Paste the PTN or the link that loaded the game in the Review tab: ${origin}/review.`
     : `this page is a game from the history of playtak.com. Copy the address of this page. Paste it in the Review tab: ${origin}/review.`);
+}
+
+/** The games of playtak's list of past games that the page shows, for a button in the ID cell of each, or in the Review
+ *  cell when the player hides the ID: each finished game that Mistak takes, as far as the row tells. The import page
+ *  gets the game by its number (`playtak=`). No button for:
+ *  - a size that the engine did not learn (komi.ts, TRAINED_SIZES, which this code cannot import: tools.test.ts holds
+ *    the two together);
+ *  - rules other than a komi: an opening's name, or another number of pieces;
+ *  - a row with no result, or with "0-0", a game that ended with none: those looked at had no move.
+ *  A hidden column refuses no game: the import page then says why it does not take one. */
+export function playtakRows(): HistoryRow[] {
+  const SIZES = ["5x5", "6x6"], RESULTS = ["R-0", "0-R", "F-0", "0-F", "1-0", "0-1", "1/2-1/2"];
+  const table = /^\/games\/?$/.test(location.pathname) ? document.querySelector("table.q-table") : null;
+  const text = (el: Element | null | undefined) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+  const heads = Array.from(table?.querySelector("thead tr")?.children ?? []).map(text);
+  const rows: HistoryRow[] = [];
+  for (const tr of Array.from(table?.querySelectorAll("tbody tr") ?? [])) {
+    if (tr.children.length !== heads.length) continue;
+    const cell = (name: string) => tr.children[heads.indexOf(name)] as HTMLElement | undefined;
+    const own = cell("ID"), review = cell("Review"), size = cell("Size"), rules = cell("Rules"), result = cell("Result");
+    const id = own ? text(own) : (/^\/games\/(\d+)\//.exec(review?.querySelector("a")?.getAttribute("href") ?? "")?.[1] ?? "");
+    const row = own ?? review;
+    if (!row || !/^[1-9]\d{0,9}$/.test(id) || (size && !SIZES.includes(text(size)))
+        || (rules && !/^(Komi: [\d.]+)?$/.test(text(rules))) || (result && !RESULTS.includes(text(result)))) continue;
+    const players = ["White", "Black"].map(name => text(cell(name)?.querySelector("a"))).filter(name => name !== "");
+    rows.push({ row, inside: true, players: players.length ? players : [`game ${id}`], fetch: { playtak: id } });
+  }
+  return rows;
 }

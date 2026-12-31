@@ -1,8 +1,8 @@
 <script lang="ts">
   // The tools that bring games from playtak.com (docs/design/34-tak-site.md, "The tools for playtak's pages"; Hedge
   // School's design 22): the bookmarklet and the userscript, which open the import page with the game on playtak's
-  // board after the `#` (src/lib/import/tools.ts). The import page shows the game. The steps are strict Simplified
-  // Technical English: the player follows them.
+  // board, or with the number of a game in playtak's list of past games, after the `#` (src/lib/import/tools.ts). The
+  // import page shows the game. The steps are strict Simplified Technical English: the player follows them.
   import { onMount } from "svelte";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import { bookmarkletHref, TOOL_NAME } from "#lib/import/tools.ts";
@@ -15,18 +15,27 @@
 <PageMeta title="Bring your games from playtak.com · Mistak"
           description="Bring your Tak games from playtak.com to Mistak in one click, with a bookmarklet or a Tampermonkey userscript, also a game that is not finished." />
 
+<!-- The list of past games. Its link opens a new tab, so that the steps stay in view. -->
+{#snippet pastGames()}
+  <a href="https://playtak.com/games" target="_blank" rel="noopener noreferrer">the list of past games</a>
+{/snippet}
+
 <main class="box-content max-w-184 mx-auto my-6 px-4 grid gap-4">
   <h1 class="text-2xl font-bold">Bring your games from playtak.com</h1>
   <p>
     The <a href="/review">Review tab</a> takes a link to a finished game on playtak.com. A game that is not finished
     has no such link yet. A bookmarklet brings any game that the playtak.com board shows: you keep it in your browser's
-    bookmarks bar, and click it on playtak.com. It reads the game from that page and opens it here. It sends nothing to
-    playtak.com and reads nothing from your login. At each click it loads its code from this site, so it always has the
-    newest code.
+    bookmarks bar, and click it on playtak.com. It reads the game from that page and opens it here. In the list of past
+    games on playtak.com, a click on it puts a button beside each finished game that Mistak takes.
+  </p>
+  <p>
+    The bookmarklet sends nothing to playtak.com and reads nothing from your login. A button in the list of past games
+    gives the number of the game to this site. This site then gets the game from playtak.com, as it does for a link. At
+    each click, the bookmarklet loads its code from this site, so it always has the newest code.
   </p>
   <ol class="grid gap-2.5 pl-5 list-decimal">
     <li>Show the bookmarks bar. In Chrome and Edge, press Ctrl+Shift+B. In Firefox, press Ctrl+Shift+B, or use the View
-      menu.</li>
+      menu. On a Mac, press Command+Shift+B.</li>
     <li>
       Drag this button to the bookmarks bar:
       {#if href}<a class="inline-block ml-1.5 px-3 py-1 rounded-full bg-accent text-on-accent font-semibold no-underline cursor-grab"
@@ -36,9 +45,17 @@
       there, or a game that you load.</li>
     <li>Click <strong>{TOOL_NAME}</strong> in the bookmarks bar. Mistak opens the game in a new tab.</li>
   </ol>
+  <p>
+    You can also start from a list. Open {@render pastGames()}. Click <strong>{TOOL_NAME}</strong> in the bookmarks bar.
+    A button with the Mistak logo shows beside each finished game on a 5 × 5 or 6 × 6 board. A game with no result,
+    with another opening or with another number of pieces has no button. The buttons stay until you leave the page or load
+    it again. Click the button beside a game. Mistak opens the game in a new tab. If you then click
+    <strong>Analyze on the board</strong>, the Analysis board shows the position after the last move.
+  </p>
   <h2 class="mt-2 text-lg font-bold">Or with Tampermonkey</h2>
   <p>
-    With the Tampermonkey extension, a userscript does the same. It adds a button to playtak.com, and an entry to
+    With the Tampermonkey extension, a userscript does the same. It puts a button beside each finished game that
+    Mistak takes in the list of past games by itself. It also adds a button to the playtak.com board, and an entry to
     Tampermonkey's menu. It updates itself. It sends nothing to playtak.com and reads nothing from your login.
   </p>
   <ol class="grid gap-2.5 pl-5 list-decimal">
@@ -51,6 +68,9 @@
       Tampermonkey's menu. The button shows the Mistak logo. It is under the list of moves, below the row of buttons
       that step through the moves. Mistak opens the game in a new tab.</li>
   </ol>
+  <p>
+    In {@render pastGames()}, click the button with the Mistak logo beside a game. Mistak opens the game in a new tab.
+  </p>
   <p class="text-sm text-muted">
     Both depend on how playtak.com builds its pages. If playtak.com changes its page, they possibly find no game there
     until this site updates them. Both then update themselves.

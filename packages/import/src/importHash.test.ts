@@ -46,6 +46,9 @@ test("a game that the site fetches by its id: its parameter gives the id, and wi
   for (const hash of [tool, link, bare, "other=123"]) {
     assert.deepEqual(readImportHash(hash, "playtak"), { ...readImportHash(hash), id: null }, hash);
   }
+  // A tool's hash with the parameter: the tool, its version and its site stay, so the import counts as the tool's.
+  assert.deepEqual(readImportHash("tool=userscript&v=1&site=play.example&playtak=123", "playtak"),
+                   { ...NONE, record: "", tool: "userscript", version: "1", site: "play.example", id: "123" });
   // A tool's record that holds the parameter's name is no id.
   assert.equal(readImportHash(String(new URLSearchParams({ tool: "userscript", record: "playtak=1" })), "playtak").id, null);
   // Without it: what the import pages read before, with no `id`.
