@@ -6,9 +6,9 @@
 <script lang="ts">
   // The end of a board editor's panel (Hedge School's design 21, item 10), on every site: the position's field with
   // Copy, Analyze with the site's other buttons, why the field's text does not read, and what the engine says of the
-  // position (PositionCheckStatus). The two texts stand under the buttons. A press on a button takes the focus from the
-  // field, which reads its text then, and a line that came in above the button would move it away before the release:
-  // the browser then sends no click.
+  // position (PositionCheckStatus). The two texts stand under the buttons because a press on a button takes the focus
+  // from the field, which reads its text then: a line that came in above the button would move it away before the
+  // release, and the browser then sends no click. The reason is the field's description, as it stands apart from it.
   // `children` is the field's label. `over`: the game is over at the position, and `reached` follows the line for a
   // position that a game reaches. `engine` is the site's name for its engine, as engineLine takes it.
   import { onMount, tick, type ComponentProps, type Snippet } from "svelte";
@@ -37,6 +37,7 @@
        characters it would set the panel's least width, wider than the panel at 320 pixels. -->
   <span class="flex gap-1.5">
     <input id="position-text" bind:this={input} bind:value={editor.field} spellcheck="false" autocomplete="off" class={[FIELD, "flex-1 w-0 font-mono text-sm"]}
+           aria-invalid={!!editor.fieldError} aria-describedby={editor.fieldError ? "position-problem" : undefined}
            onchange={editor.readField} />
     <button type="button" class="text-sm" onclick={editor.copy}>{editor.copied ? "Copied" : "Copy"}</button>
   </span>
@@ -54,7 +55,7 @@
 <!-- A new line for each text that does not read, also for the same reason: a screen reader says it again -->
 {#key editor.fieldError}
   {#if editor.fieldError}
-    <p class="text-xs error-quote" role="alert"><AlertText line={editor.fieldError.reason} /></p>
+    <p id="position-problem" class="text-xs error-quote" role="alert"><AlertText line={editor.fieldError.reason} /></p>
   {/if}
 {/key}
 

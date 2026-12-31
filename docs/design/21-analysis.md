@@ -302,8 +302,9 @@ engine does by itself.
       all edges, then the reason of a text that does not read, then the engine's answer. A press on a button takes the
       focus from the field, so the page reads a typed text between the press and the release. A line that came in over
       a button moved it from under the pointer, and the browser sent no click. The reason can take six lines on a
-      phone, as it quotes up to 100 characters of the text, so no empty room waits for it. The editors of Cyanotype and
-      Mistak have the same order (`packages/review/src/EditorPosition.svelte`).
+      phone, as it quotes up to 100 characters of the text, so no empty room waits for it. For a screen reader the
+      reason is also the field's description, as the buttons stand between the two. The editors of Cyanotype and Mistak
+      have the same order (`packages/review/src/EditorPosition.svelte`).
     - **The engine draws and checks it** at each change (request 16, protocol 0.5's `describe`): the board with its
       regions, and whether a game could reach it. A position that no game reaches shows the engine's reasons, its
       named edges glow on the board, and Analyze is off. A finished game (120 edges) cannot be analyzed either.

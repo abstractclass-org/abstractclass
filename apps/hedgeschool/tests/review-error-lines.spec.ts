@@ -3,8 +3,8 @@
 // packages/site/src/site.css), in both themes, and so does the border of the game record field (aria-invalid). The
 // field's description starts with the form's line. The line and the border go when the player types. The same
 // text again gives a new line, and so does a second text in the board editor's field that fails for the same reason.
-// That line moves no button of the editor, so the first click on Analyze counts, and a press on Analyze before the
-// engine has judged the position gets what the button shows. The Import dialog's line is in
+// That line is the field's description, and it moves no button of the editor, so the first click on Analyze counts. A
+// press on Analyze before the engine has judged the position opens nothing. The Import dialog's line is in
 // import-dialog-problem.spec.ts. Cyanotype's cases skip when CYANOTYPE_BASE_URL gives no preview, and Mistak's when
 // MISTAK_BASE_URL gives none. Run:
 // npx playwright test tests/review-error-lines.spec.ts --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and
@@ -13,16 +13,9 @@ import { expect, test, type Locator, type Page } from "./page-log.ts";
 import { expectErrorColour } from "./error-colour.ts";
 import { openEditorPage } from "./editor-page.ts";
 import { markOld, newLine } from "./new-line.ts";
-import { keepAll } from "./keep-before.ts";
+import { answerRequests } from "./engine-fault.ts";
 import { fileInput, loadReviewFile } from "./review-file.ts";
 import { SITES } from "./three-sites.ts";
-import { CONSENT_KEY as CYANOTYPE_CONSENT_KEY } from "../../cyanotype/src/lib/site.ts";
-import { CONSENT_KEY as MISTAK_CONSENT_KEY } from "../../mistak/src/lib/site.ts";
-import { CONSENT_KEY } from "../src/lib/keys.ts";
-
-/** The visitor's Decline, as each site's consent card keeps it, for keepAll: a site reads its own key alone. */
-const DECLINED = Object.fromEntries([CONSENT_KEY, CYANOTYPE_CONSENT_KEY, MISTAK_CONSENT_KEY]
-  .map(key => [key, { games: "denied" }]));
 
 /** Each site's position that reads, and that its engine turns down: no game reaches it, or a hand lacks its cells. */
 const TURNED_DOWN: Record<(typeof SITES)[number]["name"], string> = {
@@ -30,6 +23,12 @@ const TURNED_DOWN: Record<(typeof SITES)[number]["name"], string> = {
   "Cyanotype": "0,0 - -|-|- -|-|- b1 0/0 0",
   "Mistak": "x5/x5/x5/x5/1212121,x4 1 2",
 };
+/** What the engine then says. */
+const turnedDown = (page: Page) =>
+  page.getByRole("status").filter({ hasText: /No game reaches|cannot read this position/ });
+
+/** A page that holds the engine's requests, once `held` is there, each until it is called. */
+type Holds = { held?: (() => void)[] };
 
 for (const site of SITES) {
   test.describe(site.name, () => {
@@ -83,6 +82,7 @@ for (const site of SITES) {
       await read("nor a position");
       await expect(newLine(line)).toHaveText(problem);
       await expect(line).toHaveCount(1);
+      await expect(field).toHaveAccessibleDescription(problem); // the line stands behind the buttons
       await expect(field).toBeFocused();
       await expect(field).toHaveValue("nor a position");
     });
@@ -94,7 +94,6 @@ for (const site of SITES) {
       const buttons = page.locator("section").filter({ has: field }).getByRole("button");
       const places = () => buttons.evaluateAll(all =>
         all.map(b => `${b.textContent!.trim()} ${b.getBoundingClientRect().y}`));
-      await expect(page.getByRole("button", { name: "Analyze", exact: true })).toBeEnabled({ timeout: 60_000 });
       await field.fill(text);
       await button.hover();
       const before = await places();
@@ -115,78 +114,44 @@ for (const site of SITES) {
         const field = await openEditorPage(page, site.at("/editor")), position = await field.inputValue();
         const analyze = page.getByRole("button", { name: "Analyze", exact: true });
         const line = page.locator("p[role=alert]");
+        await expect(analyze).toBeEnabled({ timeout: 60_000 });
         const { before, after } = await pressAfter(page, field, "not a position", analyze, line);
         expect(after).toEqual(before);
         await Promise.all([opensWith(page, position), page.mouse.up()]); // the last position that read
       });
     }
 
-    // One player's steps on one page, with no wait for Analyze: the window's size changes, a position is turned down,
-    // Standard start, a wrong text, then Analyze. Analyze is disabled until the engine has judged the position. So the
-    // case reads the button at the press. Enabled, the press opens the board. Disabled, it opens nothing and the reason
-    // shows, and the next press, once the button is enabled, opens the board. The visitor has declined the consent card
-    // before each load: at 390 by 720 pixels it covers the window's lower part, where these buttons can stand.
-    for (const again of [false, true]) {
-      const name = again ? "the page opened again, then a press on Analyze" : "Standard start, then a press on Analyze";
-      test(`the board editor at 390 pixels: ${name} at once gets what the button shows`, async ({ page }) => {
-        await keepAll(page, DECLINED);
-        const url = site.at("/editor"), field = await openEditorPage(page, url), position = await field.inputValue();
-        await page.setViewportSize({ width: 390, height: 2400 });
-        await page.setViewportSize({ width: 390, height: 720 });
-        const analyze = page.getByRole("button", { name: "Analyze", exact: true });
-        // The pointer goes to the button's place as a player's does: hover() would wait until the button stands still
-        const down = async (button: Locator) => {
-          await button.scrollIntoViewIfNeeded();
-          const box = (await button.boundingBox())!;
-          const x = box.x + box.width / 2, y = box.y + box.height / 2;
-          const under = await button.evaluate((b, [x, y]) => { // null: the button itself
-            const top = document.elementFromPoint(x, y);
-            return b.contains(top) ? null : top?.textContent!.trim().slice(0, 60) ?? "nothing";
-          }, [x, y]);
-          expect(under, "what covers the button at the press").toBeNull();
-          await page.mouse.move(x, y);
-          const enabled = await button.isEnabled();
-          await page.mouse.down();
-          await page.waitForTimeout(100);
-          return enabled;
-        };
-        await field.fill(TURNED_DOWN[site.name]);
-        await down(page.getByRole("button", { name: "Standard start", exact: true }));
-        await page.mouse.up();
-        await expect(field).toHaveValue(position);
-        if (again) {
-          await page.evaluate(() => localStorage.clear());
-          await openEditorPage(page, url);
-          await expect(page.getByText("A game can reach this position")).toBeVisible({ timeout: 60_000 });
-        }
-        await field.fill("not a position");
-        if (await down(analyze)) {
-          console.log(`${site.name}, ${name}: enabled at the press`);
-          const opens = opensWith(page, position).then(() => true, () => false);
-          await page.mouse.up();
-          expect(await opens, "enabled at the press, so the board opens").toBe(true);
-          return;
-        }
-        await page.mouse.up();
-        // One look at the page after the release. A button that is still disabled was so for the whole press.
-        const still = await page.evaluate(() => location.pathname === "/editor" &&
-          [...document.querySelectorAll("button")].some(b => b.textContent!.trim() === "Analyze" && b.disabled))
-          .catch(() => false); // the page goes: the button was enabled before the release
-        console.log(`${site.name}, ${name}: disabled at the press${still ? "" : ", enabled before the release"}`);
-        if (!still) return; // enabled within the press: the browser may send the click or not, and both are right
-        await expect(page.locator("p[role=alert]")).toBeVisible();
-        await expect(analyze).toBeEnabled({ timeout: 60_000 });
-        await down(analyze);
-        await Promise.all([opensWith(page, position), page.mouse.up()]);
-      });
-    }
+    // The page holds the engine's answer until the test lets it go, so the press comes before it on each machine
+    test("the board editor: a press on Analyze before the engine's answer opens nothing, the next one counts", async ({ page }) => {
+      await answerRequests(page, () => (m, send) => {
+        const { held } = window as Holds;
+        if (m.request?.action !== "describe" || !held) return;
+        held.push(send);
+        return "held";
+      }, null);
+      const field = await openEditorPage(page, site.at("/editor")), position = await field.inputValue();
+      const analyze = page.getByRole("button", { name: "Analyze", exact: true }), line = page.locator("p[role=alert]");
+      await field.fill(TURNED_DOWN[site.name]);
+      await field.press("Enter");
+      await expect(turnedDown(page)).toBeVisible({ timeout: 60_000 });
+      await page.evaluate(() => { (window as Holds).held = []; });
+      await page.getByRole("button", { name: "Standard start", exact: true }).click();
+      await expect(field).toHaveValue(position);
+      await pressAfter(page, field, "not a position", analyze, line);
+      await page.mouse.up();
+      await expect(analyze).toBeDisabled();
+      await expect(line).toBeVisible();
+      await page.evaluate(() => (window as Holds).held!.forEach(letGo => letGo()));
+      await expect(analyze).toBeEnabled({ timeout: 60_000 });
+      await Promise.all([opensWith(page, position), analyze.click()]);
+    });
 
     test("the board editor: a position turned down, then the first click on Standard start counts", async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 720 });
       const field = await openEditorPage(page, site.at("/editor")), position = await field.inputValue();
       const start = page.getByRole("button", { name: "Standard start", exact: true });
-      const status = page.getByRole("status").filter({ hasText: /No game reaches|cannot read this position/ });
-      const { before, after } = await pressAfter(page, field, TURNED_DOWN[site.name], start, status);
+      await expect(page.getByRole("button", { name: "Analyze", exact: true })).toBeEnabled({ timeout: 60_000 });
+      const { before, after } = await pressAfter(page, field, TURNED_DOWN[site.name], start, turnedDown(page));
       expect(after).toEqual(before);
       await page.mouse.up();
       await expect(field).toHaveValue(position);
