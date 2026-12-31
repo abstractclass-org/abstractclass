@@ -134,6 +134,15 @@ test("playtak's list without the ID column: the button is in the Review cell, an
   await page.getByText("Columns").click();
   await page.getByRole("checkbox", { name: "ID" }).uncheck();
   await expect.poll(() => rows(page)).toEqual(wanted(await shownGames(page), "Review"));
+  // This cell has no layer of its own, unlike the ID cell: the table's head must still cover a button that scrolls under it.
+  const hit = await buttonOf(page, GAMES[0]).evaluate(button => {
+    const box = document.querySelector(".q-table__middle")!;
+    box.scrollTo(box.scrollWidth, 50);
+    const b = button.getBoundingClientRect(), name = document.elementFromPoint(b.left + 22, b.top + 22)?.localName;
+    box.scrollTo(0, 0);
+    return name;
+  });
+  expect(hit, "the head covers the button in the Review cell").toBe("th");
   await page.getByRole("checkbox", { name: "Review" }).uncheck();
   await expect(page.locator("mistak-history")).toHaveCount(0);
   await page.getByRole("checkbox", { name: "ID" }).check();
