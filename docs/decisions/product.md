@@ -17922,10 +17922,11 @@ the field held a text that the page had not read yet. The order is in [design 21
 - **The consent card took clicks at 390 pixels.** On Cyanotype and Mistak the script that measured the table saw no
   board open there with the new order too (2 of 2 presses on each site). A second run on Cyanotype logged each mouse
   event. The page that the script opened again stood scrolled, with Analyze at 578 pixels. The card covers the window
-  from 398 pixels down, so both presses landed on the card. After Decline, 2 of 2 presses opened the board. On Mistak
-  the same card stands at the same place, and the second run has not measured it. A player sees the card there, so the
-  site needs no change. The clicks on Analyze that these two sites lost at 390 pixels with the old order thus prove
-  nothing. The button's movement there is measured, and at 1280 pixels only the new order got the click.
+  from 398 pixels down, so both presses landed on the card. After Decline, 2 of 2 presses opened the board. Mistak gave
+  the same result: with the card, 2 of 2 presses landed on it, and after Decline 2 of 2 opened the board. A player sees
+  the card there, so the site needs no change. The clicks on Analyze that these two sites lost at 390 pixels with the
+  old order thus prove nothing. The button's movement there is measured, and at 1280 pixels only the new order got the
+  click.
 - **A press while Analyze is disabled opens nothing,** before this change and after it. The button is disabled until
   the engine has judged the position. Read in the code: on Cyanotype and Mistak each change of the position disables
   it until the next answer. So a new, correct position in the field and a press on Analyze at once can lose the click,
