@@ -44,7 +44,7 @@ import { encodeShare } from "../src/lib/game/share.ts";
 import { parseRecord } from "../src/lib/game/record.ts";
 import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
 import { encodeShare as encodeCyanotype } from "../../cyanotype/src/lib/game/share.ts";
-import { parseMove } from "../../cyanotype/src/lib/game/notation.ts";
+import { moveName, parseMove, type Move } from "../../cyanotype/src/lib/game/notation.ts";
 import { parseRecord as parseCyanotype } from "../../cyanotype/src/lib/game/record.ts";
 import { encodeShare as encodeMistak } from "../../mistak/src/lib/game/share.ts";
 import { parseRecord as parseMistak } from "../../mistak/src/lib/game/record.ts";
@@ -430,9 +430,10 @@ for (const m of MARKED) for (const width of [320, 390]) {
   });
 }
 
-/** Three names of one edit of the twin game's position after 11 moves: blueprint 1 has three equal cells in a line, and
- *  each edit leaves the same shape. The first two are candidates, made up, and the third is a variation. */
-const ONE_EDIT = { first: "1:0,0>1:0,-1", candidate: "1:0,1>1:0,3", variation: "1:0,2>1:0,-2" }, EDIT_AT = 11;
+/** Three names of one edit of the twin game's position after 8 moves, each a legal move there: they leave blueprint 1
+ *  with one shape. The first two are candidates, made up, and the third is a variation. The page leaves out a stored
+ *  variation that the rules refuse. */
+const ONE_EDIT = { first: "1:0,0>1:2,1", candidate: "1:1,0>1:0,1", variation: "1:1,1>1:0,-1" }, EDIT_AT = 8;
 const EDIT_PATH = [...movesOf("twin").slice(0, EDIT_AT), ONE_EDIT.variation].join(" ");
 
 function threeNames(): ReviewFileInput {
@@ -442,7 +443,8 @@ function threeNames(): ReviewFileInput {
     if (readAnalysisKey(key).moves !== before || !value.candidates) continue;
     const made = [ONE_EDIT.first, ONE_EDIT.candidate].map(parseMove)
       .map(m => ({ ...value.candidates[0], edge: m, line: [m] }));
-    value.candidates = [...made, ...value.candidates];
+    const names = Object.values(ONE_EDIT);
+    value.candidates = [...made, ...value.candidates.filter((c: { edge: Move }) => !names.includes(moveName(c.edge)))];
   }
   return asFile("three-names.json", JSON.stringify({ ...file, branches: { version: 2, nodes: [[EDIT_PATH, 0]] } }));
 }
@@ -487,7 +489,15 @@ test.describe("by touch", () => {
       await head.tap();
       await expect(head).toHaveAttribute("aria-expanded", "true");
       expect(await readMarks(page), "open").toEqual({ marked: closed.marked, shown: closed.marked, problems: [] });
-      await expect(tableBox(page).locator("[data-name] + *").first()).toBeInViewport({ ratio: 1 });
+      // The row can be under the ones that the table's box shows (Cyanotype's is the eighth): a scroll down brings it,
+      // and the mark is then whole in view with no scroll to the side
+      const mark = tableBox(page).locator("[data-name] + *").first();
+      await mark.evaluate(el => {
+        const row = el.closest("tr")!, box = el.closest("table")!.parentElement!;
+        box.scrollTop = row.offsetTop - box.clientHeight / 2;
+      });
+      expect(await tableBox(page).evaluate(box => box.scrollLeft)).toBe(0);
+      await expect(mark).toBeInViewport({ ratio: 1 });
       await head.tap();
       await expect(head).toHaveAttribute("aria-expanded", "false");
       expect(await readMarks(page), "closed again").toEqual(closed);
