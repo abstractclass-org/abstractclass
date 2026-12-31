@@ -18141,6 +18141,15 @@ item 10.
     first tap opened nothing in 15 of 15 on Cyanotype and on Mistak, and in 5 of 5 on Hedge School after a position that
     was turned down. The second tap opened the board each time.
   - The wait is far below 300 ms, so the page shows no sign of it.
+- **Analyze could still leave the pointer in the press,** and the press was lost. Measured in headless Chromium 153:
+  - The reasons for a position that was turned down went in the press. In a window of 390 by 720 px, scrolled to its
+    end, the page got shorter and Analyze moved 104 px on Hedge School, 20 px on Cyanotype and 211 px on Mistak. Now the
+    lines under the buttons keep their room until the click.
+  - Cyanotype builds its board again for a new position, and the browser scrolled the page to follow the board's hexes
+    (scroll anchoring). Analyze moved 57 px in a window of 1280 by 720 px. Now the board takes no part in it.
+  - On a phone 390 px wide, "1 move left in the turn" stood beside Cyanotype's count, and "2 moves left in the turn"
+    took a line of its own. This moved Analyze 28 px, and the scroll another 40 px. Now the words keep the room of the
+    longest ones, also on Hedge School.
 - **Practice's komi help** changed its number of lines with the komi, so a press on a side button that ended the number
   moved the button by 16 px. In Segoe UI that was at 320 px on Hedge School and on Cyanotype, and at 390 px on Mistak.
   In DejaVu Sans it was at 320 px on Cyanotype. Now the help keeps the room of its longest text.

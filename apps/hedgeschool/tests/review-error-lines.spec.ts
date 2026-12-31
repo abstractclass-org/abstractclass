@@ -212,6 +212,43 @@ for (const site of SITES) {
       await Promise.all([opensWith(page, OTHER[site.name]), letGo(page, 1)]);
     });
 
+    test("the board editor: a position turned down, then a press on Analyze for a new one moves no button", async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 720 }); // the page's end is in view: a shorter page moves it
+      const field = await openEditorPage(page, site.at("/editor")), analyze = button(page, "Analyze");
+      await field.fill(TURNED_DOWN[site.name]);
+      await field.press("Enter");
+      await expect(turnedDown(page)).toBeVisible({ timeout: 60_000 });
+      await turnedDown(page).evaluate(async line => { // to the end of the page, where a player reads the reasons
+        for (let box: Element | null = line; box; box = box.parentElement) box.scrollTop = box.scrollHeight;
+        await new Promise(requestAnimationFrame);
+      });
+      const { before, after } = await pressAfter(page, field, OTHER[site.name], analyze, turnedDown(page), 0);
+      expect(after).toEqual(before);
+      await Promise.all([opensWith(page, OTHER[site.name]), page.mouse.up()]);
+    });
+
+    // The widths are many, as the width at which the words take a line of their own depends on the font
+    test("the board editor: the words beside the count move no button", async ({ page }) => {
+      test.skip(site.name === "Mistak", "Mistak's move number has no words");
+      await openEditorPage(page, site.at("/editor"));
+      const count = page.locator("#edge-count, #move-count"), last = (await count.getAttribute("max"))!;
+      const moved: string[] = [], said = new Set<string>();
+      for (let width = 320; width <= 400; width += 10) {
+        await page.setViewportSize({ width, height: 900 });
+        const places = new Set<number>();
+        for (const number of ["0", "1", last]) {
+          await count.fill(number);
+          await count.press("Enter");
+          said.add(await count.evaluate(input => (input.nextElementSibling as HTMLElement).innerText.trim()));
+          places.add(await button(page, "Analyze").evaluate(b =>
+            Math.round(b.getBoundingClientRect().y - b.closest("section")!.getBoundingClientRect().y)));
+        }
+        if (places.size > 1) moved.push(`${width} px: ${[...places].join(", ")}`);
+      }
+      expect([...said], "one left, two left, and none").toHaveLength(3);
+      expect(moved, "the widths where the button moves, and its places").toEqual([]);
+    });
+
     test("the board editor: a press on Analyze before the engine turns the position down keeps the page", async ({ page }) => {
       await canHold(page);
       const field = await openEditorPage(page, site.at("/editor")), analyze = button(page, "Analyze");

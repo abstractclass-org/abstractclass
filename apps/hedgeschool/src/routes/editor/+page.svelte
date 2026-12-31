@@ -202,7 +202,12 @@
         <span class="flex flex-wrap items-center gap-2">
           <input id="edge-count" type="number" min="0" max={LAST_COUNT} value={pos.count} class={[FIELD, "w-20"]}
                  onchange={e => setCount(e.currentTarget)} />
-          <span class="text-muted">{mover.left ? `${mover.left} ${mover.left === 1 ? "edge" : "edges"} left in the turn` : "The game is over"}</span>
+          <!-- The words keep the room of the longest ones. Longer words can take a line of their own, and the buttons
+               would then move in a press that takes in the field's position -->
+          <span class="grid text-muted">
+            <span class="col-start-1 row-start-1">{mover.left ? `${mover.left} ${mover.left === 1 ? "edge" : "edges"} left in the turn` : "The game is over"}</span>
+            <span class="col-start-1 row-start-1 invisible" aria-hidden="true">2 edges left in the turn</span>
+          </span>
         </span>
         <span>To play</span>
         <span class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="To play">

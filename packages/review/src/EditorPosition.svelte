@@ -24,7 +24,11 @@
   // A player can click in the prerendered field, still empty, before this code runs. The first position then comes in
   // under the caret, and a paste would land behind it. So the field's text is selected once, as the page opens, and a
   // paste takes its place. No later write selects it: the caret stays after Enter.
-  let input: HTMLInputElement, analyze: HTMLButtonElement;
+  let input: HTMLInputElement, analyze: HTMLButtonElement, said: HTMLDivElement;
+  // The height that the two texts keep from the start of a press to its click. The press takes in the field's text, and
+  // the engine's reasons for the position before then go. On a page scrolled to its end, a shorter page would move the
+  // buttons down, away from the pointer, and the browser would send no click.
+  let room = $state(0);
   onMount(() => {
     if (input.value) return; // the player typed a text before this code ran (BoardEditor.open reads it)
     void tick().then(() => { if (document.activeElement === input) input.select(); });
@@ -32,7 +36,8 @@
 </script>
 
 <!-- A click or a letter anywhere else ends the wait of a press on Analyze -->
-<svelte:window onclick={e => { if (!analyze.contains(e.target as Node)) editor.stay(); }} oninput={editor.stay} />
+<svelte:window onclick={e => { room = 0; if (!analyze.contains(e.target as Node)) editor.stay(); }} oninput={editor.stay}
+               onpointerdown={() => { room = said.getBoundingClientRect().height; }} onpointercancel={() => { room = 0; }} />
 
 <div class="grid gap-1">
   <label for="position-text" class="text-sm">{@render children()}</label>
@@ -56,11 +61,13 @@
   {/each}
 </div>
 
-<!-- A new line for each text that does not read, also for the same reason: a screen reader says it again -->
-{#key editor.fieldError}
-  {#if editor.fieldError}
-    <p id="position-problem" class="text-xs error-quote" role="alert"><AlertText line={editor.fieldError.reason} /></p>
-  {/if}
-{/key}
+<div class="grid content-start gap-4" bind:this={said} style:min-height="{room}px">
+  <!-- A new line for each text that does not read, also for the same reason: a screen reader says it again -->
+  {#key editor.fieldError}
+    {#if editor.fieldError}
+      <p id="position-problem" class="text-xs error-quote" role="alert"><AlertText line={editor.fieldError.reason} /></p>
+    {/if}
+  {/key}
 
-<PositionCheckStatus {...status} failure={editor.broken ? engineLine("error", engine) : ""} children={reached} />
+  <PositionCheckStatus {...status} failure={editor.broken ? engineLine("error", engine) : ""} children={reached} />
+</div>

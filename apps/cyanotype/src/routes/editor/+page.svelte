@@ -137,8 +137,9 @@
   {:else}
     <!-- The board with both hands in its box: in a row above and below the field, or in a column on each side of a wide
          area. On a computer it takes the window's height under the header, and on a phone a fixed height, above the
-         panel. -->
-    <section class="h-[34rem] min-[961px]:h-[calc(100dvh-var(--site-header)-2rem)] min-[961px]:min-h-[30rem] min-w-0"
+         panel. A new position builds the board again. The browser must not scroll the page to follow its hexes as they
+         find their places (overflow-anchor): in a press, the buttons would leave the pointer. -->
+    <section class="[overflow-anchor:none] h-[34rem] min-[961px]:h-[calc(100dvh-var(--site-header)-2rem)] min-[961px]:min-h-[30rem] min-w-0"
              aria-label="The position being set up">
       {#key loads}
         <Board position={made} layers={{ candidates: false }} onedit={click} {chosen} onpaint={paint} onpaintend={paintEnd} {targets} />
@@ -176,7 +177,12 @@
                    made = withCount(made, e.currentTarget.valueAsNumber);
                    e.currentTarget.value = String(made.ply); // a number that the editor refuses goes back
                  }} />
-          <span class="text-muted">{mover.left ? `${mover.left} ${mover.left === 1 ? "move" : "moves"} left in the turn` : "The game is over"}</span>
+          <!-- The words keep the room of the longest ones. Longer words can take a line of their own, and the buttons
+               would then move in a press that takes in the field's position -->
+          <span class="grid text-muted">
+            <span class="col-start-1 row-start-1">{mover.left ? `${mover.left} ${mover.left === 1 ? "move" : "moves"} left in the turn` : "The game is over"}</span>
+            <span class="col-start-1 row-start-1 invisible" aria-hidden="true">2 moves left in the turn</span>
+          </span>
         </span>
         <span>To play</span>
         <span class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="To play">

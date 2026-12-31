@@ -342,6 +342,15 @@ engine does by itself.
       the player did not ask for last. A new position from the field or from a button leaves Analyze on until the
       engine's answer. The editors of Cyanotype and Mistak do the same (`wanted` in
       `packages/review/src/editor.svelte.ts`).
+    - **No button moves in a press.** A press on a button takes in the field's text. A button that then leaves the
+      pointer gets no click. Three things keep it in its place:
+      - The lines under the buttons keep their height from the start of a press to its click, on each site (`room` in
+        `packages/review/src/EditorPosition.svelte`). The engine's reasons for the position before go in the press,
+        and on a page scrolled to its end, a shorter page would move the buttons down.
+      - The words beside the count ("1 edge left in the turn") keep the room of the longest ones, on Hedge School and
+        on Cyanotype. Longer words can take a line of their own on a phone.
+      - Cyanotype builds its board again for each new position. The browser does not scroll the page to follow the
+        board's hexes (`overflow-anchor: none`).
     - **Standard start** and **Remove all edges** reset it. The field then shows the new position. A text in the field
       that did not read goes, with its reason, also when the board holds that position already.
 11. **An analysis file opens with its own network,** as a review file's game reviews with its own (design 09). The
