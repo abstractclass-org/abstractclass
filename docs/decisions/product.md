@@ -17917,16 +17917,20 @@ the field held a text that the page had not read yet. The order is in [design 21
   | Mistak | 36 | 68 | 183 at 390, 184 at 1280 |
 
 - **Now** the buttons stand right under the field, and the reason and the engine's answer stand under the buttons. No
-  button moves away in these presses, and the browser cases get the first click on Analyze and on Standard start.
-- **Not settled:** on Cyanotype and Mistak at 390 pixels, the script that measured the table saw no board open within
-  5 seconds of a press on Analyze, with the new order too (2 of 2 presses on each site). So its two lost clicks there
-  with the old order do not prove the cause alone. A probe with fresh pages opened the board in each of 4 presses on
-  each site. The script pressed on a page that it had opened again. Two cases of `review-error-lines.spec.ts` for each
-  site repeat its steps with the consent card declined, and with no wait for the button.
+  button moves away in these presses, and the browser cases get the first click on Analyze and on Standard start. For a
+  screen reader the reason is also the field's description, as the buttons stand between the two.
+- **The consent card took clicks at 390 pixels.** On Cyanotype and Mistak the script that measured the table saw no
+  board open there with the new order too (2 of 2 presses on each site). A second run on Cyanotype logged each mouse
+  event. The page that the script opened again stood scrolled, with Analyze at 578 pixels. The card covers the window
+  from 398 pixels down, so both presses landed on the card. After Decline, 2 of 2 presses opened the board. On Mistak
+  the same card stands at the same place, and the second run has not measured it. A player sees the card there, so the
+  site needs no change. The clicks on Analyze that these two sites lost at 390 pixels with the old order thus prove
+  nothing. The button's movement there is measured, and at 1280 pixels only the new order got the click.
 - **A press while Analyze is disabled opens nothing,** before this change and after it. The button is disabled until
   the engine has judged the position. Read in the code: on Cyanotype and Mistak each change of the position disables
   it until the next answer. So a new, correct position in the field and a press on Analyze at once can lose the click,
-  when the answer comes after the release. Hedge School's button follows the last answer until the next one comes.
+  when the answer comes after the release. Hedge School's button follows the last answer until the next one comes. One
+  case for each site holds the engine's answer, so that the press comes before it on each machine.
 - **No room is kept for the reason.** It takes up to 96 pixels (six lines on Cyanotype at 390 pixels, in the widest
   letters), and more in Linux's wider font. That much empty room is a hole in the panel, and it does not hold the
   engine's reasons.
