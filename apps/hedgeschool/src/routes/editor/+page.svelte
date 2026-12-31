@@ -60,11 +60,11 @@
       const { reply } = await engine.describe<DescribeReply>({ position, moves: [] });
       return { drawn: boardPosition(reply), check: reply.check ?? { possible: true, reasons: [] }, refused: "" };
     }, e => ({ drawn: editor.answer?.drawn ?? null, check: null, refused: errorText(e) })),
+    opens: answer => !!answer.check?.possible && mover.left > 0,
     analytics,
   });
   $effect(() => writeLocal(KEPT_RULE, String(rule)));
   const check = $derived(editor.answer?.check ?? null);
-  const analyzable = $derived(!!check?.possible && mover.left > 0);
 
   // The board shows the turn's edges as it shows invincible ones: in the editor, a mark is a mark. Until the engine has
   // drawn a board, a position that it refuses shows as it is made (madeBoard): the panel then gives the reason, and the
@@ -226,7 +226,7 @@
         a count, the count stays the same when you draw edges. The scores change only when you type them. The engine uses
         this edge count and these scores. If they are not correct, the numbers from the engine are not correct.</p>
 
-      <EditorPosition {editor} refused={editor.answer?.refused ?? ""} {check} places="edges" {analyzable} over={!mover.left}
+      <EditorPosition {editor} refused={editor.answer?.refused ?? ""} {check} places="edges" over={!mover.left}
                       buttons={[["Standard start", () => load(readPosition(STANDARD_START))],
                                 ["Remove all edges", () => load({ ...made, edges: [] }, rule)]]}>
         Position, in the <a href="/notation" target="_blank" rel="noopener noreferrer">notation</a>

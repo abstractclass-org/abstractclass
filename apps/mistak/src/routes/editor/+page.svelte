@@ -49,11 +49,11 @@
       return null;
     },
     ask: (engine, position) => startChecked(rulesBy(engine), position),
+    opens: ({ reply }) => !!reply?.check?.possible && !reply.outcome,
     analytics,
   });
   const read = $derived(editor.reading ? null : editor.answer);
   const reply = $derived(read?.reply ?? null);
-  const analyzable = $derived(!!reply?.check?.possible && !reply.outcome);
   // The squares that the reasons name, each once: two reasons can name one square
   const named = $derived([...new Set(reply?.check?.reasons.flatMap(r => r.squares ?? []))].map(n => squareOf(made.size, n)));
   const other = (p: 1 | 2): 1 | 2 => (p === 1 ? 2 : 1);
@@ -168,7 +168,7 @@
 
       <EditorPosition {editor} engine={ENGINE_NAME} reading={!read}
                       refused={read?.refused == null ? "" : errorSentence(read.refused)}
-                      check={reply?.check ?? null} places="squares" {analyzable} over={!!reply?.outcome}
+                      check={reply?.check ?? null} places="squares" over={!!reply?.outcome}
                       buttons={[["Standard start", () => load(emptyPosition(made.size))],
                                 ["Remove all pieces", () => load(removeAll(made))]]}>
         Position, in <a href="/notation" target="_blank" rel="noopener noreferrer">TPS</a>

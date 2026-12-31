@@ -83,6 +83,7 @@ export class EditorTestPage {
           this.asked.push(n);
           return new Promise((answer, fail) => { this.answers.push(answer); this.failures.push(fail); });
         },
+        opens: answer => !answer.startsWith("no game"),
         analytics: {
           startAnalytics: () => { this.log.push(`analytics, address "${location.hash}"`); },
           track: name => { this.log.push(name); },
@@ -97,6 +98,8 @@ export class EditorTestPage {
   }
   /** The engine's worker, or null before the page makes it. */
   get worker() { return worker; }
+  /** Types a text in the field, which the page reads as the field loses the focus. */
+  async type(text: string) { this.editor.field = text; this.editor.readField(); await settle(); }
   /** Ends the engine's start: it works, or its worker fails. */
   async started(failure?: string) {
     await settle();

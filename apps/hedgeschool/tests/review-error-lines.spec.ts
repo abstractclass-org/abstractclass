@@ -5,9 +5,9 @@
 // text again gives a new line, and so does a second text in the board editor's field that fails for the same reason.
 // That line is the field's description, and it moves no button of the editor, so the first click on a button counts.
 // Analyze with such a text keeps the player on the editor, in the field. A press on Analyze before the engine has
-// judged the position opens nothing. A line about a click on the board, above the buttons, goes as the player
-// types: no press meets it. The Import dialog's line is in import-dialog-problem.spec.ts. Cyanotype's cases skip when
-// CYANOTYPE_BASE_URL gives no preview, and Mistak's when MISTAK_BASE_URL gives none. Run:
+// judged the position opens the board at its answer. A line about a click on the board, above the buttons, goes as the
+// player types: no press meets it. The Import dialog's line is in import-dialog-problem.spec.ts. Cyanotype's cases skip
+// when CYANOTYPE_BASE_URL gives no preview, and Mistak's when MISTAK_BASE_URL gives none. Run:
 // npx playwright test tests/review-error-lines.spec.ts --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and
 // MISTAK_BASE_URL.
 import { readFileSync } from "node:fs";
@@ -63,9 +63,26 @@ const HINT: Record<(typeof SITES)[number]["name"], (page: Page, field: Locator) 
 
 /** A page that holds each request to the engine once `held` is there. A call of one of `held` sends its request. */
 type Holds = { held?: (() => void)[] };
+/** Before the page opens: makes it one that can hold the engine's requests. */
+const canHold = (page: Page) => answerRequests(page, () => (m, send) => {
+  const { held } = window as Holds;
+  if (m.request?.action !== "describe" || !held) return;
+  held.push(send);
+  return "held";
+}, null);
+const hold = (page: Page) => page.evaluate(() => { (window as Holds).held = []; });
+/** Lets the requests go, once there are `count`, and holds none after them. */
+const letGo = async (page: Page, count: number) => {
+  await page.waitForFunction(count => (window as Holds).held!.length >= count, count, { timeout: 60_000 });
+  await page.evaluate(() => {
+    const { held } = window as Holds;
+    delete (window as Holds).held;
+    held!.forEach(send => send());
+  });
+};
 
 /** The board editor's button with this name. */
-const button = (page: Page, name: "Analyze" | "Standard start") => page.getByRole("button", { name, exact: true });
+const button = (page: Page, name: "Analyze" | "Copy" | "Standard start") => page.getByRole("button", { name, exact: true });
 
 for (const site of SITES) {
   test.describe(site.name, () => {
@@ -182,25 +199,44 @@ for (const site of SITES) {
     });
 
     // The page holds the engine's answer until the test lets it go, so the press comes before it on each machine
-    test("the board editor: a press on Analyze before the engine's answer opens nothing, the next one counts", async ({ page }) => {
-      await answerRequests(page, () => (m, send) => {
-        const { held } = window as Holds;
-        if (m.request?.action !== "describe" || !held) return;
-        held.push(send);
-        return "held";
-      }, null);
-      const field = await openEditorPage(page, site.at("/editor")), position = await field.inputValue();
-      const analyze = button(page, "Analyze");
-      await field.fill(TURNED_DOWN[site.name]);
+    test("the board editor: a new position, then a press on Analyze before the engine's answer opens the board", async ({ page }) => {
+      await canHold(page);
+      const field = await openEditorPage(page, site.at("/editor")), analyze = button(page, "Analyze");
+      await field.fill(TURNED_DOWN[site.name]); // Analyze is off here
       await field.press("Enter");
       await expect(turnedDown(page)).toBeVisible({ timeout: 60_000 });
-      await page.evaluate(() => { (window as Holds).held = []; });
-      await button(page, "Standard start").click();
-      await expect(field).toHaveValue(position);
       await expect(analyze).toBeDisabled();
-      await analyze.click({ delay: 100, force: true }); // force: Playwright would wait for the button
-      await page.evaluate(() => (window as Holds).held!.forEach(letGo => letGo()));
+      await hold(page);
+      await field.fill(OTHER[site.name]);
+      await analyze.click({ delay: 100 });
+      await Promise.all([opensWith(page, OTHER[site.name]), letGo(page, 1)]);
+    });
+
+    test("the board editor: a press on Analyze before the engine turns the position down keeps the page", async ({ page }) => {
+      await canHold(page);
+      const field = await openEditorPage(page, site.at("/editor")), analyze = button(page, "Analyze");
       await expect(analyze).toBeEnabled({ timeout: 60_000 });
+      await hold(page);
+      await field.fill(TURNED_DOWN[site.name]);
+      await analyze.click({ delay: 100 });
+      await letGo(page, 1);
+      await expect(turnedDown(page)).toBeVisible({ timeout: 60_000 });
+      await expect(analyze).toBeDisabled();
+      await expect(field).toHaveValue(TURNED_DOWN[site.name]);
+    });
+
+    test("the board editor: another button ends the wait of a press on Analyze", async ({ page }) => {
+      await canHold(page);
+      const field = await openEditorPage(page, site.at("/editor")), position = await field.inputValue();
+      const analyze = button(page, "Analyze");
+      await expect(analyze).toBeEnabled({ timeout: 60_000 });
+      await hold(page);
+      await field.fill(OTHER[site.name]);
+      await analyze.click({ delay: 100 });
+      await button(page, "Copy").click(); // the position stays, and the player asked for no board last
+      await letGo(page, 1);
+      await expect(analyze).toBeEnabled({ timeout: 60_000 });
+      await button(page, "Standard start").click();
       await Promise.all([opensWith(page, position), analyze.click()]);
     });
 

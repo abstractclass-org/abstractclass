@@ -18130,3 +18130,14 @@ item 10.
 - **The line about a click on the board** (such as "Click a cell in a hand first.") stands above the buttons. A text
   that read took it away, so in a press the buttons moved up. Now the line goes with the first letter that the player
   types or pastes in the panel, before any press. The field then moves up once, while the player types.
+- **A press on Analyze right after a new position** could do nothing: the button was off until the engine's answer (on
+  Cyanotype and Mistak after each change, on Hedge School after a position that was turned down). On Hedge School after
+  a good position, the press opened the board before the engine had judged the new one. Now the press waits for the
+  answer, and the board opens when a game reaches the position.
+  - Measured on the old code, in headless Chromium 153 on a development server, 20 presses of 100 ms by the mouse on
+    each site: the engine answered 15 to 19 ms after the change on Hedge School, 16 to 49 ms on Cyanotype and 6 to 21 ms
+    on Mistak. So the answer came inside each press, and all 60 opened the board.
+  - A tap on a phone sends the button's down, up and click at once, after the finger. So the answer came too late: the
+    first tap opened nothing in 15 of 15 on Cyanotype and on Mistak, and in 5 of 5 on Hedge School after a position that
+    was turned down. The second tap opened the board each time.
+  - The wait is far below 300 ms, so the page shows no sign of it.

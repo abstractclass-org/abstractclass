@@ -336,6 +336,12 @@ engine does by itself.
       the last position that read does not open: the player asked for the position in the field. So Analyze takes a
       press while the field holds such a text, or a text that the page has not read, also when the engine turned down
       the position before it. The editors of Cyanotype and Mistak do the same.
+    - **Analyze right after a new position** waits for the engine's answer. The board opens at the answer when a game
+      reaches the position. If not, the page stays and shows the engine's reasons. What the player does next ends the
+      wait: a change of the position, a letter in a field, or a click on anything but Analyze. So no board opens that
+      the player did not ask for last. A new position from the field or from a button leaves Analyze on until the
+      engine's answer. The editors of Cyanotype and Mistak do the same (`wanted` in
+      `packages/review/src/editor.svelte.ts`).
     - **Standard start** and **Remove all edges** reset it. The field then shows the new position. A text in the field
       that did not read goes, with its reason, also when the board holds that position already.
 11. **An analysis file opens with its own network,** as a review file's game reviews with its own (design 09). The

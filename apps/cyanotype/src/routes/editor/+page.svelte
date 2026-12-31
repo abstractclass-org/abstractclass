@@ -48,10 +48,10 @@
       try { load(readPosition(text)); return null; } catch (e) { return errorText(e); }
     },
     ask: (engine, position) => startChecked(rulesBy(engine), position),
+    opens: answer => !!answer.check?.possible && mover.left > 0,
     analytics,
   });
   const read = $derived(editor.reading ? null : editor.answer);
-  const analyzable = $derived(!!read?.check?.possible && mover.left > 0);
   // The hexes that the reasons name, each once: two reasons can name one hex
   const targets = $derived([...new Set(read?.check?.reasons.flatMap(r => r.hexes))].map(parseHex));
   const other = (p: Player): Player => (p ? 0 : 1);
@@ -202,7 +202,7 @@
 
       <EditorPosition {editor} engine={ENGINE_NAME} reading={!read}
                       refused={read?.refused == null ? "" : errorSentence(read.refused)}
-                      check={read?.check ?? null} places="hexes" {analyzable} over={!mover.left}
+                      check={read?.check ?? null} places="hexes" over={!mover.left}
                       buttons={[["Standard start", () => load(readPosition(STANDARD_START))],
                                 ["Remove all cells", () => load(removeAllCells(made))]]}>
         Position, in the <a href="/notation" target="_blank" rel="noopener noreferrer">notation</a>

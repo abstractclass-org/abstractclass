@@ -1,7 +1,8 @@
 // Checks the board editor's shell (editor.svelte.ts, BoardEditor), which the three sites' editors share: which position
 // it opens with, that the position leaves the address before the analytics start, that a link opened over the page
 // loads it again, that only the engine's latest answer counts, that the engine's arrival leaves a refused text's reason
-// in the field, that a button's position takes both away, that an engine that does not start, or that fails after its
+// in the field, that a button's position takes both away, what a press on Analyze does before the engine has answered on
+// the position and with a text that does not read, that an engine that does not start, or that fails after its
 // start, makes one report, and that a page left ends its worker and reports nothing. The pages in the browser: Hedge
 // School's tests/editor-refused.spec.ts, engine-failure.spec.ts, back-address.spec.ts, editor-panel.spec.ts,
 // editor-typed-early.spec.ts, cyanotype-editor.spec.ts and mistak-editor.spec.ts. Run: npm test.
@@ -147,7 +148,7 @@ test("a later text that reads takes a reason away at once, also when the board h
   assert.deepEqual([editor.field, editor.fieldError], ["start", null]);
 });
 
-test("Copy takes the position, not the field's text", async t => {
+test("Copy and Analyze take the position, not the field's text", async t => {
   const page = open(t), { editor } = page;
   editor.field = "no word";
   page.log.length = 0;
@@ -159,21 +160,134 @@ test("Copy takes the position, not the field's text", async t => {
   assert.deepEqual(page.log, ["copy start"]);
 });
 
-test("Analyze opens the board from the position, but not while the field holds a text that does not read", async t => {
-  const page = open(t), { editor } = page, opened = () => page.log.filter(l => /^(open |editor_analyze)/.test(l));
+/** The boards that a page opened, each by its position. */
+const boards = (page: InstanceType<typeof EditorTestPage>) =>
+  page.log.filter(l => l.startsWith("open ")).map(l => new URLSearchParams(l.split("#")[1]).get("position"));
+
+test("Analyze opens the board from a position that the engine lets it open from, and counts it", async t => {
+  const page = open(t), { editor } = page;
+  await page.started();
+  assert.equal(editor.pressable, false, "no answer yet");
+  await page.answer(0, "on start");
+  assert.equal(editor.pressable, true);
   page.log.length = 0;
-  assert.equal(editor.unread, false);
-  editor.field = "no word";
-  assert.equal(editor.unread, true, "the page has not read it: the press leads to the reason");
+  assert.equal(editor.analyze(), true);
+  assert.deepEqual(page.log, ["editor_analyze", "open https://site.test/analysis#position=start&via=editor"]);
+  await page.set("one");
+  await page.answer(1, "no game reaches it");
+  assert.equal(editor.pressable, false);
+  editor.analyze();
+  assert.deepEqual(boards(page), ["start"]);
+});
+
+test("Analyze with a text that does not read opens nothing, and says that the field needs the player", async t => {
+  const page = open(t), { editor } = page;
+  await page.started();
+  await page.answer(0, "on start");
+  await page.type("no word");
+  assert.equal(editor.pressable, true, "the press leads to the reason");
+  assert.equal(editor.analyze(), false);
+  assert.deepEqual([boards(page), editor.field, editor.fieldError?.reason], [[], "no word", "not a word: no word"]);
+  editor.press(() => { page.word = "start"; });
+  assert.equal(editor.analyze(), true);
+  assert.deepEqual(boards(page), ["start"], "a button's position takes the text away");
+});
+
+test("Analyze reads a text that the page has not read yet", async t => {
+  const page = open(t), { editor } = page;
+  await page.started();
+  await page.answer(0, "on start");
+  editor.field = "no word"; // no change event: an extension wrote it
+  assert.equal(editor.analyze(), false);
+  assert.equal(editor.fieldError?.reason, "not a word: no word");
+  editor.field = "typed";
+  assert.equal(editor.analyze(), true);
+  await settle();
+  await page.answer(1, "on typed");
+  assert.deepEqual(boards(page), ["typed"]);
+});
+
+test("Analyze right after a new position waits for the engine's answer, and then opens the board", async t => {
+  const page = open(t), { editor } = page;
+  await page.started();
+  await page.answer(0, "no game reaches it");
+  assert.equal(editor.pressable, false);
+  editor.field = "typed";
+  assert.equal(editor.pressable, true, "the engine has not judged this text");
   editor.readField();
   await settle();
-  assert.equal(editor.unread, true);
-  assert.equal(editor.analyze(), false, "the page stays, and the field needs the player");
-  assert.deepEqual([opened(), editor.field, editor.fieldError?.reason], [[], "no word", "not a word: no word"]);
-  editor.press(() => { page.word = "start"; }); // a button's position takes the text away
-  assert.equal(editor.unread, false);
-  assert.equal(editor.analyze(), true);
-  assert.deepEqual(opened(), ["editor_analyze", "open https://site.test/analysis#position=start&via=editor"]);
+  assert.equal(editor.pressable, true, "also once the page has read it");
+  editor.analyze();
+  assert.deepEqual([boards(page), editor.waiting], [[], true]);
+  await page.answer(1, "on typed");
+  assert.deepEqual([boards(page), editor.waiting], [["typed"], false]);
+});
+
+test("Analyze before the engine's start waits for its first answer", async t => {
+  const page = open(t), { editor } = page;
+  await page.type("typed");
+  editor.analyze();
+  await page.started();
+  assert.equal(editor.waiting, true);
+  await page.answer(0, "on typed");
+  assert.deepEqual(boards(page), ["typed"]);
+});
+
+test("Analyze that waits opens nothing when no game reaches the position, or when the engine fails on it", async t => {
+  const page = open(t), { editor } = page;
+  await page.started();
+  await page.answer(0, "on start");
+  await page.type("one");
+  editor.analyze();
+  await page.answer(1, "no game reaches it");
+  assert.deepEqual([boards(page), editor.waiting, editor.pressable, editor.answer], [[], false, false, "no game reaches it"]);
+  await page.type("two");
+  editor.analyze();
+  await page.fail(2, "out of memory");
+  assert.deepEqual([boards(page), editor.waiting, editor.pressable, editor.broken], [[], false, false, true]);
+  await page.type("three"); // the engine answers again, and the press before its failure is over
+  await page.answer(3, "on three");
+  assert.deepEqual([boards(page), editor.pressable], [[], true]);
+});
+
+test("what the player does next ends the wait of Analyze: no board opens that they did not ask for last", async t => {
+  const page = open(t), { editor } = page;
+  await page.started();
+  await page.answer(0, "on start");
+  const waits = async (word: string) => { await page.type(word); editor.analyze(); assert.equal(editor.waiting, true); };
+  await waits("one");
+  await page.set("two"); // an edit of the board
+  assert.equal(editor.waiting, false);
+  await page.answer(1, "on one");
+  await page.answer(2, "on two");
+  await waits("three");
+  editor.press(() => { page.word = "three"; }); // a button that sets up the position of the board
+  assert.equal(editor.waiting, false);
+  await page.answer(3, "on three");
+  await waits("four");
+  editor.stay(); // a click elsewhere, or a letter in a field
+  assert.equal(editor.waiting, false);
+  await page.answer(4, "on four");
+  await waits("five");
+  page.drag = true;
+  await settle();
+  assert.equal(editor.waiting, false);
+  page.drag = false;
+  await settle();
+  await page.answer(5, "on five");
+  await page.answer(6, "on five");
+  await waits("six");
+  page.leave();
+  await page.answer(7, "on six");
+  assert.deepEqual(boards(page), []);
+});
+
+test("a text that reads as the position of the board leaves Analyze as the engine's answer has it", async t => {
+  const page = open(t), { editor } = page;
+  await page.started();
+  await page.answer(0, "no game reaches it");
+  await page.type("start");
+  assert.deepEqual([editor.pressable, page.asked], [false, ["start"]]);
 });
 
 test("an engine that does not start shows it, and makes one report", async t => {

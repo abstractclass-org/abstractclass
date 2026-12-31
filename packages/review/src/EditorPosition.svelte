@@ -16,21 +16,23 @@
   import { engineLine } from "@abstractclass/site/engineLines.ts";
   import type { BoardEditor } from "./editor.svelte.ts";
   import PositionCheckStatus from "./PositionCheckStatus.svelte";
-  let { editor, children, analyzable, over, buttons, reached, engine, ...status }:
+  let { editor, children, over, buttons, reached, engine, ...status }:
     { editor: BoardEditor<unknown>; engine?: string;
-      children: Snippet; analyzable: boolean; over: boolean; buttons: [string, () => void][]; reached?: Snippet }
+      children: Snippet; over: boolean; buttons: [string, () => void][]; reached?: Snippet }
     & Omit<ComponentProps<typeof PositionCheckStatus>, "children" | "failure"> = $props();
 
   // A player can click in the prerendered field, still empty, before this code runs. The first position then comes in
   // under the caret, and a paste would land behind it. So the field's text is selected once, as the page opens, and a
   // paste takes its place. No later write selects it: the caret stays after Enter.
-  let input: HTMLInputElement;
-  const on = $derived(analyzable || editor.unread); // Analyze takes a press
+  let input: HTMLInputElement, analyze: HTMLButtonElement;
   onMount(() => {
     if (input.value) return; // the player typed a text before this code ran (BoardEditor.open reads it)
     void tick().then(() => { if (document.activeElement === input) input.select(); });
   });
 </script>
+
+<!-- A click or a letter anywhere else ends the wait of a press on Analyze -->
+<svelte:window onclick={e => { if (!analyze.contains(e.target as Node)) editor.stay(); }} oninput={editor.stay} />
 
 <div class="grid gap-1">
   <label for="position-text" class="text-sm">{@render children()}</label>
@@ -46,8 +48,9 @@
 </div>
 
 <div class="flex flex-wrap items-center gap-2">
-  <button type="button" class="btn-primary" disabled={!on} onclick={() => { if (!editor.analyze()) input.focus(); }}
-          title={on ? "Open the Analysis board from this position" : over ? "The game is over at this position" : "Analyze a position that a game can reach"}>Analyze</button>
+  <button type="button" class="btn-primary" bind:this={analyze} disabled={!editor.pressable}
+          onclick={() => { if (!editor.analyze()) input.focus(); }}
+          title={editor.pressable ? "Open the Analysis board from this position" : over ? "The game is over at this position" : "Analyze a position that a game can reach"}>Analyze</button>
   {#each buttons as [name, onclick] (name)}
     <button type="button" class="text-sm" onclick={() => editor.press(onclick)}>{name}</button>
   {/each}

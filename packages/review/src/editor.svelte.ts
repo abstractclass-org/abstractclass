@@ -5,7 +5,7 @@
 // (EditorSite), and the page's text, board, tools and numbers. EditorPosition.svelte shows the field, Analyze and
 // the engine's answer, and EditorKeys.svelte the keys and clicks.
 // Make it as the page's component starts: it starts effects.
-import { onDestroy, onMount, tick } from "svelte";
+import { onDestroy, onMount, tick, untrack } from "svelte";
 import { EngineWorker, loadManifest, moduleOf } from "@abstractclass/engine/client.ts";
 import type { Analytics } from "@abstractclass/site/analytics.svelte.ts";
 import { assignPage, openLinked } from "@abstractclass/site/tabPage.svelte.ts";
@@ -22,6 +22,9 @@ export interface EditorSite<A> {
   /** The engine's answer on a position. Its refusal is an answer too. A failure of the engine throws
    *  (@abstractclass/engine's startCheck.ts, answered). */
   ask(engine: EngineWorker, notation: string): Promise<A>;
+  /** Whether the Analysis board opens from the latest position, by the engine's answer on it: a game reaches it, and is
+   *  not over. */
+  opens(answer: A): boolean;
   analytics: Pick<Analytics, "startAnalytics" | "track" | "engineError">;
 }
 
@@ -45,9 +48,17 @@ export class BoardEditor<A> {
   private left = false;
   private position = ""; // the latest one that counts, which the browser keeps: Copy and Analyze take it
   private taken = $state(""); // the field's text that the page has read last, or has written there
-  /** The field holds a text that the page has not read, or that does not read. Analyze takes a press then, whatever the
-   *  engine said of the position before: the press leads to the reason. */
-  readonly unread = $derived(this.fieldError !== null || this.field !== this.taken);
+  private judged: string | null = null; // the latest position, once the engine has answered or failed on it
+  /** The engine's latest answer lets the board open. A new position from the field or from a button counts as one that
+   *  does until the engine's answer on it, so that a press on Analyze in between is not lost. */
+  private opens = $state(false);
+  /** Analyze was pressed before the engine's answer on this position, which then opens the board or not (null: no press
+   *  waits). What the player does next ends the wait: no board opens that they did not ask for last. */
+  private wanted = $state.raw<string | null>(null);
+  readonly waiting = $derived(this.wanted !== null);
+  /** Whether Analyze takes a press. It also takes one on a text that the page has not read, or that does not read: the
+   *  press then leads to the reason. */
+  readonly pressable = $derived(this.opens || this.fieldError !== null || this.field !== this.taken);
 
   constructor(private readonly site: EditorSite<A>) {
     onMount(() => this.open()); // before the effects below, which write the field and the browser's copy
@@ -68,15 +79,19 @@ export class BoardEditor<A> {
       const n = site.notation();
       let latest = true;
       this.reading = true;
+      this.judged = null;
+      if (untrack(() => this.wanted) !== n) this.stay(); // an edit of the board. The engine's arrival changes nothing
       if (n !== null && this.engine) void site.ask(this.engine, n).then(answer => {
         if (!latest) return;
         this.answer = answer;
         this.reading = this.broken = false;
+        this.judge(n, site.opens(answer));
       }, e => {
         if (this.left) return; // the page ended its engine as it went, which is no failure (design 17)
         if (latest) {
           this.broken = true;
           this.answer = null;
+          this.judge(n, false);
         }
         if (this.reported) return;
         this.reported = true;
@@ -84,6 +99,15 @@ export class BoardEditor<A> {
       });
       return () => { latest = false; };
     });
+  }
+
+  /** The engine has judged the latest position `n`: a press on Analyze that waited for it opens the board, or ends. */
+  private judge(n: string, opens: boolean) {
+    this.judged = n;
+    this.opens = opens;
+    const pressed = this.waiting;
+    this.stay();
+    if (pressed && opens) this.openBoard();
   }
 
   /** The field shows the position, with no reason, and the browser keeps it. */
@@ -130,15 +154,24 @@ export class BoardEditor<A> {
   /** Enter in the field, or its change: sets up its position, or shows why it does not read. No flushSync here:
    *  Chromium sends the change also while an update takes an edited field out of the page. */
   readField = () => {
-    const reason = this.site.read(this.field, "typed");
+    const before = this.site.notation(), reason = this.site.read(this.field, "typed");
     this.taken = this.field;
-    this.fieldError = reason ? { reason } : null;
+    if (reason) this.fieldError = { reason };
+    else this.newPosition(before);
   };
 
   /** A button that sets up a position by `set`. The field shows that position, also when the board holds it already:
    *  the effect above does not run then, and a text that did not read would stay with its reason. */
   press(set: () => void) {
+    const before = this.site.notation();
     set();
+    this.newPosition(before);
+  }
+
+  /** The field or a button has set up a position, over `before`. */
+  private newPosition(before: string | null) {
+    if (this.site.notation() !== before) this.opens = true; // until the engine's answer
+    this.stay();
     this.showPosition();
   }
 
@@ -148,12 +181,21 @@ export class BoardEditor<A> {
     setTimeout(() => (this.copied = false), 2000);
   };
 
-  /** Opens the Analysis board from the position. False: the field's text does not read, so the page stays, and the
-   *  player has to correct the text. */
+  /** Analyze: opens the Analysis board from the position, once the engine has said that it opens. False: the field's
+   *  text does not read, so the page stays, and the player has to correct the text. */
   analyze(): boolean {
+    if (this.field !== this.taken) this.readField(); // a text that came with no change event
     if (this.fieldError) return false;
+    if (this.judged !== this.position) this.wanted = this.position;
+    else if (this.opens) this.openBoard();
+    return true;
+  }
+
+  /** Ends the wait of a press on Analyze: the player did something else. */
+  stay = () => { this.wanted = null; };
+
+  private openBoard() {
     this.site.analytics.track("editor_analyze");
     assignPage(`/analysis#${new URLSearchParams({ position: this.position, via: "editor" })}`);
-    return true;
   }
 }

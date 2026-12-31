@@ -451,13 +451,14 @@ edit in the same commit), so their changes still apply.
     text that a player follows, in strict Simplified Technical English, so it has Cyanotype's words: "a game that you
     import", "when the engine finds it" and "a network that this site no longer has". A game of one move gets the
     singular ("1 edge"). The review package also holds the board editor's shell (`BoardEditor` in `editor.svelte.ts`,
-    with `EditorPosition.svelte` and `EditorKeys.svelte`), which was a copy in each site before. A site gives it five
+    with `EditorPosition.svelte` and `EditorKeys.svelte`), which was a copy in each site before. A site gives it six
     things: the browser's key, the notation of the position being made, its reader of a text, its question to the
-    engine and its analytics. The board, the tools, the numbers and the help stay in the site's page. The shell keeps
-    the engine's last answer while the engine reads the next position, and says that it reads (`reading`). It also
-    catches an engine that fails there: it drops that answer, sends one report, and says so (`broken`, design 21,
-    item 10). Hedge School's page shows the last answer until the next one comes. The other two say that the engine
-    reads the position. Hedge School's partner code (design 18) moved into the
+    engine, whether the Analysis board opens from an answer, and its analytics. The board, the tools, the numbers and
+    the help stay in the site's page. The shell keeps the engine's last answer while the engine reads the next
+    position, and says that it reads (`reading`). It also catches an engine that fails there: it drops that answer,
+    sends one report, and says so (`broken`, design 21, item 10). Hedge School's page shows the last answer until the
+    next one comes. The other two say that the engine reads the position. Hedge School's partner code (design 18) moved
+    into the
     packages before Cyanotype uses it (abscls-8tl1.74, design 33, "Partner sites"). The import package's
     `partners.ts` holds the partners' checks, the window messages and the receiving of a kept review. The analysis
     package's `games.ts` holds the stored game's partner. `exports.ts`'s `reviewExports` holds the Export menu's
