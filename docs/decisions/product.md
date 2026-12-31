@@ -18007,6 +18007,11 @@ part in [design 11](../design/11-early-access.md), "Buttons in the history lists
 - **The ID cell, and not the Review cell:** the Review cell is the closest in meaning, but the player must scroll
   sideways to see it, at 1,280 pixels too. The ID column always shows. Its cost: with the button it is 116 pixels wide
   in place of 82 for a number of six digits, which is 116 of the 306 pixels of the box in a window of 320.
+- **The built userscript on the real list,** one load, two pages of 50 games each. Each of the 81 games that Mistak
+  takes had its button, and the 19 others had none (16 with the double black stack opening, and 3 on 8 × 8). Each
+  button was 44 by 44 pixels, in its row, and right of the number. Rows stayed 53 to 54 pixels high. A click on each
+  page opened the import address with the row's number. After the second click, no row was marked. After the script's
+  start, only playtak's own request for the next page went out. The bookmarklet was not tried there.
 - **A row that Mistak refuses has no button,** as far as the row tells: another size, the name of an opening, another
   number of pieces, or no result. A button that always leads to a refusal helps no one.
 - **A tool's address can hold the game's number** (`#tool=...&playtak=<number>`). `readImportHash` gave no number for a
