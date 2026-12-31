@@ -1,27 +1,34 @@
 // The name slot of the candidates table (ReviewView.svelte, measureNames, `--name-em`; design 06, item 12) through a
-// review whose results come one at a time, on Hedge School and Mistak (Cyanotype's names are glyphs, which fitNames
-// measures). The review's searches are answered from the stored results of the test game (replay-results.ts), so
-// nothing searches. A page script sees each probe of measureNames (a hidden column of spans in the table's box) with a
-// MutationObserver, and keeps its names.
+// review whose results come one at a time, on Hedge School, Mistak and Cyanotype. Cyanotype's names are in their text
+// form here (its display setting `notation`): in glyphs, its default, measureNames measures nothing, and fitNames
+// measures the names. The review's searches are answered from the stored results of the test game (replay-results.ts),
+// so nothing searches. A page script sees each probe of measureNames (a hidden column of spans in the table's box) with
+// a MutationObserver, and keeps its names.
 // - Each probe holds only names that the view has not measured since its last full measure, so a result with only
 //   known names makes no probe, and neither does the load of a font that the table's font does not name (Fira Code, as
 //   the page starts). After each probe the page script makes a full measure, as the load of a font of the table's does
 //   (loadFont): the names that it holds were all measured before, and nameEm before it is the widest of every name,
-//   measured again in the page (the cached nameEm against a fresh one). The slot grows with a new name.
+//   measured again in the page (the cached nameEm against a fresh one). The slot grows with a new name, on Hedge
+//   School and Mistak: the first result of Cyanotype's game has its widest name, so there the later names, which are
+//   narrower, leave the slot as it is.
 // - With the review done: a measure with only known names (the box shown again, another font's load) makes no probe,
 //   and a load of the table's font and a zoom (devicePixelRatio) make the view measure every name again, also when they
 //   come while the box has no width (a name is known only after a measure that ran).
 // A full measure (a load of the table's font, a new font or size of the table, a zoom) starts the names that the view
 // knows again. Run it in the system's font and in CI's (HS_TEST_FONTS, page-log.ts). MISTAK_NAMES_GAME=<a PTN
 // file>,<its results as the measure script's capture case keeps them> adds a case: a review of that game of Mistak's.
-// Run: npx playwright test tests/review-names.spec.ts --project=chromium, with BASE_URL and MISTAK_BASE_URL.
+// Run: npx playwright test tests/review-names.spec.ts --project=chromium, with BASE_URL, MISTAK_BASE_URL
+// and CYANOTYPE_BASE_URL.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
 import { STORES } from "../../../packages/storage/src/db.ts";
 import { ENGINE_KEY } from "../src/lib/keys.ts";
 import { edgeName } from "../src/lib/engine/notation.ts";
+import { moveName } from "../../cyanotype/src/lib/game/notation.ts";
+import { DISPLAY_KEY as CYANOTYPE_DISPLAY_KEY, ENGINE_KEY as CYANOTYPE_ENGINE_KEY }
+  from "../../cyanotype/src/lib/site.ts";
 import { ENGINE_KEY as TAK_ENGINE_KEY } from "../../mistak/src/lib/site.ts";
-import { LITE, putResults } from "./cyanotype-review.ts";
+import { CYANOTYPE, LITE, noReview, putResults, readStored, testRecord } from "./cyanotype-review.ts";
 import { MISTAK, NO_MISTAK, TEST_GAME, atMistak, readMistakReview } from "./mistak-review.ts";
 import { ownResults, replay, replies, type Names } from "./replay-results.ts";
 import { FIXTURE } from "./win-review.ts";
@@ -29,7 +36,11 @@ import { FIXTURE } from "./win-review.ts";
 interface Game { record: string; results: [string, unknown][] }
 /** A site's game: its label, and its record and results, read when a case runs (Mistak's need its repository). */
 interface Games { label: string; load: () => Game }
-interface Site { name: string; url: (path: string) => string; engineKey: string; names: Names; games: Games[] }
+/** A site: `kept`, what the page's local storage takes beside the engine's settings, each key with its value. `grows`:
+ *  whether a later result has a wider name than the first ones, in every font. `skip`: why its cases cannot run here,
+ *  or "" when they can. */
+interface Site { name: string; url: (path: string) => string; engineKey: string; kept?: Record<string, object>;
+  names: Names; games: Games[]; grows: boolean; skip: (page: Page) => string | Promise<string> }
 
 const hedgeGame = (): Game => {
   const file = JSON.parse(readFileSync(FIXTURE, "utf8"));
@@ -44,9 +55,15 @@ const takGames: Games[] = [
 ];
 const SITES: Site[] = [
   { name: "Hedge School", url: path => path, engineKey: ENGINE_KEY, names: { moveName: edgeName, view: false },
-    games: [{ label: "the test game", load: hedgeGame }] },
+    games: [{ label: "the test game", load: hedgeGame }], grows: true, skip: () => "" },
   { name: "Mistak", url: atMistak, engineKey: TAK_ENGINE_KEY, names: { moveName: (m: string) => m, view: false },
-    games: takGames },
+    games: takGames, grows: true, skip: () => (MISTAK ? "" : NO_MISTAK) },
+  // The review searches the opening position first, and its result has the game's widest name (1:-1,1>2:-2,3). A later
+  // name is wider only in a font whose digits differ in width (Segoe UI's, not DejaVu Sans', CI's on Linux).
+  { name: "Cyanotype", url: path => new URL(path, CYANOTYPE).href, engineKey: CYANOTYPE_ENGINE_KEY,
+    kept: { [CYANOTYPE_DISPLAY_KEY]: { notation: "text" } }, names: { moveName, view: true },
+    games: [{ label: "the test game, its moves as text", load: () => ({ record: testRecord(),
+      results: ownResults(readStored().analyses) }) }], grows: false, skip: noReview },
 ];
 
 /** A probe that the page script saw: its names, its key, and what made it (`new`: a result or the box's width; `full`:
@@ -143,8 +160,8 @@ function watchNames([auto, font]: readonly [boolean, string]) {
 /** Opens the site's review of `game` in a new page, its searches answered from the game's results each `pace` ms. */
 async function review(page: Page, site: Site, game: Game, pace: number, auto: boolean) {
   await page.goto(site.url("/about"));
-  await page.evaluate(([key, settings]) => localStorage.setItem(key, settings),
-    [site.engineKey, JSON.stringify({ ...LITE, on: true, workers: 2 })]);
+  await page.evaluate(kept => { for (const [key, value] of kept) localStorage.setItem(key, JSON.stringify(value)); },
+    Object.entries({ [site.engineKey]: { ...LITE, on: true, workers: 2 }, ...site.kept }));
   const stored = { version: 1, id: "names", record: game.record, added: new Date(1.79e12).toISOString() };
   await putResults(page, [[stored.id, stored]], STORES.games);
   await page.addInitScript(replay, { table: replies(game.results, site.names), pace });
@@ -166,7 +183,8 @@ for (const site of SITES)
   for (const game of site.games)
     test(`${site.name}'s name slot through a review of ${game.label}: each name measured once, nameEm the widest`,
       async ({ page }) => {
-        test.skip(site.name === "Mistak" && !MISTAK, NO_MISTAK);
+        const skip = await site.skip(page);
+        test.skip(!!skip, skip);
         await page.setViewportSize({ width: 1376, height: 952 });
         await review(page, site, game.load(), 20, true);
         await frames(page);
@@ -189,16 +207,18 @@ for (const site of SITES)
         expect(w.checks.length, "the full measures").toBeGreaterThan(2);
         expect(own.length, "the probes of new names, fewer than the answers").toBeLessThan(w.answers);
         // A new name grows the slot: nameEm takes more than one width (each the widest name then, as the checks show).
-        // The first check can hold 0: the review's first probe has only an empty name.
+        // The first check can hold 0: the review's first probe has only an empty name. Where the first result has the
+        // widest name (`grows`), one width is right.
         const ems = [...new Set(w.checks.map(c => c.before).filter(em => em > 0))];
-        expect(ems.length, `the slot's widths: ${ems.join(", ")}`).toBeGreaterThan(1);
+        expect(ems.length, `the slot's widths: ${ems.join(", ")}`).toBeGreaterThan(site.grows ? 1 : 0);
         expect(found).toEqual([]);
       });
 
 for (const site of SITES)
   test(`${site.name}'s name slot after a review: known names make no probe, its font's load and a zoom measure all`,
     async ({ page }) => {
-      test.skip(site.name === "Mistak" && !MISTAK, NO_MISTAK);
+      const skip = await site.skip(page);
+      test.skip(!!skip, skip);
       await page.setViewportSize({ width: 390, height: 844 });
       await review(page, site, site.games[0].load(), 5, false);
       const tab = (name: string) => page.getByRole("tab", { name, exact: true });
