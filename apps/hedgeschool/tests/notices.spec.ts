@@ -19,6 +19,7 @@
 //     has them.
 // Run: npm run test:layout -- tests/notices.spec.ts
 import { expect, test } from "./page-log.ts";
+import { MISTAK } from "./mistak-address.ts";
 import { readFileSync } from "node:fs";
 import { shipsGpu } from "@abstractclass/engine/engineLock.ts";
 
@@ -39,7 +40,6 @@ const LZ_COPYRIGHT = LZ_LICENSE.match(/^Copyright .*/m)?.[0];
 const LZ_TERMS = LZ_LICENSE.match(/Permission is hereby granted[\s\S]*/)?.[0];
 if (!LZ_COPYRIGHT || !LZ_TERMS) throw new Error("lz-string's LICENSE file has no copyright line, or no licence terms");
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
-const MISTAK = process.env.MISTAK_BASE_URL;
 
 /** Whether each site ships the engine on the GPU, and so ONNX Runtime Web: its lock has a GPU module. */
 const lockOf = (dir: string) => JSON.parse(readFileSync(`../${dir}/engine.lock.json`, "utf8"));

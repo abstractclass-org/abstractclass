@@ -48,8 +48,8 @@ import { BOARD_AT_KEY as MISTAK_BOARD_AT_KEY, CONSENT_KEY as MISTAK_CONSENT_KEY,
 import { boardLink as mistakBoardLink } from "../../mistak/src/lib/game/board.ts";
 import { boardOfLine } from "../../../packages/analysis/src/kept.ts";
 import { START_5, keepPractice, practiceGameOn, reservePiece, square } from "./mistak-practice.ts";
-import { expectNoSearch as expectNoMistakSearch, openMistakReview, threatNote, threatTriangles, withStoredThreat }
-  from "./mistak-review.ts";
+import { MISTAK, expectNoSearch as expectNoMistakSearch, openMistakReview, threatNote, threatTriangles,
+         withStoredThreat } from "./mistak-review.ts";
 import { REFUSED, SPREAD_BOARD, STORED, expectNoSearch, loadStoredFile, noReview, reviewStoredFile, storeReview,
          testRecord, toolLink, wholeReview } from "./cyanotype-review.ts";
 import { analysisAt, drawEach } from "./cyanotype-notes.ts";
@@ -285,7 +285,6 @@ function monoSettings(page: Page) {
 // Cyanotype's test runs when CYANOTYPE_BASE_URL gives its running preview, and Mistak's when MISTAK_BASE_URL gives its
 // (in CI, playwright.config.ts requires both).
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
-const MISTAK = process.env.MISTAK_BASE_URL;
 /** Why a case of a site skips: no address of its preview. Hedge School's preview is always there (BASE_URL). */
 const NO_PREVIEW: Record<string, string> = {
   "Cyanotype": "CYANOTYPE_BASE_URL gives no Cyanotype preview", "Mistak": "MISTAK_BASE_URL gives no Mistak preview",

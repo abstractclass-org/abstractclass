@@ -20,8 +20,9 @@ import { positionKeys } from "../../../packages/analysis/src/kept.ts";
 import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
 import { ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
 import { EARLIER_REVIEWED, earlierReview } from "./review-file.ts";
-import { STORED, chooseReviewFile, expectNoSearch, exportedFile, keptGame, loadStoredFile, noReview, openReviewTab,
-         readStored, reviewStoredFile } from "./cyanotype-review.ts";
+import { STORED, chooseReviewFile, expectNoSearch, keptGame, loadStoredFile, noReview, openReviewTab, readStored,
+         reviewStoredFile } from "./cyanotype-review.ts";
+import { savedExport } from "./exports.ts";
 import { openSettings } from "./settings-panel.ts";
 
 /** The move list once it holds still: each button's text and title (by turn, a turn's quality label is on its own
@@ -96,10 +97,10 @@ test("a review file's game keeps its network and depth, Custom at Lite's visits 
 test("the annotated record from the review and from the store is one text, and the review file opens elsewhere", async ({ page, browser }) => {
   test.setTimeout(240_000);
   await reviewStoredFile(page);
-  const fromReview = await exportedFile(page, /^Annotated record as a file/);
-  const file = JSON.parse(await exportedFile(page, /^Review file/));
+  const fromReview = (await savedExport(page, /^Annotated record as a file/)).text;
+  const file = JSON.parse((await savedExport(page, /^Review file/)).text);
   await openReviewTab(page);
-  const fromStore = await exportedFile(page, /^Annotated record as a file/);
+  const fromStore = (await savedExport(page, /^Annotated record as a file/)).text;
   expect(fromStore).toBe(fromReview);
   const { network } = readStored();
   expect(fromReview).toContain('[Annotator "Cyanotype"]');

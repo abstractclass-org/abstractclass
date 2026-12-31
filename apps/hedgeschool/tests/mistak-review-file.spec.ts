@@ -37,13 +37,14 @@ import { parseRecord } from "../../mistak/src/lib/game/record.ts";
 import { ptnNinjaLink, readWay } from "../../mistak/src/lib/import/ways.ts";
 import { MAX_LINK } from "../../mistak/src/lib/review/ptnNinja.ts";
 import { reviewLink, type ReviewRun } from "../../mistak/src/lib/game/share.ts";
-import { EARLIER_REVIEWED, earlierReview, fileInput, loadReviewFile, type ReviewFileInput } from "./review-file.ts";
+import { HOW_IT_WORKS, KEPT, choose, clipboard, intro, literal, savedExport } from "./exports.ts";
+import { EARLIER_REVIEWED, asFile, earlierReview, fileInput, loadReviewFile, type ReviewFileInput } from "./review-file.ts";
 import { blockStorage, expectFaultReview, expectNothingKept, expectReported, expectTabReview, faultWrites,
          fillStorage } from "./not-kept.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor } from "./posthog.ts";
-import { MISTAK, MISTAK_LOCK, MISTAK_REVIEW, NO_MISTAK, TEST_GAME, THREE_MOVES, atMistak, choose,
+import { MISTAK, MISTAK_LOCK, MISTAK_REVIEW, NO_MISTAK, TEST_GAME, THREE_MOVES, atMistak,
          expectNoSearch, keepEngineOff, longMistakReview, moveList, openMistakReview, readMistakReview,
-         reviewTab, savedExport } from "./mistak-review.ts";
+         reviewTab } from "./mistak-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 
 // The consent card of a build that stores practice games would cover the board (mistak-consent.ts).
@@ -51,19 +52,12 @@ test.beforeEach(({ context }) => declineMistakGames(context));
 
 /** The moves in the move list, the variations' too (a variation's move has no class `mv`). */
 const listed = (page: Page) => page.locator(".movelist [data-path]");
-/** The clipboard's text. Windows' clipboard gives each line end back as CR LF. */
-const clipboard = async (page: Page) =>
-  (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, "\n");
 /** The line under the review's links that says what a long game's link to PTN Ninja leaves out. */
 const leftOut = (page: Page) => page.getByText(/the PTN Ninja link leaves out the engine's evaluations/);
 /** The review's link to the game on playtak, and the line under the links that says when it shows the moves. */
 const toPlaytak = (page: Page) => page.getByRole("link", { name: "View this game on playtak.com" });
 const afterTheEnd = (page: Page) =>
   page.getByText("The playtak.com link shows the moves only after the game ends.", { exact: true });
-/** A pattern of the text `text`, as it is. */
-const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
-/** A file that a test makes, from its text. */
-const asFile = (name: string, text: string) => ({ name, mimeType: "application/json", buffer: Buffer.from(text) });
 /** The stored review as a review by an earlier engine with an older mark, which names no search. earlierReview leaves
  *  a file's own search when it names none, and the stored review names Mistak's: so it goes here. */
 function olderReview() {
@@ -89,21 +83,6 @@ const shareLink = (record: string, run: ReviewRun, variation = false) => {
 };
 /** A review that ran with a CPU module and a network that Mistak does not have. */
 const UNKNOWN_RUN: ReviewRun = { module: "0".repeat(64), model: "0".repeat(64), visits: 1024 };
-/** A shared review's intro: the paragraph on how the review works, the same on every site. */
-const HOW_IT_WORKS = "The link carries the game, not the engine's work. Your browser reviews the game again, as it "
-  + "does a game that you import. The review shows each result when the engine finds it. With the sender's engine, "
-  + "network and depth, your review is the same as the sender's: the same quality labels, lines and accuracy. A GPU "
-  + "computes the network a little differently, so on a GPU a close call can rarely give another result.";
-/** A shared review's intro for the site's own engine and one of its networks: the game keeps them. Each break in the
- *  template's lines gives white space, which a pattern does not collapse. */
-const KEPT = new RegExp("^The sender's review: .+, at\\s+Standard \\(1,024 visits a position\\)\\.\\s+The game keeps "
-  + "them for its review\\. Other games review as before\\.\\s*$");
-/** The paragraphs of a shared review's intro, once its heading shows. */
-async function intro(page: Page) {
-  const heading = page.getByRole("heading", { name: "A shared review" });
-  await expect(heading).toBeVisible({ timeout: 60_000 });
-  return heading.locator("xpath=..").locator("p");
-}
 /** Mistak's engine files, which the mark of the removal of earlier results names after a removal (cache.ts). */
 const ENGINE_FILES = engineFiles(MISTAK_LOCK);
 

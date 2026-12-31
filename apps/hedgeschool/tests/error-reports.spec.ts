@@ -8,10 +8,10 @@ import { test, expect, type Page } from "./page-log.ts";
 import { answerPostHog, inCaptureOrder, lookLikeAVisitor, type Sent } from "./posthog.ts";
 import { firstTurns } from "./records.ts";
 import { toolLink } from "./cyanotype-review.ts";
+import { MISTAK } from "./mistak-address.ts";
 import { PAGE_NODES, errorPage, pageAt } from "./three-sites.ts";
 
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
-const MISTAK = process.env.MISTAK_BASE_URL;
 
 /** A name that a player typed, in the record's tag of Blue. */
 const TYPED = "Wren Typedname";

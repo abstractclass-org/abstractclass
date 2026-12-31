@@ -12,6 +12,7 @@ import { declineMistakGames } from "./mistak-consent.ts";
 import { keepBefore } from "./keep-before.ts";
 import { deleteGame, failDeletes, heldGame, keptRows, letDeletes, openKeptGames } from "./kept-game.ts";
 import { testRecord } from "./cyanotype-review.ts";
+import { MISTAK } from "./mistak-address.ts";
 import { generateImage } from "./line-image.ts";
 import { markOld, newLine } from "./new-line.ts";
 import { BROWSER_NUMBER_KEY, CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
@@ -20,7 +21,6 @@ import { BROWSER_NUMBER_KEY as CYANOTYPE_NUMBER_KEY, ENGINE_KEY as CYANOTYPE_ENG
 import { BROWSER_NUMBER_KEY as MISTAK_NUMBER_KEY, ENGINE_KEY as MISTAK_ENGINE_KEY } from "../../mistak/src/lib/site.ts";
 
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
-const MISTAK = process.env.MISTAK_BASE_URL;
 
 const SITES = [
   { site: "Hedge School", base: () => test.info().project.use.baseURL!, engineKey: ENGINE_KEY,

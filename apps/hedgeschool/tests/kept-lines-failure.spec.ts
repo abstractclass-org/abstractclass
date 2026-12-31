@@ -27,7 +27,8 @@ import { keepBefore } from "./keep-before.ts";
 import { boardMoves, failLineOnce, keepBoard, storedBoard, trapped } from "./keep-board.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { square } from "./mistak-practice.ts";
-import { MISTAK, MISTAK_REVIEW, NO_MISTAK, choose, keepEngineOff, savedExport } from "./mistak-review.ts";
+import { choose, savedExport } from "./exports.ts";
+import { MISTAK, MISTAK_REVIEW, NO_MISTAK, keepEngineOff } from "./mistak-review.ts";
 import { openWithVariation } from "./review-file.ts";
 
 const fixtures = JSON.parse(readFileSync("../cyanotype/src/lib/board/fixtures.json", "utf8")).fixtures as

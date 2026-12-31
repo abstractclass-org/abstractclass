@@ -21,6 +21,10 @@ export const fileInput = (page: Page) => page.locator('input[type="file"][accept
 /** A review file: its path, or a file that a test makes (its name, type and contents). */
 export type ReviewFileInput = string | { name: string; mimeType: string; buffer: Buffer };
 
+/** A file that a test makes, named `name`, with the JSON text `text`. */
+export const asFile = (name: string, text: string) =>
+  ({ name, mimeType: "application/json", buffer: Buffer.from(text) });
+
 /** Gives `file` to the page's file input `input`. It waits for the input up to `bound` ms, 60 s when left out, and then
  *  fails with an error that names the input: a page whose code does not load ends there, not at the test's own limit. */
 export const chooseFile = (input: Locator, file: ReviewFileInput, bound = 60_000) =>
@@ -57,7 +61,7 @@ export async function openReviewFile(page: Page, file: ReviewFileInput,
 function withVariation(path: string, move: string): ReviewFileInput {
   const file = JSON.parse(readFileSync(path, "utf8"));
   file.branches = { version: 2, nodes: [[move, 0]] };
-  return { name: "review.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) };
+  return asFile("review.json", JSON.stringify(file));
 }
 
 /** Opens a finished review with a kept variation on each site, whose results are in the store, with the engine off and
@@ -120,7 +124,7 @@ export function earlierReview(path: string, { named = true, keep = () => true, m
     // JSON leaves out undefined
     return [[(result.map ? MAP_PREFIX : "") + earlier, maps ? value : { ...value, ownership: undefined }]];
   });
-  return { name: "earlier-review.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) };
+  return asFile("earlier-review.json", JSON.stringify(file));
 }
 
 /** The review snapshot's line for such a review (design 20). */

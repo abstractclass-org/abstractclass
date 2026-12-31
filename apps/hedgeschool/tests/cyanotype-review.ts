@@ -174,14 +174,6 @@ export async function openReviewTab(page: Page, timeout?: number) {
   await expect(page.locator("footer")).toBeVisible({ timeout });
 }
 
-/** Chooses the entry `entry` of the page's first Export menu (the review's, or the first game's in the Review tab), and
- *  answers the text of the file that it saves. */
-export async function exportedFile(page: Page, entry: RegExp): Promise<string> {
-  await page.getByRole("button", { name: "Export" }).first().click();
-  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: entry }).click()]);
-  return readFileSync((await file.path())!, "utf8");
-}
-
 /** Pastes `record` in the Review tab and clicks Review: the import checks the record, and keeps it or says why not.
  *  `timeout` as openReviewTab's. The scripts that review a game on Cyanotype (scripts/cyanotype-*.mjs) bring it in
  *  here too. */

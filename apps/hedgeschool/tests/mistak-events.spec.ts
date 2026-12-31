@@ -10,9 +10,10 @@
 import { test, expect, type Page } from "./page-log.ts";
 import { EDGE_RANGES, range } from "../../../packages/site/src/measure.ts";
 import { parseRecord } from "../../mistak/src/lib/game/record.ts";
-import { EARLIER_REVIEWED, earlierReview, loadReviewFile } from "./review-file.ts";
-import { MISTAK, MISTAK_REVIEW, NO_MISTAK, atMistak, openMistakReview, readMistakReview, reviewTab,
-         savedExport } from "./mistak-review.ts";
+import { savedExport } from "./exports.ts";
+import { EARLIER_REVIEWED, asFile, earlierReview, loadReviewFile } from "./review-file.ts";
+import { MISTAK, MISTAK_REVIEW, NO_MISTAK, atMistak, openMistakReview, readMistakReview, reviewTab }
+  from "./mistak-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { lookLikeAVisitor, type Sent } from "./posthog.ts";
 import { EVENT_WAIT, eventsNamed, expectMeasured, keepEvents, leavePage } from "./review-events.ts";
@@ -35,10 +36,6 @@ test.beforeEach(async ({ page, context }) => {
 
 const events = (page: Page, name: string) => eventsNamed(page, sent, name);
 
-/** A review file with the contents `contents`. */
-const asFile = (contents: object) =>
-  ({ name: "review.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(contents)) });
-
 test("a review file's load and its exports, from the review and from the Review tab, are counted", async ({ page }) => {
   test.setTimeout(240_000);
   await openMistakReview(page);
@@ -54,14 +51,14 @@ test("a review file's load and its exports, from the review and from the Review 
 });
 
 test("a review file that cannot load is counted", async ({ page }) => {
-  await loadReviewFile(page, asFile({ format: "mistak-review" }));
+  await loadReviewFile(page, asFile("review.json", JSON.stringify({ format: "mistak-review" })));
   await expect(page.getByText(/^Mistak could not load this file/)).toBeVisible({ timeout: 60_000 });
   await expect.poll(() => events(page, "load_failed"), EVENT_WAIT).toEqual([{ load_source: "review_file", load_failure: "file" }]);
   expect(await events(page, "load_saved")).toEqual([]);
 });
 
 test("a review file whose game the rules refuse is counted as rejected", async ({ page }) => {
-  await loadReviewFile(page, asFile({ ...readMistakReview(), record: ILLEGAL }));
+  await loadReviewFile(page, asFile("review.json", JSON.stringify({ ...readMistakReview(), record: ILLEGAL })));
   await expect(page.getByText(/^Mistak could not load this file: Mistak cannot review this game: the rules refuse/))
     .toBeVisible({ timeout: 60_000 });
   await expect.poll(() => events(page, "load_failed"), EVENT_WAIT).toEqual([{ load_source: "review_file", load_failure: "rejected" }]);

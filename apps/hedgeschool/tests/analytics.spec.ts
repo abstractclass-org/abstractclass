@@ -14,11 +14,11 @@ import { STANDARD_START } from "../../cyanotype/src/lib/game/position.ts";
 import { LITE, keepSettings, noReview, sharedReview, testRecord } from "./cyanotype-review.ts";
 import { BAD_TRY, GOOD_TRY, TRIES, card, cardIs, learnFile, openLearn, playEdges } from "./learn-review.ts";
 import { openReviewFile } from "./review-file.ts";
+import { MISTAK } from "./mistak-address.ts";
 import { SITES } from "./three-sites.ts";
 import { POSTHOG_PATH } from "../../../packages/site/src/posthogProxy.ts";
 
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
-const MISTAK = process.env.MISTAK_BASE_URL;
 
 lookLikeAVisitor();
 

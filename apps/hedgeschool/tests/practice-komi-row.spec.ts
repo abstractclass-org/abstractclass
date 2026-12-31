@@ -8,11 +8,11 @@
 import { expect, test, type Page } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
+import { MISTAK } from "./mistak-address.ts";
 import { keepBefore } from "./keep-before.ts";
 import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
-const MISTAK = process.env.MISTAK_BASE_URL;
 const SIZES = [{ name: "desktop", width: 1376, height: 952 }, { name: "phone", width: 360, height: 740 }] as const;
 
 /** Each site's Practice page, and the visitor's choices that the page keeps before it loads: the Decline of the

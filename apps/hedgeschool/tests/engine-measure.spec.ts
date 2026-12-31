@@ -9,9 +9,9 @@
 // Mistak's build has no GPU module until its GPU path is measured (abscls-shfz.18.28): its block says so.
 import { test, expect, type Page } from "./page-log.ts";
 import { setDevice, setHidden } from "./measure-device.ts";
+import { MISTAK } from "./mistak-address.ts";
 
 const CYANOTYPE = process.env.CYANOTYPE_BASE_URL;
-const MISTAK = process.env.MISTAK_BASE_URL;
 const PATH = "/lab/measure?seconds=4";
 /** The longest wait for the run's end: Cyanotype's searches of 512 visits take about half a minute each on a busy
  *  machine, and each pool size finishes its workers' last search. */

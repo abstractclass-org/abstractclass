@@ -8,7 +8,8 @@
 // serve each case of the file. These open a file of Hedge School's that is no page of the site, so nothing else runs in
 // the browser.
 import { endRoutes, expect, test, type BrowserContext } from "./page-log.ts";
-import { answerPostHog, showsKey, toPostHog } from "./posthog.ts";
+import { answerPostHog, showsKey } from "./posthog.ts";
+import { blockPostHog, pageAt } from "./three-sites.ts";
 
 /** A file of Hedge School's that runs no script. */
 const FILE = "/robots.txt";
@@ -28,8 +29,8 @@ for (const { site, base, variable } of SITES) {
       const pageErrors: string[] = [], webErrors: string[] = [];
       page.on("pageerror", e => pageErrors.push(e.message));
       page.context().on("weberror", e => webErrors.push(e.error().message));
-      await page.context().route(toPostHog, route => route.abort());
-      await page.goto(base ? new URL("/about", base).href : "/about");
+      await blockPostHog(page.context());
+      await page.goto(pageAt(base)("/about"));
       // PostHog's client has set its handler: the site sets none itself.
       await expect.poll(() => page.evaluate(() => typeof window.onunhandledrejection), { timeout: 15_000 })
         .toBe("function");
@@ -53,7 +54,7 @@ for (const { site, base, variable } of SITES) {
   test(`${site}: a page shows that its server has PostHog's key`, async ({ context, page }) => {
     test.skip(base === undefined, `${variable} gives no ${site} preview`);
     await answerPostHog(context);
-    await page.goto(base ? new URL("/about", base).href : "/about");
+    await page.goto(pageAt(base)("/about"));
     await expect.poll(() => showsKey(page.url()), { timeout: 15_000 }).toBe(true);
   });
 }

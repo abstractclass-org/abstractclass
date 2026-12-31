@@ -1531,3 +1531,18 @@ now stops in half a second, with exit code 1 and one line. `HS_WHOLE_SUITE=1` as
   matches every file), and a file after a `--` that reaches Playwright (it takes no filter from there).
 - **`--last-failed` with no earlier run** in `test-results/` still runs the whole suite: Playwright then applies no
   filter.
+
+### The browser specs have one copy of their shared helpers (2026-12-31)
+
+abscls-exgr. Specs of the three sites held copies of the same helpers. Only test files changed, and the list of cases
+is the same as before: 1,734 in Chromium and 45 in WebKit.
+
+- **`apps/hedgeschool/tests/exports.ts`** holds the Export menu's `choose` and `savedExport`, the clipboard's text,
+  `literal`, and a shared review's intro with its texts.
+- **A file that a test makes** comes from `asFile` in `review-file.ts`. It takes the file's text, not an object: one
+  case loads an exported file again, and its text must stay as it was saved.
+- **Mistak's address has a file of its own,** `mistak-address.ts`, and seven specs no longer read it from the
+  environment. Three of them load nothing else of Mistak's review. With the address from `mistak-review.ts`, each of
+  the three took 34 to 65 ms more to load (medians of 11 loads).
+- **The case of a board kept at its komi** writes the board with `keepBoard`, from a static file of the site. Its own
+  copy wrote it from the About page.

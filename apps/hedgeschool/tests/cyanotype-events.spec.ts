@@ -10,8 +10,9 @@ import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "./page-log.ts";
 import { EDGE_RANGES, range } from "../../../packages/site/src/measure.ts";
 import { EARLIER_REVIEWED, earlierReview, fileInput } from "./review-file.ts";
-import { CYANOTYPE, ILLEGAL, MOVES, STORED, exportedFile, loadStoredFile, noReview, openReviewTab,
-         reviewStoredFile } from "./cyanotype-review.ts";
+import { CYANOTYPE, ILLEGAL, MOVES, STORED, loadStoredFile, noReview, openReviewTab, reviewStoredFile }
+  from "./cyanotype-review.ts";
+import { savedExport } from "./exports.ts";
 import { lookLikeAVisitor, type Sent } from "./posthog.ts";
 import { EVENT_WAIT, eventsNamed, expectMeasured, keepEvents, leavePage } from "./review-events.ts";
 
@@ -35,11 +36,11 @@ test("a review file's load and its exports, from the review and from the Review 
   test.setTimeout(240_000);
   await reviewStoredFile(page);
   await expect.poll(() => events(page, "load_saved"), EVENT_WAIT).toEqual([{ load_source: "review_file", edges: EDGES, with_results: true }]);
-  await exportedFile(page, /^Review file/);
-  await exportedFile(page, /^Annotated record as a file/);
+  await savedExport(page, /^Review file/);
+  await savedExport(page, /^Annotated record as a file/);
   await openReviewTab(page);
-  await exportedFile(page, /^Review file/);
-  await exportedFile(page, /^Annotated record as a file/);
+  await savedExport(page, /^Review file/);
+  await savedExport(page, /^Annotated record as a file/);
   await expect.poll(() => events(page, "export"), EVENT_WAIT).toEqual([
     { export_kind: "review_file" }, { export_kind: "record_file" }, { export_kind: "review_file" }, { export_kind: "record_file" },
   ]);

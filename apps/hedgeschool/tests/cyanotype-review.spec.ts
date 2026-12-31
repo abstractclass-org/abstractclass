@@ -19,8 +19,7 @@ import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
 import { CYANOTYPE, DISPLAY, MOVES, expectNoSearch, noReview, putResults, readStored, reviewTestGame, testRecord }
   from "./cyanotype-review.ts";
 import { notesOn, rightClick, rightDrag, spot } from "./cyanotype-notes.ts";
-import { NAME, STORES } from "../../../packages/storage/src/db.ts";
-import { BOARD_ID } from "../../../packages/analysis/src/kept.ts";
+import { keepBoard } from "./keep-board.ts";
 
 test.describe.configure({ mode: "serial" });
 let context: BrowserContext | undefined, page: Page, skipped = "";
@@ -411,25 +410,13 @@ test("the Analysis board opens a kept board at its komi, and not one beyond the 
   try {
     const board = await own.newPage();
     const move = "1:-1,1>2:0,-1";
-    const keep = (komi: number) => board.evaluate(([name, stores, store, id, kept]) => new Promise<void>((resolve, reject) => {
-      const open = indexedDB.open(name);
-      open.onupgradeneeded = () => { for (const s of stores) open.result.createObjectStore(s); };
-      open.onerror = () => reject(open.error);
-      open.onsuccess = () => {
-        const tx = open.result.transaction(store, "readwrite");
-        tx.objectStore(store).put(kept, id);
-        tx.oncomplete = () => { open.result.close(); resolve(); };
-        tx.onerror = tx.onabort = () => reject(tx.error);
-      };
-    }), [NAME, Object.values(STORES), STORES.branches, BOARD_ID, { version: 2, main: [move], nodes: [[move, 0]], komi }] as const);
-    await board.goto(new URL("/about", CYANOTYPE).href);
+    const keep = (komi: number) => keepBoard(board, { version: 2, main: [move], nodes: [[move, 0]], komi }, CYANOTYPE);
     await keep(-300);
     await board.goto(new URL("/analysis", CYANOTYPE).href);
     await expect(board.locator(".movelist button[data-path]")).toHaveCount(1, { timeout: 120_000 });
     await expect(board.getByRole("alert")).toHaveCount(0);
     // Beyond the limit: a new board
     const gone = 'The Analysis board cannot open your own analysis: its komi "90981" must be from -90,980 to 90,980 points.';
-    await board.goto(new URL("/about", CYANOTYPE).href);
     await keep(90_981);
     await board.goto(new URL("/analysis", CYANOTYPE).href);
     await expect(board.getByRole("alert")).toHaveText(`${gone} A new board is here instead.`, { timeout: 120_000 });

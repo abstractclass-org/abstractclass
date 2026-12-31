@@ -10,6 +10,7 @@ import { keepAll } from "./keep-before.ts";
 import { lookLikeAVisitor, toPostHog } from "./posthog.ts";
 import { eventsNamed, keepEvents, leavePage } from "./review-events.ts";
 import { openSupport } from "./support-dialog.ts";
+import { pageAt } from "./three-sites.ts";
 import { CONSENT_KEY } from "../src/lib/keys.ts";
 
 const SITES = [
@@ -30,7 +31,7 @@ for (const { site, base, variable } of SITES) {
     await declineGames(context);
     await declineMistakGames(context);
     const page = await context.newPage();
-    const at = (path: string) => base ? new URL(path, base).href : path;
+    const at = pageAt(base);
     const views = () => sent.filter(e => e.event === "$pageview" && e.properties.$pathname === "/about").length;
 
     for (const [i, [width, height]] of [[1280, 900], [390, 844]].entries()) {
