@@ -669,8 +669,8 @@ edit in the same commit), so their changes still apply.
   Analysis board's New menu, with the ways that a site has (design 21), and a standard start for each size of a site
   with several (`starts`, Mistak's 5x5 and 6x6). `src/editor.svelte.ts`: the board editor's shell (`BoardEditor`): which
   position it opens with, the engine's start and end, the engine's latest answer or failure, the position's field,
-  Copy, Analyze and the two events. `src/EditorPosition.svelte`: the end of its panel, with the field, the engine's
-  answer and Analyze.
+  Copy, Analyze and the two events. `src/EditorPosition.svelte`: the end of its panel, with the field, Analyze and
+  the engine's answer.
   `src/EditorKeys.svelte`: its keys and clicks. `src/PositionCheckStatus.svelte`: what the
   board editor says of its position, the engine's refusal, its failure, or whether a game can reach it with the
   engine's reasons,

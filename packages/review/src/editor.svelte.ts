@@ -2,8 +2,8 @@
 // position from the address, the browser or the player's early typing), a link that the player opens over the page, the
 // engine's start and its end, the engine's latest answer on the position or its failure, the position's field, Copy,
 // Analyze and the events (design 17). Each site gives its notation, its reader and its question to the engine
-// (EditorSite), and the page's text, board, tools and numbers. EditorPosition.svelte shows the field, the engine's
-// answer and Analyze, and EditorKeys.svelte the keys and clicks.
+// (EditorSite), and the page's text, board, tools and numbers. EditorPosition.svelte shows the field, Analyze and
+// the engine's answer, and EditorKeys.svelte the keys and clicks.
 // Make it as the page's component starts: it starts effects.
 import { onDestroy, onMount, tick } from "svelte";
 import { EngineWorker, loadManifest, moduleOf } from "@abstractclass/engine/client.ts";

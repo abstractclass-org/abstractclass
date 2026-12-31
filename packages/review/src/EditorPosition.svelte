@@ -5,7 +5,10 @@
 
 <script lang="ts">
   // The end of a board editor's panel (Hedge School's design 21, item 10), on every site: the position's field with
-  // Copy, what the engine says of the position (PositionCheckStatus), and Analyze with the site's other buttons.
+  // Copy, Analyze with the site's other buttons, why the field's text does not read, and what the engine says of the
+  // position (PositionCheckStatus). The two texts stand under the buttons. A press on a button takes the focus from the
+  // field, which reads its text then, and a line that came in above the button would move it away before the release:
+  // the browser then sends no click.
   // `children` is the field's label. `over`: the game is over at the position, and `reached` follows the line for a
   // position that a game reaches. `engine` is the site's name for its engine, as engineLine takes it.
   import { onMount, tick, type ComponentProps, type Snippet } from "svelte";
@@ -38,15 +41,7 @@
     <button type="button" class="text-sm" onclick={editor.copy}>{editor.copied ? "Copied" : "Copy"}</button>
   </span>
   <p class="text-xs text-muted">Paste a position here to set it up.</p>
-  <!-- A new line for each text that does not read, also for the same reason: a screen reader says it again -->
-  {#key editor.fieldError}
-    {#if editor.fieldError}
-      <p class="text-xs error-quote" role="alert"><AlertText line={editor.fieldError.reason} /></p>
-    {/if}
-  {/key}
 </div>
-
-<PositionCheckStatus {...status} failure={editor.broken ? engineLine("error", engine) : ""} children={reached} />
 
 <div class="flex flex-wrap items-center gap-2">
   <button type="button" class="btn-primary" disabled={!analyzable} onclick={editor.analyze}
@@ -55,3 +50,12 @@
     <button type="button" class="text-sm" onclick={() => editor.press(onclick)}>{name}</button>
   {/each}
 </div>
+
+<!-- A new line for each text that does not read, also for the same reason: a screen reader says it again -->
+{#key editor.fieldError}
+  {#if editor.fieldError}
+    <p class="text-xs error-quote" role="alert"><AlertText line={editor.fieldError.reason} /></p>
+  {/if}
+{/key}
+
+<PositionCheckStatus {...status} failure={editor.broken ? engineLine("error", engine) : ""} children={reached} />

@@ -298,6 +298,12 @@ engine does by itself.
       pasted there replaces it. The field starts at no width and fills its row beside the button (`w-0 flex-1`). A
       field's default width is 20 characters: as its least width, it made the panel wider than a 320-pixel window in
       DejaVu Sans and in Segoe UI. The editors of Cyanotype and Mistak have the same rule.
+    - **The buttons stand under the field, over what the page says of it:** first Analyze, Standard start and Remove
+      all edges, then the reason of a text that does not read, then the engine's answer. A press on a button takes the
+      focus from the field, so the page reads a typed text between the press and the release. A line that came in over
+      a button moved it from under the pointer, and the browser sent no click. The reason can take six lines on a
+      phone, as it quotes up to 100 characters of the text, so no empty room waits for it. The editors of Cyanotype and
+      Mistak have the same order (`packages/review/src/EditorPosition.svelte`).
     - **The engine draws and checks it** at each change (request 16, protocol 0.5's `describe`): the board with its
       regions, and whether a game could reach it. A position that no game reaches shows the engine's reasons, its
       named edges glow on the board, and Analyze is off. A finished game (120 edges) cannot be analyzed either.

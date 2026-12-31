@@ -17898,3 +17898,28 @@ font), with scroll bars that take room. The designs are in [design 07](../design
 - **The book's table** scrolled sideways at 320 pixels, by 21 to 24 pixels in Segoe UI and 34 to 40 in DejaVu Sans, and
   at 340 by 1 to 4 and 14 to 20. Half the space between the columns gives 20 pixels, and the badge nearer to its
   edge gives 2. At 320 only, the badge goes under its edge and gives 21 more. The heads do not change.
+
+### The board editor's buttons stand over what the page says of the position (2026-12-31)
+
+abscls-8vtet. On the three sites' board editors, the first click on a button under the position's field was lost when
+the field held a text that the page had not read yet. The order is in [design 21](../design/21-analysis.md), item 10.
+
+- **The cause:** the press takes the focus from the field, so the page reads the text before the release. What it then
+  said came in over the buttons, and the button moved from under the pointer. The browser then sent no click.
+- **Measured** in headless Chromium 153 with Segoe UI, a press of 100 ms at 390 and 1280 pixels. Analyze, Standard start
+  and the button that removes everything moved down together. Copy stands beside the field and stayed. Each click was
+  lost:
+
+  | Site | A usual wrong text | A long word (100 characters shown) | A position that the engine turns down |
+  | --- | --- | --- | --- |
+  | Hedge School | 36 | 52 at 390, 36 at 1280 | 104 at 390, 64 at 1280 |
+  | Cyanotype | 52 | 68 | 20 |
+  | Mistak | 36 | 68 | 183 at 390, 184 at 1280 |
+
+- **Now** the buttons stand right under the field, and the reason and the engine's answer stand under the buttons. No
+  button moves in these presses, and the first click counts.
+- **No room is kept for the reason.** It takes up to 96 pixels (six lines on Cyanotype at 390 pixels, in the widest
+  letters), and more in Linux's wider font. That much empty room is a hole in the panel, and it does not hold the
+  engine's reasons.
+- **The words of a click stay:** Analyze opens the board from the last position that read, also when the field holds a
+  text that does not.

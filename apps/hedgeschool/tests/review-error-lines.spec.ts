@@ -2,17 +2,25 @@
 // the file's line (a file that is not a review file). Each line takes the error's colour (`text-error`, --error in
 // packages/site/src/site.css), in both themes, and so does the border of the game record field (aria-invalid). The
 // field's description starts with the form's line. The line and the border go when the player types. The same
-// text again gives a new line, and so does a second text in the board editor's field that fails for the same reason. The
-// Import dialog's line is in import-dialog-problem.spec.ts. Cyanotype's cases skip when
-// CYANOTYPE_BASE_URL gives no preview, and Mistak's when MISTAK_BASE_URL gives none. Run:
+// text again gives a new line, and so does a second text in the board editor's field that fails for the same reason.
+// That line moves no button of the editor, so the first click on Analyze counts. The Import dialog's line is in
+// import-dialog-problem.spec.ts. Cyanotype's cases skip when CYANOTYPE_BASE_URL gives no preview, and Mistak's when
+// MISTAK_BASE_URL gives none. Run:
 // npx playwright test tests/review-error-lines.spec.ts --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and
 // MISTAK_BASE_URL.
-import { expect, test } from "./page-log.ts";
+import { expect, test, type Locator, type Page } from "./page-log.ts";
 import { expectErrorColour } from "./error-colour.ts";
 import { openEditorPage } from "./editor-page.ts";
 import { markOld, newLine } from "./new-line.ts";
 import { fileInput, loadReviewFile } from "./review-file.ts";
 import { SITES } from "./three-sites.ts";
+
+/** Each site's position that reads, and that its engine turns down: no game reaches it, or a hand lacks its cells. */
+const TURNED_DOWN: Record<(typeof SITES)[number]["name"], string> = {
+  "Hedge School": "- - b1 0/0 0",
+  "Cyanotype": "0,0 - -|-|- -|-|- b1 0/0 0",
+  "Mistak": "x5/x5/x5/x5/1212121,x4 1 2",
+};
 
 for (const site of SITES) {
   test.describe(site.name, () => {
@@ -68,6 +76,49 @@ for (const site of SITES) {
       await expect(line).toHaveCount(1);
       await expect(field).toBeFocused();
       await expect(field).toHaveValue("nor a position");
+    });
+
+    // A press takes the focus from the field, so the page reads the field's text before the release. What it then says
+    // must move no button: a button that leaves the pointer gets no click.
+    /** Types `text`, then presses `button` for 100 ms, in which `said` shows. No button of the panel moves. */
+    const pressAfter = async (page: Page, field: Locator, text: string, button: Locator, said: Locator) => {
+      const buttons = page.locator("section").filter({ has: field }).getByRole("button");
+      const places = () => buttons.evaluateAll(all =>
+        all.map(b => `${b.textContent!.trim()} ${b.getBoundingClientRect().y}`));
+      await expect(page.getByRole("button", { name: "Analyze", exact: true })).toBeEnabled({ timeout: 60_000 });
+      await field.fill(text);
+      await button.hover();
+      const before = await places();
+      await page.mouse.down();
+      await expect(said).toBeVisible({ timeout: 60_000 });
+      await page.waitForTimeout(100); // a player's press
+      return { before, after: await places() };
+    };
+
+    for (const width of [390, 1280]) {
+      test(`the board editor at ${width} pixels: a wrong text, then the first click on Analyze counts`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 720 });
+        const field = await openEditorPage(page, site.at("/editor")), position = await field.inputValue();
+        const analyze = page.getByRole("button", { name: "Analyze", exact: true });
+        const line = page.locator("p[role=alert]");
+        const { before, after } = await pressAfter(page, field, "not a position", analyze, line);
+        expect(after).toEqual(before);
+        // The board opens with the last position that read, which the address gives until the page's code takes it
+        const opens = (url: URL) =>
+          url.pathname === "/analysis" && new URLSearchParams(url.hash.slice(1)).get("position") === position;
+        await Promise.all([page.waitForURL(opens, { waitUntil: "commit", timeout: 30_000 }), page.mouse.up()]);
+      });
+    }
+
+    test("the board editor: a position turned down, then the first click on Standard start counts", async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 720 });
+      const field = await openEditorPage(page, site.at("/editor")), position = await field.inputValue();
+      const start = page.getByRole("button", { name: "Standard start", exact: true });
+      const status = page.getByRole("status").filter({ hasText: /No game reaches|cannot read this position/ });
+      const { before, after } = await pressAfter(page, field, TURNED_DOWN[site.name], start, status);
+      expect(after).toEqual(before);
+      await page.mouse.up();
+      await expect(field).toHaveValue(position);
     });
 
     test("the Review tab: the file's error line has the error's colour, in both themes", async ({ page }) => {
