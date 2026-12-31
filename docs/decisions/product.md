@@ -17917,7 +17917,16 @@ the field held a text that the page had not read yet. The order is in [design 21
   | Mistak | 36 | 68 | 183 at 390, 184 at 1280 |
 
 - **Now** the buttons stand right under the field, and the reason and the engine's answer stand under the buttons. No
-  button moves in these presses, and the first click counts.
+  button moves away in these presses, and the browser cases get the first click on Analyze and on Standard start.
+- **Not settled:** on Cyanotype and Mistak at 390 pixels, the script that measured the table saw no board open within
+  5 seconds of a press on Analyze, with the new order too (2 of 2 presses on each site). So its two lost clicks there
+  with the old order do not prove the cause alone. A probe with fresh pages opened the board in each of 4 presses on
+  each site. The script pressed on a page that it had opened again. Two cases of `review-error-lines.spec.ts` for each
+  site repeat its steps, with no wait for the button.
+- **A press while Analyze is disabled opens nothing,** before this change and after it. The button is disabled until
+  the engine has judged the position. Read in the code: on Cyanotype and Mistak each change of the position disables
+  it until the next answer. So a new, correct position in the field and a press on Analyze at once can lose the click,
+  when the answer comes after the release. Hedge School's button follows the last answer until the next one comes.
 - **No room is kept for the reason.** It takes up to 96 pixels (six lines on Cyanotype at 390 pixels, in the widest
   letters), and more in Linux's wider font. That much empty room is a hole in the panel, and it does not hold the
   engine's reasons.
