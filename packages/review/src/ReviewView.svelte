@@ -1367,7 +1367,7 @@
       const mark = marks[i];
       return mark && (isCut(el) || at[i]!.right > mark.closest("td")!.getBoundingClientRect().right + 0.05) ? [i] : [];
     });
-    // A fitted name's room without its mark is its row of flex's width, read before the writes
+    // Without its mark, a fitted name has the whole width of the box around the two: read before the writes
     const alone = view.fitName ? out.map(i => names[i].parentElement!.clientWidth) : [];
     for (const i of out) {
       marks[i]!.hidden = true;

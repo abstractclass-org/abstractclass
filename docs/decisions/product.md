@@ -17883,6 +17883,13 @@ font), with scroll bars that take room. The designs are in [design 07](../design
   320 to 390 pixels, and every mark that had its room at 1,100 pixels still shows.
 - **One row changed at 1,100 pixels:** in DejaVu Sans, a turn of Cyanotype needs 85.5 pixels and had 80 beside its mark.
   Both do not fit in its cell, so the mark went and the turn is whole.
+- **The windows between,** measured every 20 pixels up to 1,400 (900 pixels high from 720 on): no mark is cut, and no
+  move is cut beside its mark. The marks come back at 400 to 440 pixels on Hedge School and Mistak. The table's box
+  follows the page's layout, not the window alone, and gets narrower again at 800 and at 1,260 pixels. So the marks also
+  go on Hedge School from 1,260 to 1,400 pixels in DejaVu Sans, and on the Cyanotype turn from 1,260 to 1,360 in Segoe
+  UI, and from 800 to 1,100 and from 1,260 to 1,400 in DejaVu Sans.
+- **A move that gets smaller to fit** (Cyanotype's) keeps its mark while it is whole at 65% of its size or more. So it
+  can be smaller beside its mark than alone: 66% in place of 79% at 800 to 1,080 pixels in Segoe UI.
 - **The mark's words move to the move's title** where the mark goes. The board gives each twin the row's number, but it
   draws the best rows only: the Cyanotype row above is the eighth, and the board does not draw it.
 - **The area map's reading** was centred in a line narrower than itself, so it lost both ends: "Q10" and a part of the

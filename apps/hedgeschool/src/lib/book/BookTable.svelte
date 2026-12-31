@@ -206,8 +206,8 @@
     {#if !position.moves.length}<p class="py-2">{endSentence(position)}</p>{/if}
     <div class="@container/book min-h-0 overflow-y-auto [scrollbar-gutter:stable]" bind:this={box} role="presentation"
          onpointerenter={() => (inside = true)} onpointerleave={() => { inside = false; pointed = null; }}>
-      <!-- In a box narrower than 16.5rem (264 pixels: a window 360 pixels wide with its scroll bars), the columns stand
-           closer, and the first and the last one reach the box's edges -->
+      <!-- In a box narrower than 16.5rem (264 pixels, the box of a window 360 pixels wide with its scroll bars), the
+           columns stand closer, and the first and the last one reach the box's edges -->
       <table class="w-full border-collapse [&_:is(th,td)]:px-1 [&_:is(th,td)]:py-1 [&_:is(th,td)]:align-top [&_:is(th,td)]:text-left
                     @max-[16.5rem]/book:[&_:is(th,td)]:px-0.5 @max-[16.5rem]/book:[&_:is(th,td):first-child]:pl-0 @max-[16.5rem]/book:[&_:is(th,td):last-child]:pr-0">
         <thead>

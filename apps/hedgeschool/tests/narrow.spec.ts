@@ -17,8 +17,9 @@
 //     (packages/import, ToolChoice.svelte), and the board editor's of a position (packages/review,
 //     EditorPosition.svelte). These cases fail in Segoe UI too. A partner's own message has its case in
 //     load-failure.spec.ts, which runs on the partners' test builds of Cyanotype and Mistak.
-//   - The candidates' table, at 320 to 390 pixels: a mirror mark was cut in half at its cell's edge (Hedge School and
-//     Mistak), or took its room from a move that was then cut (Cyanotype). In both fonts (packages/review, fitNames).
+//   - The candidates' table, at 320 to 390 pixels: a mirror mark passed its cell's edge and was cut (Hedge School
+//     and Mistak), or took its room from a move that was then cut (Cyanotype). In both fonts (packages/review,
+//     fitNames).
 //   - The area map's line over the board, at 320 to 390 pixels: the reading under the pointer lost its start, the
 //     point's name. In both fonts (packages/review, ReviewView.svelte).
 // Run: npx playwright test tests/narrow.spec.ts (the previews running first).
