@@ -280,6 +280,18 @@ test("a record that belongs to another store's: written while that one is there,
   for (const store of [STORES.games, STORES.branches]) await dbDelete(store, "o");
 });
 
+test("a refused whole value gives way to another tab's newer one, also when this tab reads nothing between the two", async () => {
+  rowsOf().set("v", { a: 1 });
+  db.full();
+  await dbKeep(STORES.games, "v", { a: 2 });
+  db.full(false);
+  rowsOf().set("v", { a: 3 }); // another tab's write. The older value's key alone would not tell it from { a: 1 }
+  assert.deepEqual(await dbGet(STORES.games, "v"), { a: 3 });
+  await dbUpdate<Row>(STORES.games, "v", r => ({ ...r, b: 4 }));
+  assert.deepEqual(rowsOf().get("v"), { a: 3, b: 4 });
+  await dbDelete(STORES.games, "v");
+});
+
 // A change that can stay beside its owner (dbUpdate, `beside`), as an import's variations do beside a game
 const bring = (key: string, n: number) =>
   dbUpdate<number[]>(STORES.branches, key, v => [...(v ?? []), n], STORES.games, true);

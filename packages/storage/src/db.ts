@@ -442,6 +442,7 @@ export async function dbKeep(store: string, key: string, value: unknown): Promis
     const outcome = await attempt(store, "readwrite", one(s => s.put(value, key)));
     if ("value" in outcome) { forget(store, [key]); await bring(store, key); return null; }
     if (outcome.uncopyable) return outcome.failure; // the memory cannot copy it either, and the console showed why
+    // Its value, and not its key alone (getKey): `whole` tells another tab's newer value by it
     const older = answerOf(await ask(store, key));
     if (latest.get(id) !== call || removedSince(call, store, key)) return outcome.failure;
     const held = keepInTab(store, () => {
