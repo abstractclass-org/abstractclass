@@ -1978,7 +1978,7 @@
     ...(book?.ready ? BOOK_CLICKS : []),
     ["Click a candidate", "Pin its line on the board. Click the candidate again to unpin it"],
     ["Double-click a candidate", "Play it"],
-    [`Click the ${view.words.Move} header`, `Show each ${view.words.move} in full, if the table makes one smaller or cuts it. Click the header again to make the column narrow`],
+    [`Click the ${view.words.Move} header`, `Show each ${view.words.move} in full with its mark ⇅, if the column is too narrow for them. Click the header again to make the column narrow`],
     ...view.clicks,
     ["Right-click a variation's move", "Evaluate it, promote its variation, or delete from it"],
   ]);
