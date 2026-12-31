@@ -104,7 +104,7 @@ export function mergeBranches(kept: KeptBranches | null, added: KeptBranches | n
 }
 
 /** Adds the variations of an import to the ones kept for the game `id` (mergeBranches), in one transaction of the store
- *  (dbUpdate). While the tab's memory alone holds the game, they wait there with it, and go to the store with it. */
+ *  (dbUpdate). While the tab's memory alone holds the game, they wait beside it. */
 export const addBranches = (id: string, added: KeptBranches) =>
   dbUpdate<KeptBranches>(STORES.branches, id, kept => mergeBranches(kept ?? null, added) ?? undefined,
                          STORES.games, true);

@@ -292,10 +292,12 @@ test("a refused whole value gives way to another tab's newer one, also when this
   await dbDelete(STORES.games, "v");
 });
 
-// A change that can stay beside its owner (dbUpdate, `beside`), as an import's variations do beside a game
-const bring = (key: string, n: number) =>
+// A change that can stay beside its owner (dbUpdate, `beside`), as an import's variations do beside a game. The write
+// that follows the owner's has no end that a caller hears: a read of the store comes after it (dbGet)
+const addBeside = (key: string, n: number) =>
   dbUpdate<number[]>(STORES.branches, key, v => [...(v ?? []), n], STORES.games, true);
 const branchesOf = (key: string) => db.rows(STORES.branches).get(key);
+const drop = async (key: string) => { for (const store of [STORES.games, STORES.branches]) await dbDelete(store, key); };
 const refuse = async (key: string, why: "full" | "fault") => {
   if (why === "full") db.full(); else db.fail(1, "readwrite", STORES.games);
   await dbKeep(STORES.games, key, { a: 1 });
@@ -310,36 +312,38 @@ for (const why of ["full", "fault"] as const) {
                      dbUpdate: () => dbUpdate<Row>(STORES.games, key, r => ({ ...r, b: 2 })) };
     for (const [name, write] of Object.entries(writes)) {
       await refuse(key, why);
-      assert.equal(await bring(key, 1), held.why, name);
-      assert.equal(await bring(key, 2), held.why, name);
+      assert.equal(await addBeside(key, 1), held.why, name);
+      assert.equal(await addBeside(key, 2), held.why, name);
       assert.deepEqual([branchesOf(key), tabOnly(STORES.branches, key)], [undefined, held], name);
       assert.deepEqual(await dbGet(STORES.branches, key), [1, 2], name);
       assert.equal(await write(), null, name);
+      await dbGet(STORES.branches, key);
       assert.deepEqual([rowsOf().has(key), branchesOf(key), tabOnly(STORES.branches, key)], [true, [1, 2], null], name);
-      for (const store of [STORES.games, STORES.branches]) await dbDelete(store, key);
+      await drop(key);
     }
   });
 
   test(`a player's own change after one that waits beside its owner (${why}): refused too, both go with the owner`, async () => {
     const key = `m-${why}`;
     await refuse(key, why);
-    await bring(key, 1);
+    await addBeside(key, 1);
     db.full();
     await dbUpdate<number[]>(STORES.branches, key, v => [...(v ?? []), 2], STORES.games);
     db.full(false);
     assert.deepEqual([branchesOf(key), await dbGet(STORES.branches, key)], [undefined, [1, 2]]);
     assert.equal(await dbKeep(STORES.games, key, { a: 2 }), null);
+    await dbGet(STORES.branches, key);
     assert.deepEqual([branchesOf(key), tabOnly(STORES.branches, key)], [[1, 2], null]);
-    for (const store of [STORES.games, STORES.branches]) await dbDelete(store, key);
+    await drop(key);
   });
 
   test(`a change beside an owner that the store never takes (${why}): the store gets neither, and the memory gives both`, async () => {
     const key = `j-${why}`;
     await refuse(key, why);
-    await bring(key, 1);
+    await addBeside(key, 1);
     db.full();
     assert.equal(await dbUpdate<Row>(STORES.games, key, r => ({ ...r, b: 2 })), "full");
-    await bring(key, 2);
+    await addBeside(key, 2);
     db.full(false);
     assert.deepEqual([rowsOf().has(key), branchesOf(key)], [false, undefined]);
     assert.deepEqual([await dbGet(STORES.games, key), await dbGet(STORES.branches, key)], [{ a: 1, b: 2 }, [1, 2]]);
@@ -353,21 +357,58 @@ for (const why of ["full", "fault"] as const) {
 test("a change beside an owner that the store keeps while the change is on its way: both are in the store", async () => {
   await refuse("k", "full");
   // The change's transaction finds no owner in the store, and the owner's write ends before the memory has the change
-  await Promise.all([bring("k", 1), dbKeep(STORES.games, "k", { a: 2 })]);
+  await Promise.all([addBeside("k", 1), dbKeep(STORES.games, "k", { a: 2 })]);
   assert.deepEqual([rowsOf().get("k"), branchesOf("k"), tabOnly(STORES.branches, "k")], [{ a: 2 }, [1], null]);
-  for (const store of [STORES.games, STORES.branches]) await dbDelete(store, "k");
+  await drop("k");
 });
 
 test("a change beside an owner whose write is kept, while the store fails the change: it waits for the owner's next write", async () => {
   await refuse("l", "full");
-  await bring("l", 1);
+  await addBeside("l", 1);
   db.fail(1, "readwrite", STORES.branches);
   assert.equal(await dbKeep(STORES.games, "l", { a: 2 }), null); // the owner is kept all the same
-  assert.deepEqual([rowsOf().get("l"), branchesOf("l")], [{ a: 2 }, undefined]);
   assert.deepEqual(await dbGet(STORES.branches, "l"), [1]);
+  assert.deepEqual([rowsOf().get("l"), branchesOf("l")], [{ a: 2 }, undefined]);
   assert.equal(await dbKeep(STORES.games, "l", { a: 3 }), null);
+  await dbGet(STORES.branches, "l");
   assert.deepEqual([branchesOf("l"), tabOnly(STORES.branches, "l")], [[1], null]);
-  for (const store of [STORES.games, STORES.branches]) await dbDelete(store, "l");
+  await drop("l");
+});
+
+for (const again of ["kept", "full, then kept", "a fault, then kept"]) {
+  test(`a change beside an owner that another tab kept and deleted does not come back with the owner (${again})`, async () => {
+    await refuse("p", "full");
+    await addBeside("p", 1);
+    rowsOf().set("p", { a: 5 }); // another tab keeps the owner, this tab reads it, and the other tab deletes it
+    await dbGet(STORES.games, "p");
+    rowsOf().delete("p");
+    const owner = () => dbUpdate<Row>(STORES.games, "p", r => r ?? { a: 9 });
+    if (again.startsWith("full")) db.full(); else if (again !== "kept") db.fail(1, "readwrite", STORES.games);
+    if (again !== "kept") assert.notEqual(await owner(), null);
+    db.full(false);
+    assert.equal(await owner(), null);
+    assert.equal(await dbGet(STORES.branches, "p"), undefined);
+    assert.deepEqual([rowsOf().get("p"), branchesOf("p")], [{ a: 9 }, undefined]);
+    await dbDelete(STORES.games, "p");
+  });
+}
+
+test("the owner's answer does not wait for the write of what waits beside it", async () => {
+  for (const write of [() => dbKeep(STORES.games, "q", { a: 2 }), () => dbUpdate<Row>(STORES.games, "q", r => ({ ...r, a: 2 }))]) {
+    await refuse("q", "full");
+    await addBeside("q", 1);
+    const before = db.puts(STORES.games).length;
+    db.hold();
+    const answer = write();
+    while (db.puts(STORES.games).length === before) await turn();
+    await turn();
+    db.release();
+    db.hold(); // the store hangs from here on: the second write gets no end
+    const late = new Promise(step => setTimeout(() => step("late"), 200));
+    try { assert.equal(await Promise.race([answer, late]), null); } finally { db.release(); }
+    assert.deepEqual([await dbGet(STORES.branches, "q"), tabOnly(STORES.branches, "q")], [[1], null]);
+    await drop("q");
+  }
 });
 
 // A record of the store with a change that a full store refused, which the memory holds

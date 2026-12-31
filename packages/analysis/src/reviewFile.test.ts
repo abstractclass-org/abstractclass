@@ -168,12 +168,13 @@ test("a file's variations stay with a game that the browser did not keep, and go
   assert.deepEqual(inStore(id), [false, false]);
   assert.deepEqual([(await game(id)).record, await dbGet(STORES.branches, id)], ["k l m", branches]);
   assert.deepEqual(tabOnly(STORES.branches, id), { why: "blocked", fault: true });
-  // The game comes again, by its record alone, and the store takes it: its variations go with it
+  // The game comes again, by its record alone, and the store takes it: its variations go after it
   assert.equal((await store.saveGame("k l m", parse("k l m"))).kept, true);
-  assert.deepEqual([inStore(id), tabOnly(STORES.branches, id)], [[true, true], null]);
   assert.deepEqual(await dbGet(STORES.branches, id), branches);
+  assert.deepEqual([inStore(id), tabOnly(STORES.branches, id)], [[true, true], null]);
 
   // The mark of a review that is taken brings the game to the store at once, with the variations
   const marked = await load("n o p", MODELS);
+  await dbGet(STORES.branches, marked);
   assert.deepEqual([inStore(marked), tabOnly(STORES.branches, marked)], [[true, true], null]);
 });
