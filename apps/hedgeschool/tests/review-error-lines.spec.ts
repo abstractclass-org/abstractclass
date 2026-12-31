@@ -252,7 +252,8 @@ for (const site of SITES) {
     });
 
     test("the board editor: a line about a click on the board goes before a press, and no button moves", async ({ page }) => {
-      await page.setViewportSize({ width: 390, height: 720 });
+      // The whole page is in view. On a page that scrolls, the browser scrolls to make up for a line that goes
+      await page.setViewportSize({ width: 390, height: 2400 });
       const field = await openEditorPage(page, site.at("/editor")), position = await field.inputValue();
       const start = button(page, "Standard start"), hint = page.locator("section p.text-error[role=status]");
       await expect(button(page, "Analyze")).toBeEnabled({ timeout: 60_000 }); // the board is there
