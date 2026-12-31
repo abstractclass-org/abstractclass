@@ -29,7 +29,9 @@ let mount = $state(0);
 /** Gives the router's state to each entry of the history that a change of the `#` by location.assign makes while the
  *  tab's memory holds a record (such as the review's `#game=`). The router reads an entry with no state as a change of
  *  the `#` alone: Back to it from another page would change the address and keep that page. With the state, Back opens
- *  the entry's page, as the browser's load of it would. SiteFrame starts it as it mounts. Returns its end. */
+ *  the entry's page, as the browser's load of it would. An entry that a game's `#` made before the memory held a record
+ *  needs nothing here: the browser then loads the page again for that game (reloadPage), and the router's start gives
+ *  the state to an entry that has none. SiteFrame starts this as it mounts. Returns its end. */
 export function keepEntries() {
 	const give = () => {
 		if (history.state !== null) return;
