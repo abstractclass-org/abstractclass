@@ -75,6 +75,8 @@ How strong each setting plays against people is not measured yet.
        "HedgeFund ahead" on the left, "You ahead" on the right. A typed number sets the komi when the player
        leaves the box or presses Enter. The slider then shows the stop nearest to it. A number outside the range, or
        not whole, stays in the box with the range, and no side starts a game until it changes, as for the visits.
+       The help above the slider keeps the room of its longest text, so a new number moves neither the slider nor the
+       side buttons: a press on a side button also ends the number, and the button must stay under the pointer.
      - **Whole points:** Enclosure's areas are exact rationals (the engine counts the faces of the edges, whose corners
        include the points where edges cross), so a margin can be any number, at any komi. A half point does not keep a
        game from ending level here, as it does in Go, where every score is whole. A game with a komi can end level, as

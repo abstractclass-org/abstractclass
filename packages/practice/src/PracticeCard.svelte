@@ -96,7 +96,14 @@
       {#if komiWrong}
         <p id="komi-message" class="text-xs text-error" role="alert">{komiRule.typed} from {range(-komiRule.largest)} to {range(komiRule.largest)}.</p>
       {/if}
-      <p id="komi-help" class="text-xs text-muted">{komiRule.what} {komiRule.help(choices.komi, bot)}</p>
+      <!-- The help keeps the room of its longest text, so a new komi moves neither the slider nor the buttons under it:
+           a press on a button also ends the number in the field, and the button would leave the pointer. -->
+      <div class="grid text-xs text-muted">
+        <p id="komi-help" class="col-start-1 row-start-1">{komiRule.what} {komiRule.help(choices.komi, bot)}</p>
+        {#each [0, komiRule.grain, -komiRule.grain, komiRule.largest, -komiRule.largest] as komi, i (i)}
+          <p class="col-start-1 row-start-1 invisible" aria-hidden="true">{komiRule.what} {komiRule.help(komi, bot)}</p>
+        {/each}
+      </div>
       <input type="range" min={-komiRule.largest} max={komiRule.largest} step={komiRule.step} value={choices.komi}
              aria-label="Komi" aria-valuetext={komiRule.help(choices.komi, bot)}
              class="w-full mt-1 accent-(--accent)"

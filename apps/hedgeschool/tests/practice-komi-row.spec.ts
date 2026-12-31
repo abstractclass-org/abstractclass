@@ -2,7 +2,8 @@
 // School, on Cyanotype and on Mistak (the card is shared), at a desktop width and at the narrowest phone width of the layout
 // tests. The 0 stands under the slider's middle, where the thumb stands at komi 0. The bot's label is wider than the
 // player's, so a row that spaces its three labels by their widths puts the 0 away from the middle. The text of each
-// side label keeps to the slider's width and does not touch the 0, also with a bot's name of one long word. Run:
+// side label keeps to the slider's width and does not touch the 0, also with a bot's name of one long word. The help
+// above the slider keeps its room for each komi, so a number that a press ends does not move the button pressed. Run:
 // npm run test:layout -- tests/practice-komi-row.spec.ts --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and
 // MISTAK_BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
@@ -77,4 +78,29 @@ for (const { site, practice, keepChoices } of SITES) {
         });
       });
   }
+
+  // The widths are many, as the width at which a text takes one more line depends on the font. The number is typed and
+  // then ended by Enter, which reads it as a press on a button does.
+  test(`${site}: a new komi moves no button under it`, async ({ page }) => {
+    test.skip(!practice, `${site.toUpperCase()}_BASE_URL gives no ${site} preview`);
+    await keepChoices(page);
+    await page.goto(practice!);
+    const field = page.locator("#komi"), random = page.getByRole("button", { name: "Play as Random" });
+    await expect(random).toBeEnabled({ timeout: 60_000 }); // the rules are loaded
+    const largest = Number(await field.getAttribute("max")), step = Number(await field.getAttribute("step"));
+    const slider = page.getByRole("slider", { name: "Komi" }), moved: string[] = [];
+    for (let width = 320; width <= 400; width += 10) {
+      await page.setViewportSize({ width, height: 900 });
+      const places = new Set<number>();
+      for (const komi of [step, -step, largest, -largest, 0]) {
+        const before = await slider.getAttribute("aria-valuetext");
+        await field.fill(String(komi));
+        await field.press("Enter");
+        await expect(slider).not.toHaveAttribute("aria-valuetext", before!); // the card has read the number
+        places.add(await random.evaluate(button => Math.round(button.getBoundingClientRect().y + scrollY)));
+      }
+      if (places.size > 1) moved.push(`${width} px: ${[...places].join(", ")}`);
+    }
+    expect(moved, "the widths where the button moves, and its places").toEqual([]);
+  });
 }

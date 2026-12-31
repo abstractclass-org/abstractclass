@@ -18141,3 +18141,6 @@ item 10.
     first tap opened nothing in 15 of 15 on Cyanotype and on Mistak, and in 5 of 5 on Hedge School after a position that
     was turned down. The second tap opened the board each time.
   - The wait is far below 300 ms, so the page shows no sign of it.
+- **Practice's komi help** changed its number of lines with the komi, so a press on a side button that ended the number
+  moved the button by 16 px. In Segoe UI that was at 320 px on Hedge School and on Cyanotype, and at 390 px on Mistak.
+  In DejaVu Sans it was at 320 px on Cyanotype. Now the help keeps the room of its longest text.
