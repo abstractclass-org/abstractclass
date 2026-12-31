@@ -17966,10 +17966,11 @@ abscls-7bblh, after the entry above. The designs are in [design 06](../design/06
   touch, Mistak's marks have their room at 390 pixels and none has it at 320, in Segoe UI and in DejaVu Sans.
 - **Now one rule holds for the three sites:** the header opens while a move is smaller or cut, or a mark is gone. Where
   only a mark is gone, each move is already in full, so the button's title says "Show the moves with their marks ⇅".
-- **The title of a move without its mark can keep a twin that is gone.** This is read in the code, and no run has shown
-  it yet. The page measured the names again when a mark came or went, but not when the twins of a mark changed. On
-  Cyanotype, a variation of the player's can be a twin of a candidate. After its deletion, with another twin left, the
-  title still names it. The measure now follows the mark's words. On Hedge School and Mistak the twins come from the
-  engine's result alone, so no case is known there.
+- **The title of a move without its mark kept a twin that was gone.** The page measured the names again when a mark came
+  or went, but not when the twins of a mark changed. On Cyanotype, a variation of the player's can be a twin of a
+  candidate. After its deletion, with another twin left, the title still named it. A browser case in
+  `apps/hedgeschool/tests/narrow.spec.ts` shows this with the old measure, on made-up candidates: three legal edits
+  that give one position. The measure now follows the mark's words, and the case passes. On Hedge School and Mistak the
+  twins come from the engine's result alone, so no case is known there.
 - **One reader of the book's table:** the browser cases of the Openings page, of the review and of the layout test read
   its width, its heads and its badges with one helper (`apps/hedgeschool/tests/book-table.ts`).

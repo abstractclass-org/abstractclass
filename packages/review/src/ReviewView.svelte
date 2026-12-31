@@ -2446,9 +2446,9 @@
        counts as cut. A cut name fades at its end. While a name is smaller or cut, or a twins' mark is gone, the Move
        header is a button that opens the column: each name at its full size with its mark, the column as wide as the
        widest name, and the table wider than its box, which then scrolls to the other columns. The # and Move columns
-       come first, so they show at the scroll's start. A name's glyphs (`glyphs`) sit on the middle of its line: their Label sets that (game.ts,
-       `Label`). The Draw column, in a game whose results have a draw chance, sits beside the win column. A game whose
-       engine gives no lead (game.ts, `noLead`: Tak's) has no Lead column.
+       come first, so they show at the scroll's start. A name's glyphs (`glyphs`) sit on the middle of its line: their
+       Label sets that (game.ts, `Label`). The Draw column, in a game whose results have a draw chance, sits beside the
+       win column. A game whose engine gives no lead (game.ts, `noLead`: Tak's) has no Lead column.
        The box is a named container (`candidates`), as wide as the closed table: its content width leaves out the
        scroll bar's room. Where it is 24rem wide or more, the Lead column takes 5.5rem in place of 4.75rem, so that a
        lead has room to spare beside the visits. 24rem is the four other columns and the widest name of Cyanotype's
