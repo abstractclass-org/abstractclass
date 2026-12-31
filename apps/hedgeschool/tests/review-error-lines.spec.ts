@@ -13,8 +13,16 @@ import { expect, test, type Locator, type Page } from "./page-log.ts";
 import { expectErrorColour } from "./error-colour.ts";
 import { openEditorPage } from "./editor-page.ts";
 import { markOld, newLine } from "./new-line.ts";
+import { keepAll } from "./keep-before.ts";
 import { fileInput, loadReviewFile } from "./review-file.ts";
 import { SITES } from "./three-sites.ts";
+import { CONSENT_KEY as CYANOTYPE_CONSENT_KEY } from "../../cyanotype/src/lib/site.ts";
+import { CONSENT_KEY as MISTAK_CONSENT_KEY } from "../../mistak/src/lib/site.ts";
+import { CONSENT_KEY } from "../src/lib/keys.ts";
+
+/** The visitor's Decline, as each site's consent card keeps it, for keepAll: a site reads its own key alone. */
+const DECLINED = Object.fromEntries([CONSENT_KEY, CYANOTYPE_CONSENT_KEY, MISTAK_CONSENT_KEY]
+  .map(key => [key, { games: "denied" }]));
 
 /** Each site's position that reads, and that its engine turns down: no game reaches it, or a hand lacks its cells. */
 const TURNED_DOWN: Record<(typeof SITES)[number]["name"], string> = {
@@ -116,10 +124,12 @@ for (const site of SITES) {
     // One player's steps on one page, with no wait for Analyze: the window's size changes, a position is turned down,
     // Standard start, a wrong text, then Analyze. Analyze is disabled until the engine has judged the position. So the
     // case reads the button at the press. Enabled, the press opens the board. Disabled, it opens nothing and the reason
-    // shows, and the next press, once the button is enabled, opens the board.
+    // shows, and the next press, once the button is enabled, opens the board. The visitor has declined the consent card
+    // before each load: at 390 by 720 pixels it covers the window's lower part, where these buttons can stand.
     for (const again of [false, true]) {
       const name = again ? "the page opened again, then a press on Analyze" : "Standard start, then a press on Analyze";
       test(`the board editor at 390 pixels: ${name} at once gets what the button shows`, async ({ page }) => {
+        await keepAll(page, DECLINED);
         const url = site.at("/editor"), field = await openEditorPage(page, url), position = await field.inputValue();
         await page.setViewportSize({ width: 390, height: 2400 });
         await page.setViewportSize({ width: 390, height: 720 });
@@ -128,7 +138,13 @@ for (const site of SITES) {
         const down = async (button: Locator) => {
           await button.scrollIntoViewIfNeeded();
           const box = (await button.boundingBox())!;
-          await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+          const x = box.x + box.width / 2, y = box.y + box.height / 2;
+          const under = await button.evaluate((b, [x, y]) => { // null: the button itself
+            const top = document.elementFromPoint(x, y);
+            return b.contains(top) ? null : top?.textContent!.trim().slice(0, 60) ?? "nothing";
+          }, [x, y]);
+          expect(under, "what covers the button at the press").toBeNull();
+          await page.mouse.move(x, y);
           const enabled = await button.isEnabled();
           await page.mouse.down();
           await page.waitForTimeout(100);
@@ -146,7 +162,9 @@ for (const site of SITES) {
         await field.fill("not a position");
         if (await down(analyze)) {
           console.log(`${site.name}, ${name}: enabled at the press`);
-          await Promise.all([opensWith(page, position), page.mouse.up()]);
+          const opens = opensWith(page, position).then(() => true, () => false);
+          await page.mouse.up();
+          expect(await opens, "enabled at the press, so the board opens").toBe(true);
           return;
         }
         await page.mouse.up();

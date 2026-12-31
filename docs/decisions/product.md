@@ -17922,7 +17922,7 @@ the field held a text that the page had not read yet. The order is in [design 21
   5 seconds of a press on Analyze, with the new order too (2 of 2 presses on each site). So its two lost clicks there
   with the old order do not prove the cause alone. A probe with fresh pages opened the board in each of 4 presses on
   each site. The script pressed on a page that it had opened again. Two cases of `review-error-lines.spec.ts` for each
-  site repeat its steps, with no wait for the button.
+  site repeat its steps with the consent card declined, and with no wait for the button.
 - **A press while Analyze is disabled opens nothing,** before this change and after it. The button is disabled until
   the engine has judged the position. Read in the code: on Cyanotype and Mistak each change of the position disables
   it until the next answer. So a new, correct position in the field and a press on Analyze at once can lose the click,
