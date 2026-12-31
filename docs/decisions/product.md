@@ -17971,3 +17971,5 @@ abscls-7bblh, after the entry above. The designs are in [design 06](../design/06
   Cyanotype, a variation of the player's can be a twin of a candidate. After its deletion, with another twin left, the
   title still names it. The measure now follows the mark's words. On Hedge School and Mistak the twins come from the
   engine's result alone, so no case is known there.
+- **One reader of the book's table:** the browser cases of the Openings page, of the review and of the layout test read
+  its width, its heads and its badges with one helper (`apps/hedgeschool/tests/book-table.ts`).

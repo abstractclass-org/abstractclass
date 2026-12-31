@@ -56,6 +56,7 @@ import { analysisAt, drawEach } from "./cyanotype-notes.ts";
 import { openPuzzlesPage } from "./learn-page.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
+import { bookTableProblems } from "./book-table.ts";
 import { toMove } from "./move-header.ts";
 import { sidewaysScroll, type Problem } from "./sideways-scroll.ts";
 import { openSupport } from "./support-dialog.ts";
@@ -1518,7 +1519,7 @@ test("layout of the book's table in a review", async ({ page }) => {
     await expect(page.locator(".mv.here")).toHaveText(/^A10-D9/);
     await expect(page.getByRole("region", { name: "Opening book" }).locator("tbody tr[data-move]")).toHaveCount(rows);
     const steady = await steadyMoveList(page, `/review by ${judge}, 360 pixels wide`);
-    expect(await sweep(page, `/review, the book's table by ${judge}`, bookTableProblems)).toBe("");
+    expect(await sweep(page, `/review, the book's table by ${judge}`, bookTable)).toBe("");
     await page.setViewportSize({ width: 1400, height: 900 });
     steady.push(...await steadyMoveList(page, `/review by ${judge}, 1,400 pixels wide`));
     expect(steady).toEqual([]);
@@ -1554,31 +1555,14 @@ async function steadyMoveList(page: Page, where: string): Promise<string[]> {
   return out;
 }
 
-/** The book's table's own rules at the page's size: it fits its box, each head is one line box, and the rows' badges
- *  start at one place, though their edges differ in length. */
-function bookTableProblems(page: Page) {
-  return page.evaluate(() => {
-    const table = document.querySelector('[aria-label="Opening book"] table');
-    const heads = [...table?.querySelectorAll("thead th") ?? []];
-    if (!table || !heads.length) return ["the book's table is not there"];
-    const out: string[] = [];
-    for (const head of heads) {
-      const range = document.createRange();
-      range.selectNodeContents(head);
-      const lines = new Set([...range.getClientRects()].map(r => Math.round(r.top))).size;
-      if (lines !== 1) out.push(`the head "${head.textContent?.trim()}" takes ${lines} lines`);
-    }
-    const box = table.parentElement!;
-    if (table.scrollWidth > box.clientWidth) out.push(`the table is ${table.scrollWidth - box.clientWidth} pixels wider than its box`);
-    // A row's badge is its second cell's image, whose name is its word
-    const starts = new Set([...table.querySelectorAll('tbody td:nth-child(2) [role="img"]')]
-      .map(b => Math.round(b.getBoundingClientRect().left)));
-    if (starts.size !== 1) out.push(`the rows' badges start at ${starts.size} places`);
-    const lengths = new Set([...table.querySelectorAll("tbody tr[data-move]")].map(r => r.getAttribute("data-move")!.length));
-    if (lengths.size < 2) out.push("the rows' edges have one length, so the badges' places prove nothing");
-    return out;
-  });
-}
+/** The book's table's own rules at the page's size (book-table.ts), with the rows' badges. */
+const bookTable: OwnRules = async page => {
+  const table = page.locator('[aria-label="Opening book"] table');
+  const lengths = await table.locator("tbody tr[data-move]")
+    .evaluateAll(rows => new Set(rows.map(r => r.getAttribute("data-move")!.length)).size);
+  return [...await bookTableProblems(table, { badges: true }),
+          ...lengths < 2 ? ["the rows' edges have one length, so the badges' places prove nothing"] : []];
+};
 
 // Openings (design 32, items 5 and 10): its first view at the start, with the book's table, and a fold of the move
 // list open. Only where the build has Openings, which the test book's servers serve. The engine header has two states

@@ -8,6 +8,7 @@
 // serve (edition.ts, OPENINGS): elsewhere the tests are skipped.
 import { test, expect, type Page } from "./page-log.ts";
 import { keepBefore } from "./keep-before.ts";
+import { bookTableProblems } from "./book-table.ts";
 import { drawnEdge, LIT, numberOn, START_PAIRS } from "./board-numbers.ts";
 import { CONSENT_KEY, DISPLAY_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 
@@ -422,18 +423,12 @@ for (const judge of ["edge", "turn"] as const) {
       if (await more.count()) await more.click();
       for (const width of BOOK_WIDTHS) {
         await page.setViewportSize({ width, height: 844 });
-        problems.push(...await table(page).locator("table").evaluate(async (t, where) => {
+        await page.evaluate(async () => {
           await document.fonts.ready;
           await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-          const box = t.parentElement!, out: string[] = [], over = box.scrollWidth - box.clientWidth;
-          if (over > 0) out.push(`${where}: the table is ${over} px wider than its box`);
-          const range = document.createRange();
-          for (const th of t.querySelectorAll("thead th")) {
-            range.selectNodeContents(th);
-            if (range.getClientRects().length > 1) out.push(`${where}: the head "${th.textContent}" is on more than one line`);
-          }
-          return out;
-        }, `${width} px, after "${path}"`));
+        });
+        const found = await bookTableProblems(table(page).locator("table"));
+        problems.push(...found.map(problem => `${width} px, after "${path}": ${problem}`));
       }
     }
     expect(problems).toEqual([]);

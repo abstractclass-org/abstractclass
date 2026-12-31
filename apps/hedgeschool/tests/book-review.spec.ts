@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { test, expect, type Locator, type Page } from "./page-log.ts";
 import { bookLoads } from "./book-loads.ts";
 import { loadReviewFile, type ReviewFileInput } from "./review-file.ts";
+import { bookTableProblems } from "./book-table.ts";
 import { toMove } from "./move-header.ts";
 import { keepBefore } from "./keep-before.ts";
 import { drawnEdge, LIT, numberOn, START_PAIRS } from "./board-numbers.ts";
@@ -440,23 +441,14 @@ test.describe("by turn on a phone", () => {
       await turnTwo(page);
       const badges = table(page).locator("tbody").getByRole("img", { name: LABEL_WORDS });
       await expect(badges.first()).toBeVisible();
-      const lefts = await badges.evaluateAll(all => all.map(e => Math.round(e.getBoundingClientRect().left * 10) / 10));
-      expect(lefts.length).toBeGreaterThan(2);
-      expect(new Set(lefts).size, `the badges' left edges: ${lefts}`).toBe(1);
-      // The table fits its box with no sideways scroll, and the box fits the page
-      const fit = await table(page).locator("table").evaluate(t => {
-        const box = t.parentElement!;
-        return { table: t.scrollWidth, box: box.clientWidth, right: box.getBoundingClientRect().right, page: innerWidth };
-      });
-      expect(fit.table).toBeLessThanOrEqual(fit.box);
-      expect(fit.right).toBeLessThanOrEqual(fit.page);
-      // Each head's words take one line: by turn, a turn's second edge goes under its first in place
-      const lines = await table(page).getByRole("columnheader").evaluateAll(heads => heads.map(h => {
-        const range = document.createRange();
-        range.selectNodeContents(h);
-        return new Set([...range.getClientRects()].map(r => Math.round(r.top))).size;
-      }));
-      expect(lines).toEqual([1, 1, 1, 1]);
+      // Each badge is one of those that the shared check reads (book-table.ts): the image in a row's second cell
+      const count = await badges.count();
+      expect(count).toBeGreaterThan(2);
+      await expect(badges.and(page.locator("td:nth-child(2) *"))).toHaveCount(count);
+      await expect(table(page).getByRole("columnheader")).toHaveCount(4);
+      // The table fits its box, the box fits the page, the badges line up, and each head's words take one line: by turn,
+      // a turn's second edge goes under its first in place
+      expect(await bookTableProblems(table(page).locator("table"), { badges: true })).toEqual([]);
     });
   }
 });
