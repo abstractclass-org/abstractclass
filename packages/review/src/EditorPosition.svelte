@@ -25,6 +25,7 @@
   // under the caret, and a paste would land behind it. So the field's text is selected once, as the page opens, and a
   // paste takes its place. No later write selects it: the caret stays after Enter.
   let input: HTMLInputElement;
+  const on = $derived(analyzable || editor.unread); // Analyze takes a press
   onMount(() => {
     if (input.value) return; // the player typed a text before this code ran (BoardEditor.open reads it)
     void tick().then(() => { if (document.activeElement === input) input.select(); });
@@ -36,7 +37,7 @@
   <!-- The field starts at no width and grows to fill the row (w-0, flex-1). At its default width of 20
        characters it would set the panel's least width, wider than the panel at 320 pixels. -->
   <span class="flex gap-1.5">
-    <input id="position-text" bind:this={input} bind:value={editor.field} spellcheck="false" autocomplete="off" class={[FIELD, "flex-1 w-0 font-mono text-sm"]}
+    <input id="position-text" bind:this={input} bind:value={editor.field} spellcheck="false" autocomplete="off" class={[FIELD, "flex-1 w-0 font-mono text-sm aria-invalid:border-(--error)"]}
            aria-invalid={!!editor.fieldError} aria-describedby={editor.fieldError ? "position-problem" : undefined}
            onchange={editor.readField} />
     <button type="button" class="text-sm" onclick={editor.copy}>{editor.copied ? "Copied" : "Copy"}</button>
@@ -45,8 +46,8 @@
 </div>
 
 <div class="flex flex-wrap items-center gap-2">
-  <button type="button" class="btn-primary" disabled={!analyzable} onclick={editor.analyze}
-          title={analyzable ? "Open the Analysis board from this position" : over ? "The game is over at this position" : "Analyze a position that a game can reach"}>Analyze</button>
+  <button type="button" class="btn-primary" disabled={!on} onclick={() => { if (!editor.analyze()) input.focus(); }}
+          title={on ? "Open the Analysis board from this position" : over ? "The game is over at this position" : "Analyze a position that a game can reach"}>Analyze</button>
   {#each buttons as [name, onclick] (name)}
     <button type="button" class="text-sm" onclick={() => editor.press(onclick)}>{name}</button>
   {/each}

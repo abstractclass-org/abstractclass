@@ -3,8 +3,9 @@
 // packages/site/src/site.css), in both themes, and so does the border of the game record field (aria-invalid). The
 // field's description starts with the form's line. The line and the border go when the player types. The same
 // text again gives a new line, and so does a second text in the board editor's field that fails for the same reason.
-// That line is the field's description, and it moves no button of the editor, so the first click on Analyze counts. A
-// press on Analyze before the engine has judged the position opens nothing. The Import dialog's line is in
+// That line is the field's description, and it moves no button of the editor, so the first click on a button counts.
+// Analyze with such a text keeps the player on the editor, in the field. A press on Analyze before the engine has
+// judged the position opens nothing. The Import dialog's line is in
 // import-dialog-problem.spec.ts. Cyanotype's cases skip when CYANOTYPE_BASE_URL gives no preview, and Mistak's when
 // MISTAK_BASE_URL gives none. Run:
 // npx playwright test tests/review-error-lines.spec.ts --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and
@@ -89,6 +90,7 @@ for (const site of SITES) {
       await expect(field).toHaveAccessibleDescription(problem); // the line stands behind the buttons
       await expect(field).toBeFocused();
       await expect(field).toHaveValue("nor a position");
+      await expectErrorColour(field, "border-top-color");
     });
 
     // A press takes the focus from the field, so the page reads the field's text before the release. What it then says
@@ -114,16 +116,37 @@ for (const site of SITES) {
       { waitUntil: "commit", timeout: 30_000 });
 
     for (const width of [390, 1280]) {
-      test(`the board editor at ${width} pixels: a wrong text, then the first click on Analyze counts`, async ({ page }) => {
+      test(`the board editor at ${width} pixels: a wrong text, then the first click on Analyze leads to the field`, async ({ page }) => {
         await page.setViewportSize({ width, height: 720 });
         const field = await openEditorPage(page, site.at("/editor")), position = await field.inputValue();
         const analyze = button(page, "Analyze"), line = page.locator("p[role=alert]");
         await expect(analyze).toBeEnabled({ timeout: 60_000 });
         const { before, after } = await pressAfter(page, field, "not a position", analyze, line);
         expect(after).toEqual(before);
-        await Promise.all([opensWith(page, position), page.mouse.up()]); // the last position that read
+        await page.mouse.up();
+        await expect(field, "the click counts, and the page stays").toBeFocused();
+        await expect(line).toBeVisible();
+        await expect(field).toHaveValue("not a position");
+        // A button's position takes the text and its reason away, and Analyze opens the board from it
+        await button(page, "Standard start").click();
+        await expect(line).toHaveCount(0);
+        await expect(field).toHaveValue(position);
+        await Promise.all([opensWith(page, position), analyze.click()]);
       });
     }
+
+    test("the board editor: a wrong text, then Analyze by the keyboard leads to the field", async ({ page }) => {
+      const field = await openEditorPage(page, site.at("/editor")), analyze = button(page, "Analyze");
+      await expect(analyze).toBeEnabled({ timeout: 60_000 });
+      for (const key of ["Enter", "Space"]) {
+        await field.fill(`not a position: ${key}`);
+        await analyze.focus();
+        await expect(page.locator("p[role=alert]")).toBeVisible();
+        await expect(analyze).toBeFocused();
+        await page.keyboard.press(key);
+        await expect(field, key).toBeFocused();
+      }
+    });
 
     // The page holds the engine's answer until the test lets it go, so the press comes before it on each machine
     test("the board editor: a press on Analyze before the engine's answer opens nothing, the next one counts", async ({ page }) => {
@@ -134,17 +157,15 @@ for (const site of SITES) {
         return "held";
       }, null);
       const field = await openEditorPage(page, site.at("/editor")), position = await field.inputValue();
-      const analyze = button(page, "Analyze"), line = page.locator("p[role=alert]");
+      const analyze = button(page, "Analyze");
       await field.fill(TURNED_DOWN[site.name]);
       await field.press("Enter");
       await expect(turnedDown(page)).toBeVisible({ timeout: 60_000 });
       await page.evaluate(() => { (window as Holds).held = []; });
       await button(page, "Standard start").click();
       await expect(field).toHaveValue(position);
-      await pressAfter(page, field, "not a position", analyze, line);
-      await page.mouse.up();
       await expect(analyze).toBeDisabled();
-      await expect(line).toBeVisible();
+      await analyze.click({ delay: 100, force: true }); // force: Playwright would wait for the button
       await page.evaluate(() => (window as Holds).held!.forEach(letGo => letGo()));
       await expect(analyze).toBeEnabled({ timeout: 60_000 });
       await Promise.all([opensWith(page, position), analyze.click()]);

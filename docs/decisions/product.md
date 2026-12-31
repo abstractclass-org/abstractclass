@@ -18113,3 +18113,17 @@ opens the address's game by its number ([design 34](../design/34-tak-site.md), "
   saves 14 lines, and the served files stay the same. But a bundler cannot drop its unused parts. In a test bundle of
   `tools.ts` alone, Hedge School's review page then loads 26,929 characters in place of 14,658, and each Tools page
   about 12,300 more.
+
+### Analyze with a text that does not read keeps the player on the editor (2027-01-01)
+
+abscls-0dx2d. It replaces the last point of the entry before. The rules are in [design 21](../design/21-analysis.md),
+item 10.
+
+- **The fault:** a player pastes a position that is cut off at its end, and presses Analyze. The board of the position
+  before the paste opened. The page that said why the text did not read was gone, so nothing told the player that the
+  board was not theirs.
+- **Now** the page stays on the three sites. The reason shows, and the field gets the focus. Enter and Space on the
+  button do the same. Standard start and the button that removes everything still take the text and its reason away.
+- **The button takes this press also after a position that the engine turned down.** It was off there, so the press
+  would have done nothing until the page had read the text.
+- **A red border** marks the field while its text does not read, as in the Import dialog and the Review tab.

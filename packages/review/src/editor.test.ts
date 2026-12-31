@@ -147,7 +147,7 @@ test("a later text that reads takes a reason away at once, also when the board h
   assert.deepEqual([editor.field, editor.fieldError], ["start", null]);
 });
 
-test("Copy and Analyze take the position, not the field's text", async t => {
+test("Copy takes the position, not the field's text", async t => {
   const page = open(t), { editor } = page;
   editor.field = "no word";
   page.log.length = 0;
@@ -156,8 +156,24 @@ test("Copy and Analyze take the position, not the field's text", async t => {
   assert.equal(editor.copied, true);
   t.mock.timers.tick(2000);
   assert.equal(editor.copied, false);
-  editor.analyze();
-  assert.deepEqual(page.log, ["copy start", "editor_analyze", "open https://site.test/analysis#position=start&via=editor"]);
+  assert.deepEqual(page.log, ["copy start"]);
+});
+
+test("Analyze opens the board from the position, but not while the field holds a text that does not read", async t => {
+  const page = open(t), { editor } = page, opened = () => page.log.filter(l => /^(open |editor_analyze)/.test(l));
+  page.log.length = 0;
+  assert.equal(editor.unread, false);
+  editor.field = "no word";
+  assert.equal(editor.unread, true, "the page has not read it: the press leads to the reason");
+  editor.readField();
+  await settle();
+  assert.equal(editor.unread, true);
+  assert.equal(editor.analyze(), false, "the page stays, and the field needs the player");
+  assert.deepEqual([opened(), editor.field, editor.fieldError?.reason], [[], "no word", "not a word: no word"]);
+  editor.press(() => { page.word = "start"; }); // a button's position takes the text away
+  assert.equal(editor.unread, false);
+  assert.equal(editor.analyze(), true);
+  assert.deepEqual(opened(), ["editor_analyze", "open https://site.test/analysis#position=start&via=editor"]);
 });
 
 test("an engine that does not start shows it, and makes one report", async t => {

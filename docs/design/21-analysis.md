@@ -328,6 +328,11 @@ engine does by itself.
       `packages/review/src/editor.svelte.ts`).
     - **Analyze** opens the Analysis board from the position (`/analysis#position=…`), after the board asks before it
       replaces its analysis.
+    - **Analyze with a text in the field that does not read** keeps the player on the editor, by the mouse and by the
+      keyboard. The reason shows, and the field gets the focus and a red border, as in the Import dialog. The board of
+      the last position that read does not open: the player asked for the position in the field. So Analyze takes a
+      press while the field holds such a text, or a text that the page has not read, also when the engine turned down
+      the position before it. The editors of Cyanotype and Mistak do the same.
     - **Standard start** and **Remove all edges** reset it. The field then shows the new position. A text in the field
       that did not read goes, with its reason, also when the board holds that position already.
 11. **An analysis file opens with its own network,** as a review file's game reviews with its own (design 09). The

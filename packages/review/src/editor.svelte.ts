@@ -44,6 +44,10 @@ export class BoardEditor<A> {
   private worker: EngineWorker | null = null; // from before its start, so that a page that goes meanwhile ends it
   private left = false;
   private position = ""; // the latest one that counts, which the browser keeps: Copy and Analyze take it
+  private taken = $state(""); // the field's text that the page has read last, or has written there
+  /** The field holds a text that the page has not read, or that does not read. Analyze takes a press then, whatever the
+   *  engine said of the position before: the press leads to the reason. */
+  readonly unread = $derived(this.fieldError !== null || this.field !== this.taken);
 
   constructor(private readonly site: EditorSite<A>) {
     onMount(() => this.open()); // before the effects below, which write the field and the browser's copy
@@ -86,7 +90,7 @@ export class BoardEditor<A> {
   private showPosition() {
     const n = this.site.notation();
     if (n === null) return;
-    this.position = this.field = n;
+    this.position = this.field = this.taken = n;
     this.fieldError = null;
     writeLocal(this.site.key, n);
   }
@@ -127,6 +131,7 @@ export class BoardEditor<A> {
    *  Chromium sends the change also while an update takes an edited field out of the page. */
   readField = () => {
     const reason = this.site.read(this.field, "typed");
+    this.taken = this.field;
     this.fieldError = reason ? { reason } : null;
   };
 
@@ -143,9 +148,12 @@ export class BoardEditor<A> {
     setTimeout(() => (this.copied = false), 2000);
   };
 
-  /** Opens the Analysis board from the position. */
-  analyze = () => {
+  /** Opens the Analysis board from the position. False: the field's text does not read, so the page stays, and the
+   *  player has to correct the text. */
+  analyze(): boolean {
+    if (this.fieldError) return false;
     this.site.analytics.track("editor_analyze");
     assignPage(`/analysis#${new URLSearchParams({ position: this.position, via: "editor" })}`);
-  };
+    return true;
+  }
 }
