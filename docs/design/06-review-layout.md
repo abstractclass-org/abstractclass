@@ -380,18 +380,19 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
     up. A search on the Analysis board that reports a wider name widens the slot. The slot never gets narrower in a
     review. In glyphs, a name is a drawing that the view cannot measure from its text: there the slot follows the
     widest name that the table has shown. A name never passes its cell. Below its least size the name is cut, and
-    its last 1.25 em fades out, so that the player sees that it is cut. While a name in the table is smaller than
-    its full size or cut, or a mirror mark has no room and is gone (design 07, item 8), the Move header is a button
-    with a mark: "Move ›" (Hedge School's "Edge ›"). A click opens the column: every name at its full size with its
-    mirror mark, in a column as wide as the widest name, and the table as wide as it then needs, so that its box
-    scrolls sideways. The # and Move columns come first, so they show at the scroll's start, and the others scroll in
-    from the right. A second click ("Move ‹") closes it. The column stays open from position to position until that
-    click, and the page does not keep it. While the box scrolls sideways, it grows by its scroll bar's height, so that
-    its rows stay in view. With nothing to open, the header is the plain word, and a click does nothing. The button's
-    name is the column's word, because a screen reader reads the header's name with each cell of the column. Its title
-    ("Show the moves in full", or "Show the moves with their marks ⇅" where only a mark is gone) is its description,
-    and `aria-expanded` gives its state. A click does not take the focus, so that the page's keys stay on the game. A
-    key's press on the button opens or closes the column too, and the button keeps the focus.
+    its last 1.25 em fades out, so that the player sees that it is cut. The Move header is a button, "Move ›" (Hedge
+    School's "Edge ›"), while the closed column does not show everything: a name is smaller than its full size or
+    cut, or a mirror mark has no room and is gone (design 07, item 8). A click opens the column. It shows every name
+    at its full size with its mirror mark, and it is as wide as the widest name and the marks beside it. The table is
+    then as wide as it needs, so its box scrolls sideways. The # and Move columns come first, so they show at the
+    scroll's start, and the others scroll in from the right. A second click ("Move ‹") closes it. The column stays open
+    from position to position until that click, and the page does not keep it. While the box scrolls sideways, it grows
+    by its scroll bar's height, so that its rows stay in view. With nothing to open, the header is the plain word, and
+    a click does nothing. The button's name is the column's word, because a screen reader reads the header's name with
+    each cell of the column. Its title ("Show the moves in full", or "Show the moves with their marks ⇅" where only a
+    mark is gone) is its description, and `aria-expanded` gives its state. A click does not take the focus, so that the
+    page's keys stay on the game. A key's press on the button opens or closes the column too, and the button keeps the
+    focus while the table still has something to open.
 
 ## Why
 

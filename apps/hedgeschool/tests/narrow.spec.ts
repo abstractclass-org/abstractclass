@@ -449,8 +449,8 @@ function threeNames(): ReviewFileInput {
   return asFile("three-names.json", JSON.stringify({ ...file, branches: { version: 2, nodes: [[EDIT_PATH, 0]] } }));
 }
 
-// A twin that goes while the position stays on screen changes no name and no mark of the table. So it is no new measure
-// by the names alone, and the title of the move without its mark kept the twin (fitNames, tableNames).
+// A twin that goes while the position stays on screen changes no name and no mark of the table. The table measures its
+// names again all the same (fitNames, tableNames), so that the title of a move without its mark loses the twin too.
 test("Cyanotype at 320 pixels: a deleted variation leaves the title of its twin, whose mark is gone", async ({ page }) => {
   const { skip } = SITES.find(s => s.site === "Cyanotype")!;
   test.skip(Boolean(skip), skip);

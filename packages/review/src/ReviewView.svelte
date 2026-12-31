@@ -1170,9 +1170,10 @@
   // and the table as wide as it then needs, so that the box scrolls to the columns after it. A second click closes it.
   // It stays open from position to position until the next click, and the page does not keep it.
   let movesOpen = $state(false);
-  // From the names' measure (fitNames): whether, in the closed table, a name is smaller than its full size or cut
-  // (`short`), and whether a twins' mark has no room and is gone (`markGone`): for either, the header offers to open the
-  // column. And the open table's width. The box takes in its scroll bar's height, so that its rows stay in view.
+  // From the names' measure (fitNames): whether a name is smaller than its full size or cut (`short`), and whether a
+  // twins' mark has no room and is gone (`markGone`), both as the closed table was last measured: for either, the header
+  // offers to open the column. And the open table's width. The box takes in its scroll bar's height, so that its rows
+  // stay in view.
   let nameFit = $state({ short: false, markGone: false, open: 0 });
   let scrollBar = $state(0);
   let boxWidth = $state(0); // the box's width, as its observer (below) last saw it
@@ -1978,7 +1979,7 @@
     ...(book?.ready ? BOOK_CLICKS : []),
     ["Click a candidate", "Pin its line on the board. Click the candidate again to unpin it"],
     ["Double-click a candidate", "Play it"],
-    [`Click the ${view.words.Move} header`, `Show each ${view.words.move} in full with its mark ⇅, if the column is too narrow for them. Click the header again to make the column narrow`],
+    [`Click the ${view.words.Move} header`, `If the column is too narrow for the ${view.words.moves} and their marks ⇅, show each ${view.words.move} in full with its mark. Click the header again to make the column narrow`],
     ...view.clicks,
     ["Right-click a variation's move", "Evaluate it, promote its variation, or delete from it"],
   ]);

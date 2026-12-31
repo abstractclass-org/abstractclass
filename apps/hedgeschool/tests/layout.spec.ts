@@ -1519,7 +1519,7 @@ test("layout of the book's table in a review", async ({ page }) => {
     await expect(page.locator(".mv.here")).toHaveText(/^A10-D9/);
     await expect(page.getByRole("region", { name: "Opening book" }).locator("tbody tr[data-move]")).toHaveCount(rows);
     const steady = await steadyMoveList(page, `/review by ${judge}, 360 pixels wide`);
-    expect(await sweep(page, `/review, the book's table by ${judge}`, bookTable)).toBe("");
+    expect(await sweep(page, `/review, the book's table by ${judge}`, bookTableRules)).toBe("");
     await page.setViewportSize({ width: 1400, height: 900 });
     steady.push(...await steadyMoveList(page, `/review by ${judge}, 1,400 pixels wide`));
     expect(steady).toEqual([]);
@@ -1556,7 +1556,7 @@ async function steadyMoveList(page: Page, where: string): Promise<string[]> {
 }
 
 /** The book's table's own rules at the page's size (book-table.ts), with the rows' badges. */
-const bookTable: OwnRules = async page => {
+const bookTableRules: OwnRules = async page => {
   const table = page.locator('[aria-label="Opening book"] table');
   const lengths = await table.locator("tbody tr[data-move]")
     .evaluateAll(rows => new Set(rows.map(r => r.getAttribute("data-move")!.length)).size);

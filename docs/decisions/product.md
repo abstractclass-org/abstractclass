@@ -17974,7 +17974,8 @@ abscls-7bblh, after the entry above. The designs are in [design 06](../design/06
   twins come from the engine's result alone, so no case is known there.
 - **A key that closed the column lost the focus.** An open table has no move that is smaller or cut, and no mark that is
   gone. So the close took the header's button away, and the next measure made a new one. In Chromium 153 the focus then
-  fell to the page. The open table now keeps the closed one's answer, so the button stays, with its focus.
-- **The list of keys** says that the header shows each move in full with its mark, if the column is too narrow for them.
+  fell to the page. The open table now keeps the closed one's answer, so the button stays, with its focus. It goes only
+  where the closed table then has nothing to open.
+- **The list of keys** names the marks too: the header is for a column that is too narrow for the moves and their marks.
 - **One reader of the book's table:** the browser cases of the Openings page, of the review and of the layout test read
   its width, its heads and its badges with one helper (`apps/hedgeschool/tests/book-table.ts`).
