@@ -180,7 +180,8 @@
              previewPlayer={drawer(right)} targets={reasonEdges} onpoint={click} rightClicks />
     </section>
 
-    <section class="grid gap-4 bg-panel border border-line rounded-lg px-4 py-4">
+    <!-- The hint goes as the player types. Gone at the read, in a press, it would move the buttons from the pointer -->
+    <section class="grid gap-4 bg-panel border border-line rounded-lg px-4 py-4" oninput={() => (hint = "")}>
       <h1 class="text-xl font-bold">Board editor</h1>
 
       <div class="grid gap-1.5">

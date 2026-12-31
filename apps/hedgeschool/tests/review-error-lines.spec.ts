@@ -5,11 +5,12 @@
 // text again gives a new line, and so does a second text in the board editor's field that fails for the same reason.
 // That line is the field's description, and it moves no button of the editor, so the first click on a button counts.
 // Analyze with such a text keeps the player on the editor, in the field. A press on Analyze before the engine has
-// judged the position opens nothing. The Import dialog's line is in
-// import-dialog-problem.spec.ts. Cyanotype's cases skip when CYANOTYPE_BASE_URL gives no preview, and Mistak's when
-// MISTAK_BASE_URL gives none. Run:
+// judged the position opens nothing. A line about a click on the board, above the buttons, goes as the player
+// types: no press meets it. The Import dialog's line is in import-dialog-problem.spec.ts. Cyanotype's cases skip when
+// CYANOTYPE_BASE_URL gives no preview, and Mistak's when MISTAK_BASE_URL gives none. Run:
 // npx playwright test tests/review-error-lines.spec.ts --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and
 // MISTAK_BASE_URL.
+import { readFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "./page-log.ts";
 import { expectErrorColour } from "./error-colour.ts";
 import { openEditorPage } from "./editor-page.ts";
@@ -17,6 +18,7 @@ import { markOld, newLine } from "./new-line.ts";
 import { answerRequests } from "./engine-fault.ts";
 import { fileInput, loadReviewFile } from "./review-file.ts";
 import { SITES } from "./three-sites.ts";
+import { writePosition } from "../../cyanotype/src/lib/game/position.ts";
 
 /** Each site's position that reads, and that its engine turns down: no game reaches it, or a hand lacks its cells. */
 const TURNED_DOWN: Record<(typeof SITES)[number]["name"], string> = {
@@ -24,9 +26,40 @@ const TURNED_DOWN: Record<(typeof SITES)[number]["name"], string> = {
   "Cyanotype": "0,0 - -|-|- -|-|- b1 0/0 0",
   "Mistak": "x5/x5/x5/x5/1212121,x4 1 2",
 };
-/** What the engine then says. */
+/** Cyanotype's test positions. */
+const fixtures = JSON.parse(readFileSync("../cyanotype/src/lib/board/fixtures.json", "utf8")).fixtures as
+  { name: string; position: Parameters<typeof writePosition>[0] }[];
+/** Another position that a game reaches, as the site writes it. */
+const OTHER: Record<(typeof SITES)[number]["name"], string> = {
+  "Hedge School": "A10-D10,D10-G12 L10-O9*,O9-Q10*,Q10-T10 b2 0/0 3",
+  "Cyanotype": writePosition(fixtures.find(f => f.name === "A middle game")!.position),
+  "Mistak": "2,x4/x5/x5/x5/x5 2 1",
+};
+/** What the engine says of a position that it turns down. */
 const turnedDown = (page: Page) =>
   page.getByRole("status").filter({ hasText: /No game reaches|cannot read this position/ });
+
+/** Clicks on each site's board that do nothing, and leave a line under the tools that says why. */
+const HINT: Record<(typeof SITES)[number]["name"], (page: Page, field: Locator) => Promise<void>> = {
+  "Hedge School": async (page, field) => {
+    await field.fill("A10-D10,E5-G5*,E15-G15*,E10-G10 Q10-T10 b1 0/0 3"); // Blue has two marks and an edge with none
+    await field.press("Enter");
+    await page.getByRole("radio", { name: "Marks" }).click();
+    for (const name of ["E10", "G10"])
+      await page.locator("svg.board").getByRole("button", { name, exact: true }).click();
+  },
+  "Cyanotype": async page => { // an empty hex of a hand, with no cell chosen: the lower right corner of a blueprint
+    const grid = page.locator("svg.hand.p0 > svg").first(), { width, height } = (await grid.boundingBox())!;
+    await grid.click({ position: { x: width - 5, y: height - 5 } });
+  },
+  "Mistak": async page => { // a wall on a capstone
+    const square = page.getByRole("gridcell", { name: /^a1\b/ });
+    for (const piece of ["Capstone", "Wall"]) {
+      await page.getByRole("radio", { name: piece, exact: true }).click();
+      await square.click();
+    }
+  },
+};
 
 /** A page that holds each request to the engine once `held` is there. A call of one of `held` sends its request. */
 type Holds = { held?: (() => void)[] };
@@ -95,9 +128,9 @@ for (const site of SITES) {
 
     // A press takes the focus from the field, so the page reads the field's text before the release. What it then says
     // must move no button: a button that leaves the pointer gets no click.
-    /** Types `text`, then holds `pressed` down until `said` shows and 100 ms more. The caller lets the mouse go. It gives
-     *  where the panel's buttons stood before the press and at its end. */
-    const pressAfter = async (page: Page, field: Locator, text: string, pressed: Locator, said: Locator) => {
+    /** Types `text`, then holds `pressed` down until `said` shows (`lines` 0: until it has gone) and 100 ms more. The
+     *  caller lets the mouse go. It gives where the panel's buttons stood before the press and at its end. */
+    const pressAfter = async (page: Page, field: Locator, text: string, pressed: Locator, said: Locator, lines = 1) => {
       const buttons = page.locator("section").filter({ has: field }).getByRole("button");
       const places = () => buttons.evaluateAll(all =>
         all.map(b => `${b.textContent!.trim()} ${b.getBoundingClientRect().y}`));
@@ -105,7 +138,7 @@ for (const site of SITES) {
       await pressed.hover();
       const before = await places();
       await page.mouse.down();
-      await expect(said).toBeVisible({ timeout: 60_000 });
+      await expect(said).toHaveCount(lines, { timeout: 60_000 });
       await page.waitForTimeout(100); // a player's press
       return { before, after: await places() };
     };
@@ -177,6 +210,19 @@ for (const site of SITES) {
       await expect(button(page, "Analyze")).toBeEnabled({ timeout: 60_000 }); // the engine answers
       const { before, after } =
         await pressAfter(page, field, TURNED_DOWN[site.name], button(page, "Standard start"), turnedDown(page));
+      expect(after).toEqual(before);
+      await page.mouse.up();
+      await expect(field).toHaveValue(position);
+    });
+
+    test("the board editor: a line about a click on the board goes before a press, and no button moves", async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 720 });
+      const field = await openEditorPage(page, site.at("/editor")), position = await field.inputValue();
+      const start = button(page, "Standard start"), hint = page.locator("section p.text-error[role=status]");
+      await expect(button(page, "Analyze")).toBeEnabled({ timeout: 60_000 }); // the board is there
+      await HINT[site.name](page, field);
+      await expect(hint).toBeVisible();
+      const { before, after } = await pressAfter(page, field, OTHER[site.name], start, hint, 0);
       expect(after).toEqual(before);
       await page.mouse.up();
       await expect(field).toHaveValue(position);

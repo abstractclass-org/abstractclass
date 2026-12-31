@@ -119,7 +119,8 @@
       <p class="min-h-5 text-sm text-muted" aria-live="polite">{pointedLine}</p>
     </section>
 
-    <section class="grid gap-4 bg-panel border border-line rounded-lg px-4 py-4">
+    <!-- The hint goes as the player types. Gone at the read, in a press, it would move the buttons from the pointer -->
+    <section class="grid gap-4 bg-panel border border-line rounded-lg px-4 py-4" oninput={() => (hint = "")}>
       <h1 class="text-xl font-bold">Board editor</h1>
 
       <div class="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 text-sm">

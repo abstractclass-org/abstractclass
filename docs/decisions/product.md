@@ -18127,3 +18127,6 @@ item 10.
 - **The button takes this press also after a position that the engine turned down.** It was off there, so the press
   would have done nothing until the page had read the text.
 - **A red border** marks the field while its text does not read, as in the Import dialog and the Review tab.
+- **The line about a click on the board** (such as "Click a cell in a hand first.") stands above the buttons. A text
+  that read took it away, so in a press the buttons moved up. Now the line goes with the first letter that the player
+  types or pastes in the panel, before any press. The field then moves up once, while the player types.

@@ -308,6 +308,9 @@ engine does by itself.
       phone, as it quotes up to 100 characters of the text, so no empty room waits for it. For a screen reader the
       reason is also the field's description, as the buttons stand between the two. The editors of Cyanotype and Mistak
       have the same order (`packages/review/src/EditorPosition.svelte`).
+    - **The line that says why a click on the board did nothing** stands above the buttons, under the tools. It goes
+      when the player types in a field of the panel. So it does not go in a press on a button, where it would move the
+      buttons up from under the pointer. The editors of Cyanotype and Mistak do the same.
     - **The engine draws and checks the position** at each change (request 16, protocol 0.5's `describe`): the board
       with its regions, and whether a game could reach it. A position that no game reaches shows the engine's reasons,
       its named edges glow on the board, and Analyze is off. A finished game (120 edges) cannot be analyzed either.
