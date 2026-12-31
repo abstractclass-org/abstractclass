@@ -1,8 +1,8 @@
 // The analysis table's Move header (the shared view, packages/review/src/ReviewView.svelte), for the browser tests of
-// both sites. While a move in the table is smaller than its full size or cut, the header is a button that opens the
-// Move column: each move at its full size, in a column as wide as the widest, and the table wider than its box, which
-// then scrolls sideways. A second click closes it. It stays open from position to position. Also the table itself, for
-// the specs of its other columns: its headers and its rows.
+// the sites. While a move in the table is smaller than its full size or cut, or a mirror mark has no room and is gone,
+// the header is a button that opens the Move column: each move at its full size with its mark, in a column as wide as
+// the widest, and the table wider than its box, which then scrolls sideways. A second click closes it. It stays open
+// from position to position. Also the table itself, for the specs of its other columns: its headers and its rows.
 import { expect, type Locator, type Page } from "@playwright/test";
 
 /** The table's box in view: the box of the table whose header has "Visits". */
@@ -12,9 +12,10 @@ export const tableBox = (page: Page) => page.locator('div:has(> table:has(th:tex
 export const headers = (page: Page) => tableBox(page).locator("th").allTextContents();
 export const candidateRows = (page: Page) => tableBox(page).locator("tr[data-rank]");
 
-/** The table's names (each one's size, as a share of its cell's font size, and whether it is cut), the Move header's
- *  button, whether the box scrolls sideways, and whether the box is narrower than the table's least width (each
- *  column's widest text, design 06, item 12), where it scrolls sideways with the column closed too. */
+/** The table's names (each one's size, as a share of its cell's font size, and whether it is cut), whether a mirror
+ *  mark is gone, whether the header should open for either (`opens`), the Move header's button, whether the box scrolls
+ *  sideways, and whether the box is narrower than the table's least width (each column's widest text, design 06, item
+ *  12), where it scrolls sideways with the column closed too. */
 export const readTable = (box: Locator) => box.evaluate(b => {
   const names = [...b.querySelectorAll<HTMLElement>("[data-name]")].map(s => {
     const range = document.createRange();
@@ -22,9 +23,11 @@ export const readTable = (box: Locator) => box.evaluate(b => {
     return { size: parseFloat(getComputedStyle(s).fontSize) / parseFloat(getComputedStyle(s.parentElement!).fontSize),
              cut: range.getBoundingClientRect().width > s.clientWidth + 0.5 };
   });
+  const short = names.some(n => n.size < 0.999 || n.cut);
+  const markGone = [...b.querySelectorAll<HTMLElement>("[data-name] + *")].some(mark => !mark.getClientRects().length);
   const button = b.querySelector("[data-move-head] button");
   const least = parseFloat(getComputedStyle(b.querySelector("table")!).minWidth) || 0;
-  return { names, short: names.some(n => n.size < 0.999 || n.cut), button: !!button, sideways: b.scrollWidth > b.clientWidth,
+  return { names, short, markGone, opens: short || markGone, button: !!button, sideways: b.scrollWidth > b.clientWidth,
            noRoom: least > b.clientWidth + 0.5 };
 });
 
@@ -73,5 +76,5 @@ export async function checkMoveHeader(page: Page, word: string) {
   await expect(head).toHaveAttribute("aria-expanded", "false");
   t = await readTable(box);
   expect(t.sideways, "the box scrolls sideways only where it has no room for the table").toBe(t.noRoom);
-  expect(t.button).toBe(t.short);
+  expect(t.button).toBe(t.opens);
 }

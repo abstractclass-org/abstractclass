@@ -19,7 +19,7 @@
 //     load-failure.spec.ts, which runs on the partners' test builds of Cyanotype and Mistak.
 //   - The candidates' table, at 320 to 390 pixels: a mirror mark passed its cell's edge and was cut (Hedge School
 //     and Mistak), or took its room from a move that was then cut (Cyanotype). In both fonts (packages/review,
-//     fitNames).
+//     fitNames). A mark with no room is gone, and a tap on the Move header shows it.
 //   - The area map's line over the board, at 320 to 390 pixels: the reading under the pointer lost its start, the
 //     point's name. In both fonts (packages/review, ReviewView.svelte).
 // Run: npx playwright test tests/narrow.spec.ts (the previews running first).
@@ -34,10 +34,11 @@ import { learnFile } from "./cyanotype-learn-data.ts";
 import { CYANOTYPE, LITE, reviewStoredFile, toolLink } from "./cyanotype-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { MISTAK, MISTAK_REVIEW, NO_MISTAK, THREE_MOVES, atMistak, keepEngineOff, openMistakReview } from "./mistak-review.ts";
-import { tableBox, toMove } from "./move-header.ts";
+import { readTable, tableBox, toMove } from "./move-header.ts";
 import { openKeptReview, servePartner } from "./partner-page.ts";
 import { loadReviewFile, openReviewFile } from "./review-file.ts";
 import { sidewaysScroll } from "./sideways-scroll.ts";
+import { PHONE } from "./touch.ts";
 import { ENGINE_KEY } from "../src/lib/keys.ts";
 import { encodeShare } from "../src/lib/game/share.ts";
 import { parseRecord } from "../src/lib/game/record.ts";
@@ -426,6 +427,35 @@ for (const m of MARKED) for (const width of [320, 390]) {
     expect(await readMarks(page), "with room").toEqual({ marked: narrow.marked, shown: narrow.marked, problems: [] });
   });
 }
+
+// A phone's scroll bars take no room, so at 390 pixels Mistak's marks have theirs there. None has it at 320.
+test.describe("by touch", () => {
+  const width = 320;
+  test.use({ ...PHONE, viewport: { width, height: 844 } });
+
+  for (const m of MARKED) {
+    test(`${m.site} on a phone shows a mirror mark that has no room after a tap on the Move header`, async ({ page }) => {
+      const { skip } = SITES.find(s => s.site === m.site)!;
+      test.skip(Boolean(skip), skip);
+      test.setTimeout(180_000);
+      await m.open(page);
+      await showPosition(page, width, m.moves);
+      const closed = await readMarks(page), { short } = await readTable(tableBox(page));
+      expect(closed.marked, "the position has a row with a mark").toBeGreaterThan(0);
+      expect(closed.shown, "no mark has room").toBe(0);
+      const head = tableBox(page).locator("[data-move-head] button");
+      await expect(head).toHaveAttribute("aria-expanded", "false");
+      await expect(head).toHaveAttribute("title", short ? /^Show the (moves|edges) in full$/ : /^Show the moves with their marks ⇅$/);
+      await head.tap();
+      await expect(head).toHaveAttribute("aria-expanded", "true");
+      expect(await readMarks(page), "open").toEqual({ marked: closed.marked, shown: closed.marked, problems: [] });
+      await expect(tableBox(page).locator("[data-name] + *").first()).toBeInViewport({ ratio: 1 });
+      await head.tap();
+      await expect(head).toHaveAttribute("aria-expanded", "false");
+      expect(await readMarks(page), "closed again").toEqual(closed);
+    });
+  }
+});
 
 for (const width of [320, 390]) {
   test(`Hedge School at ${width} pixels keeps the start of the area map's reading`, async ({ page }) => {

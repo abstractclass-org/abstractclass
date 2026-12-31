@@ -1168,10 +1168,10 @@
   // and the table as wide as it then needs, so that the box scrolls to the columns after it. A second click closes it.
   // It stays open from position to position until the next click, and the page does not keep it.
   let movesOpen = $state(false);
-  // From the names' measure (fitNames): whether a name is smaller than its full size or cut, so that the header offers
-  // to open the column, and the open table's width. The box takes in its scroll bar's height, so that its rows stay in
-  // view.
-  let nameFit = $state({ short: false, open: 0 });
+  // From the names' measure (fitNames): whether a name is smaller than its full size or cut (`short`), and whether a
+  // twins' mark has no room and is gone (`markGone`): for either, the header offers to open the column. And the open
+  // table's width. The box takes in its scroll bar's height, so that its rows stay in view.
+  let nameFit = $state({ short: false, markGone: false, open: 0 });
   let scrollBar = $state(0);
   let boxWidth = $state(0); // the box's width, as its observer (below) last saw it
   /** The fixed columns' widths in px (#, the win column, Draw, Lead and Visits: 0 for a column that the table does not
@@ -1331,7 +1331,8 @@
    *
    *  A twins' mark shows whole or not at all, and the name comes first. Closed, the mark goes where it would pass its
    *  cell, or where the name is cut beside it: the name then has the whole cell. The board's number on each twin says
-   *  the same where the board draws the row, and the name's title takes the mark's words. */
+   *  the same where the board draws the row, and the name's title takes the mark's words. A touch shows no title, so
+   *  the header then opens the column, which has room for each mark. */
   function fitNames() {
     if (!table) return;
     const range = document.createRange();
@@ -1375,6 +1376,7 @@
       names[i].style.maxWidth = "100%";
     }
     if (view.fitName) fit(out.map(i => names[i]), alone, out.map(i => full[i]), view.fitName);
+    const markGone = out.length > 0;
     let short = false;
     const cuts = names.map(el => {
       const cut = isCut(el), cell = getComputedStyle(el.parentElement!);
@@ -1385,7 +1387,8 @@
     const open = Math.ceil(table.getBoundingClientRect().width - head.getBoundingClientRect().width
                            + parseFloat(paddingLeft) + parseFloat(paddingRight) + widest + after);
     names.forEach((el, i) => el.toggleAttribute("data-cut", cuts[i]));
-    if (nameFit.short !== short || nameFit.open !== open) nameFit = { short, open };
+    if (nameFit.short !== short || nameFit.markGone !== markGone || nameFit.open !== open)
+      nameFit = { short, markGone, open };
   }
   // The table's names (fitNames) are measured once the table shows a position's rows, in their form, open or closed;
   // again when the columns' widths change, or the box's width changes (a hidden tab's box has none); and when the fonts
@@ -2438,10 +2441,10 @@
        names together, by their cell's width (enclosureView.ts), and where the game's names differ much in width
        (`fitName`), each name by its own width, as large as its cell allows. Below the game's least size the text would
        be hard to read, so the name is cut there. A name never passes its cell, so that a name that the cell clips
-       counts as cut. A cut name fades at its end. While a name is smaller or cut, the Move header is a button that
-       opens the column: each name at its full size, the column as wide as the widest name, and the table wider than
-       its box, which then scrolls to the other columns. The # and Move columns come first, so they show at the
-       scroll's start. A name's glyphs (`glyphs`) sit on the middle of its line: their Label sets that (game.ts,
+       counts as cut. A cut name fades at its end. While a name is smaller or cut, or a twins' mark is gone, the Move
+       header is a button that opens the column: each name at its full size with its mark, the column as wide as the
+       widest name, and the table wider than its box, which then scrolls to the other columns. The # and Move columns
+       come first, so they show at the scroll's start. A name's glyphs (`glyphs`) sit on the middle of its line: their Label sets that (game.ts,
        `Label`). The Draw column, in a game whose results have a draw chance, sits beside the win column. A game whose
        engine gives no lead (game.ts, `noLead`: Tak's) has no Lead column.
        The box is a named container (`candidates`), as wide as the closed table: its content width leaves out the
@@ -2474,9 +2477,9 @@
         <!-- The Move header, while it can open or close the column: a button, its mark after the word. A click does not
              focus it, so that the page's keys stay on the game. -->
         <th>#</th>
-        <th data-move-head>{#if movesOpen || nameFit.short}<button type="button" aria-expanded={movesOpen}
+        <th data-move-head>{#if movesOpen || nameFit.short || nameFit.markGone}<button type="button" aria-expanded={movesOpen}
               class="inline-flex max-w-full items-baseline gap-[0.3em] p-0 border-0 rounded-none bg-transparent text-inherit hover:text-ink"
-              title={movesOpen ? "Make the column narrow again" : `Show the ${view.words.moves} in full`}
+              title={movesOpen ? "Make the column narrow again" : `Show the ${view.words.moves} ${nameFit.short ? "in full" : "with their marks ⇅"}`}
               onmousedown={e => e.preventDefault()} onclick={() => (movesOpen = !movesOpen)}>{view.words.Move}<span
               aria-hidden="true">{movesOpen ? "‹" : "›"}</span></button>{:else}{view.words.Move}{/if}</th>
         <!-- A game with a unit for its score (Tak's flats) gives it in the Lead heading's title only ("Lead (flats)"), so

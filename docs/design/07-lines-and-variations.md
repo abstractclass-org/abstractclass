@@ -235,7 +235,8 @@ cut edges that are on the board, so a line drawn over the board can show edges t
      twin ("Mirror: A10-D11"). The marks stand in one column, after a slot as wide as the widest edge's name.
      A mark shows whole or not at all, and the move comes first: where the cell has no room for both, as in a phone's
      window, the mark goes and the move has the whole cell (`fitNames`). The move's title then has the mark's words,
-     because the board numbers only the rows that it draws. The open column ("Edge ›") shows each mark. The board
+     because the board numbers only the rows that it draws. A touch shows no title, so the table's header opens the
+     column where a mark is gone ("Edge ›", design 06, item 12), and the open column shows each mark. The board
      draws both edges with the pair's rank. Pointing lights one edge: the row is the searched edge, and on the board the
      edge under the pointer, with its own line. While that line shows, the other edge of the pair leaves the board, as
      the other candidates do. The ranks count the distinct moves, so the start's first five moves are ranks 1 to 5, not
