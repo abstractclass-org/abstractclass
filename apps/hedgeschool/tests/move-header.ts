@@ -12,10 +12,10 @@ export const tableBox = (page: Page) => page.locator('div:has(> table:has(th:tex
 export const headers = (page: Page) => tableBox(page).locator("th").allTextContents();
 export const candidateRows = (page: Page) => tableBox(page).locator("tr[data-rank]");
 
-/** The table's names (each one's size, as a share of its cell's font size, and whether it is cut), whether a mirror
- *  mark is gone, whether the header should open for either (`opens`), the Move header's button, whether the box scrolls
- *  sideways, and whether the box is narrower than the table's least width (each column's widest text, design 06, item
- *  12), where it scrolls sideways with the column closed too. */
+/** The table's names (each one's size, as a share of its cell's font size, and whether it is cut), whether one is smaller
+ *  or cut (`short`), whether the header should open, for that or for a mirror mark that is gone (`opens`), the Move
+ *  header's button, whether the box scrolls sideways, and whether the box is narrower than the table's least width (each
+ *  column's widest text, design 06, item 12), where it scrolls sideways with the column closed too. */
 export const readTable = (box: Locator) => box.evaluate(b => {
   const names = [...b.querySelectorAll<HTMLElement>("[data-name]")].map(s => {
     const range = document.createRange();
@@ -27,7 +27,7 @@ export const readTable = (box: Locator) => box.evaluate(b => {
   const markGone = [...b.querySelectorAll<HTMLElement>("[data-name] + *")].some(mark => !mark.getClientRects().length);
   const button = b.querySelector("[data-move-head] button");
   const least = parseFloat(getComputedStyle(b.querySelector("table")!).minWidth) || 0;
-  return { names, short, markGone, opens: short || markGone, button: !!button, sideways: b.scrollWidth > b.clientWidth,
+  return { names, short, opens: short || markGone, button: !!button, sideways: b.scrollWidth > b.clientWidth,
            noRoom: least > b.clientWidth + 0.5 };
 });
 

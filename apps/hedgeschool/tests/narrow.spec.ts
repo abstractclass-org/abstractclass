@@ -434,13 +434,13 @@ for (const m of MARKED) for (const width of [320, 390]) {
  *  with one shape. The first two are candidates, made up, and the third is a variation. The page leaves out a stored
  *  variation that the rules refuse. */
 const ONE_EDIT = { first: "1:0,0>1:2,1", candidate: "1:1,0>1:0,1", variation: "1:1,1>1:0,-1" }, EDIT_AT = 8;
-const EDIT_PATH = [...movesOf("twin").slice(0, EDIT_AT), ONE_EDIT.variation].join(" ");
+const BEFORE_EDIT = movesOf("twin").slice(0, EDIT_AT).join(" ");
+const EDIT_PATH = `${BEFORE_EDIT} ${ONE_EDIT.variation}`;
 
 function threeNames(): ReviewFileInput {
   const { buffer } = learnFile("twin") as { buffer: Buffer }, file = JSON.parse(buffer.toString());
-  const before = movesOf("twin").slice(0, EDIT_AT).join(" ");
   for (const [key, value] of file.analyses) {
-    if (readAnalysisKey(key).moves !== before || !value.candidates) continue;
+    if (readAnalysisKey(key).moves !== BEFORE_EDIT || !value.candidates) continue;
     const made = [ONE_EDIT.first, ONE_EDIT.candidate].map(parseMove)
       .map(m => ({ ...value.candidates[0], edge: m, line: [m] }));
     const names = Object.values(ONE_EDIT);
@@ -485,7 +485,7 @@ test.describe("by touch", () => {
       expect(closed.shown, "no mark has room").toBe(0);
       const head = tableBox(page).locator("[data-move-head] button");
       await expect(head).toHaveAttribute("aria-expanded", "false");
-      await expect(head).toHaveAttribute("title", short ? /^Show the (moves|edges) in full$/ : /^Show the moves with their marks ⇅$/);
+      await expect(head).toHaveAttribute("title", short ? /^Show the (moves|edges) in full$/ : /^Show the (moves|edges) with their marks ⇅$/);
       await head.tap();
       await expect(head).toHaveAttribute("aria-expanded", "true");
       expect(await readMarks(page), "open").toEqual({ marked: closed.marked, shown: closed.marked, problems: [] });
@@ -501,6 +501,13 @@ test.describe("by touch", () => {
       await head.tap();
       await expect(head).toHaveAttribute("aria-expanded", "false");
       expect(await readMarks(page), "closed again").toEqual(closed);
+      // By the keyboard, one button opens and closes the column, so it keeps the focus
+      await head.focus();
+      await page.keyboard.press("Enter");
+      await expect(head).toHaveAttribute("aria-expanded", "true");
+      await page.keyboard.press("Enter");
+      await expect(head).toHaveAttribute("aria-expanded", "false");
+      await expect(head).toBeFocused();
     });
   }
 });

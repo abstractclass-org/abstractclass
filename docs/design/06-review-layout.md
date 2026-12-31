@@ -385,13 +385,13 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
     with a mark: "Move ›" (Hedge School's "Edge ›"). A click opens the column: every name at its full size with its
     mirror mark, in a column as wide as the widest name, and the table as wide as it then needs, so that its box
     scrolls sideways. The # and Move columns come first, so they show at the scroll's start, and the others scroll in
-    from the right. A second click ("Move ‹") closes it. The column stays open from
-    position to position until that click, and the page does not keep it. While the box scrolls sideways, it grows
-    by its scroll bar's height, so that its rows stay in view. With nothing to open, the header is the plain word,
-    and a click does nothing. The button's name is the column's word, because a screen reader reads the header's
-    name with each cell of the column. Its title ("Show the moves in full", or "Show the moves with their marks
-    ⇅" where only a mark is gone) is its description, and `aria-expanded` gives its state. A click
-    does not take the focus, so that the page's keys stay on the game.
+    from the right. A second click ("Move ‹") closes it. The column stays open from position to position until that
+    click, and the page does not keep it. While the box scrolls sideways, it grows by its scroll bar's height, so that
+    its rows stay in view. With nothing to open, the header is the plain word, and a click does nothing. The button's
+    name is the column's word, because a screen reader reads the header's name with each cell of the column. Its title
+    ("Show the moves in full", or "Show the moves with their marks ⇅" where only a mark is gone) is its description,
+    and `aria-expanded` gives its state. A click does not take the focus, so that the page's keys stay on the game. A
+    key's press on the button opens or closes the column too, and the button keeps the focus.
 
 ## Why
 

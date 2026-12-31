@@ -1170,9 +1170,9 @@
   // and the table as wide as it then needs, so that the box scrolls to the columns after it. A second click closes it.
   // It stays open from position to position until the next click, and the page does not keep it.
   let movesOpen = $state(false);
-  // From the names' measure (fitNames): whether a name is smaller than its full size or cut (`short`), and whether a
-  // twins' mark has no room and is gone (`markGone`): for either, the header offers to open the column. And the open
-  // table's width. The box takes in its scroll bar's height, so that its rows stay in view.
+  // From the names' measure (fitNames): whether, in the closed table, a name is smaller than its full size or cut
+  // (`short`), and whether a twins' mark has no room and is gone (`markGone`): for either, the header offers to open the
+  // column. And the open table's width. The box takes in its scroll bar's height, so that its rows stay in view.
   let nameFit = $state({ short: false, markGone: false, open: 0 });
   let scrollBar = $state(0);
   let boxWidth = $state(0); // the box's width, as its observer (below) last saw it
@@ -1203,7 +1203,7 @@
    *  badge ("99"), the win column its headers for both sides and ">99.9%" or "100.0%", Draw the same chances and its
    *  header, Lead (where the engine gives a lead) its header and the widest lead (`leadForms`), Visits its header
    *  and the most visits. The texts of the rows are measured in the first row's semibold, the headers in their medium.
-   *  The Move column needs its header and its mark ("Move ›"), which it shows when a name is cut. Each column keeps
+   *  The Move column needs its header and its mark ("Move ›"), which it shows when it can open. Each column keeps
    *  its own width where the box has room (# 1.75rem, Wins 4.5rem, Lead 4.75rem and 5.5rem from a 24rem box, Visits
    *  3rem), or its need where that is wider. In a narrower box the columns give their spare room, each down to its
    *  need, so that the Move column keeps its least width. In a box narrower still, the table keeps its least width,
@@ -1378,8 +1378,10 @@
       names[i].style.maxWidth = "100%";
     }
     if (view.fitName) fit(out.map(i => names[i]), alone, out.map(i => full[i]), view.fitName);
-    const markGone = out.length > 0;
-    let short = false;
+    // The open table keeps the closed one's answer. Without it, the close would take the header's button away until the
+    // next measure, and a new button does not have the focus of the key's press.
+    const markGone = movesOpen ? nameFit.markGone : out.length > 0;
+    let short = movesOpen && nameFit.short;
     const cuts = names.map(el => {
       const cut = isCut(el), cell = getComputedStyle(el.parentElement!);
       short ||= cut || parseFloat(getComputedStyle(el).fontSize) < parseFloat(cell.fontSize) - 0.05;

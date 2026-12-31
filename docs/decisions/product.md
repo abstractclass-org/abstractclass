@@ -17972,5 +17972,8 @@ abscls-7bblh, after the entry above. The designs are in [design 06](../design/06
   `apps/hedgeschool/tests/narrow.spec.ts` shows this with the old measure, on made-up candidates: three legal edits
   that give one position. The measure now follows the mark's words, and the case passes. On Hedge School and Mistak the
   twins come from the engine's result alone, so no case is known there.
+- **A key that closed the column lost the focus.** An open table has no move that is smaller or cut, and no mark that is
+  gone. So the close took the header's button away, and the next measure made a new one. In Chromium 153 the focus then
+  fell to the page. The open table now keeps the closed one's answer, so the button stays, with its focus.
 - **One reader of the book's table:** the browser cases of the Openings page, of the review and of the layout test read
   its width, its heads and its badges with one helper (`apps/hedgeschool/tests/book-table.ts`).
