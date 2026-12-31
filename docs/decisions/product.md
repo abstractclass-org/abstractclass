@@ -17936,3 +17936,17 @@ the field held a text that the page had not read yet. The order is in [design 21
   engine's reasons.
 - **The words of a click stay:** Analyze opens the board from the last position that read, also when the field holds a
   text that does not.
+
+### What an import brings waits beside a game that the tab alone holds (2027-01-01)
+
+When the browser refuses a game, the tab's memory holds it. The import then goes on with the file's variations, and the
+store could take those with no game there (abscls-7bon6).
+
+- **Now** the variations of a review file or of a shared review wait in the tab with the game. When the store later
+  keeps the game, by its review's mark or because the player brings it again, the variations go there too. The game's
+  own write comes first and alone, so it cannot fail because the variations do not fit.
+- **The review's mark and the settings needed no change.** They are fields of the game's own record
+  (`markReviewed`, `setGameSettings`), so the store never has them without the game.
+- **The player's own variations still go to the store at once,** also with the game in the tab alone. No file has them,
+  and an import of the same game finds them again. Such a write takes the import's waiting variations along.
+- **The engine's results still go to the store too.** They belong to positions, and not to a game.

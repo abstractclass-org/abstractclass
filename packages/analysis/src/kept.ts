@@ -103,9 +103,11 @@ export function mergeBranches(kept: KeptBranches | null, added: KeptBranches | n
   return { version: 2, nodes: [...mine, ...fresh] };
 }
 
-/** Adds variations to the ones kept for the game `id` (mergeBranches), in one transaction of the store (dbUpdate). */
+/** Adds the variations of an import to the ones kept for the game `id` (mergeBranches), in one transaction of the store
+ *  (dbUpdate). While the tab's memory alone holds the game, they wait there with it, and go to the store with it. */
 export const addBranches = (id: string, added: KeptBranches) =>
-  dbUpdate<KeptBranches>(STORES.branches, id, kept => mergeBranches(kept ?? null, added) ?? undefined);
+  dbUpdate<KeptBranches>(STORES.branches, id, kept => mergeBranches(kept ?? null, added) ?? undefined,
+                         STORES.games, true);
 
 /** What a player changed in a kept tree. A write carries it, and makes it to the tree that the store has then (treeAfter,
  *  boardAfter), so that the changes of two tabs both stay. A node is named by its path key. */

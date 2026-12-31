@@ -4,13 +4,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
-import { STORES, dbDelete, dbGet, dbPutMany } from "@abstractclass/storage/db.ts";
+import { STORES, dbDelete, dbGet, dbPutMany, tabOnly } from "@abstractclass/storage/db.ts";
 import { analysisKey, cacheGetAtLeast, lineKeyMoves } from "./cache.ts";
 import { NotKept, gameStore, loadFailure, refusedGame, setGameSettings, unreadLink, type StoredGame } from "./games.ts";
 import { EngineFailed } from "@abstractclass/engine/startCheck.ts";
 import { REVIEW_FILE_VERSION, reviewFiles, type FileReview, type ReviewFile } from "./reviewFile.ts";
 
-memoryDb(); // before the first read or write: db.ts opens the store once
+const db = memoryDb(); // before the first read or write: db.ts opens the store once
 const local = new Map<string, string>();
 Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
   getItem: (k: string) => local.get(k) ?? null, setItem: (k: string, v: string) => void local.set(k, v),
@@ -154,4 +154,26 @@ test("the tab finds a loaded review file's results at a position that it noted a
   await files.importReview({ ...file(OURS, LITE, 512, "looked"),
                              analyses: [[analysisKey("looked", LITE.model, [], 512), { visits: 512 }]] }, MODELS, [OURS]);
   assert.deepEqual(await cacheGetAtLeast("looked", LITE.model, [], 512), { visits: 512 });
+});
+
+test("a file's variations stay with a game that the browser did not keep, and go to the store with it", async () => {
+  const branches: ReviewFile["branches"] = { version: 2, nodes: [["a x", 0]] };
+  const inStore = (id: string) => [STORES.games, STORES.branches].map(store => db.rows(store).has(id));
+  const load = async (record: string, models: Set<string>) => {
+    db.fail(1, "readwrite", STORES.games); // the game's own write: the later ones work
+    return (await files.importReview({ ...file(OURS, LITE, 512, "ours", record), branches }, models, [OURS])).id;
+  };
+  // A review that is not taken writes no mark, so the store never gets the game: no variations are there without it
+  const id = await load("k l m", new Set());
+  assert.deepEqual(inStore(id), [false, false]);
+  assert.deepEqual([(await game(id)).record, await dbGet(STORES.branches, id)], ["k l m", branches]);
+  assert.deepEqual(tabOnly(STORES.branches, id), { why: "blocked", fault: true });
+  // The game comes again, by its record alone, and the store takes it: its variations go with it
+  assert.equal((await store.saveGame("k l m", parse("k l m"))).kept, true);
+  assert.deepEqual([inStore(id), tabOnly(STORES.branches, id)], [[true, true], null]);
+  assert.deepEqual(await dbGet(STORES.branches, id), branches);
+
+  // The mark of a review that is taken brings the game to the store at once, with the variations
+  const marked = await load("n o p", MODELS);
+  assert.deepEqual([inStore(marked), tabOnly(STORES.branches, marked)], [[true, true], null]);
 });

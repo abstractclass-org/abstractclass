@@ -50,6 +50,9 @@ come first, and the look. The site is static, and the engine runs in the visitor
    - **A stored game changes in one transaction,** which reads the game and writes it (`db.ts`, `dbUpdate`). Two tabs
      can change one game at the same moment, and both changes stay. Variations that come with a game (a review file, a
      shared review) join the kept ones in the same way.
+     While the tab alone holds the game, they wait in the tab beside it (`addBranches`), also when the store would take
+     them. When the store later keeps the game, they go to the store too. The player's own variations of such a game go
+     to the store as soon as it takes them, because no file has them.
    - **A change that the browser refuses waits in the tab's memory as a change,** not as a whole old game. The tab's
      next write of that game makes the change again, on the game as the store has it then. So an old value never goes
      over a newer one of another tab: the settings, the partner site, and a review's mark of another engine or network

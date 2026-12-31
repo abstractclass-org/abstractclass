@@ -13,6 +13,9 @@
 // - A write that the browser refuses for space (a full store) goes to the memory, as the change that it makes to the
 //   store's record. A read makes that change to the record as the store has it now, so it joins the store's records and
 //   the memory's, by key, each key once. A later write that the store keeps takes the key out of the memory.
+// - A record that belongs to another one (an import's variations, to its game) can stay in the memory while the memory
+//   alone holds that one, also when the store would take it (dbUpdate, `beside`). It goes to the store after its owner
+//   (bring).
 // - A write that fails in another way (an error of the browser, such as UnknownError) is a fault, not a refusal: it
 //   still fails and says why (dbKeep answers it), and the memory holds its values too, marked as a fault. A fault is
 //   no refusal of the store (onRefusal hears none).
@@ -137,8 +140,9 @@ const lastValue = (store: string, key: string): Answer => {
  *  It changes nothing in place, and it can run more than once. */
 type Change = (value: unknown) => unknown;
 /** A record that the tab's memory holds: its value as the tab last had it, why (TabOnly), whether the store has held a
- *  value of its key (`stored`: an older one, or another tab's), and the changes that the store lacks, in their order. */
-interface Row extends TabOnly { value: unknown; stored: boolean; changes: Change[] }
+ *  value of its key (`stored`: an older one, or another tab's), and the changes that the store lacks, in their order.
+ *  `beside`: the store of the record that it goes to the store with (dbUpdate). */
+interface Row extends TabOnly { value: unknown; stored: boolean; changes: Change[]; beside?: string }
 /** What the browser gave for a record of the store (none: undefined), or null when it gave no answer. */
 type Answer = { value: unknown } | null;
 /** The tab's memory in the store's place: for each store, the records that the browser did not keep in this page's
@@ -405,6 +409,20 @@ function forget(store: string, keys: string[]) {
   if (rows?.size) for (const key of keys) rows.delete(key);
 }
 
+/** Sends to the store the memory's records that wait beside the record `key` of `owner` (dbUpdate, `beside`), once the
+ *  store has kept that one. A write of its own for each: the owner stays kept when the store refuses them, and they then
+ *  wait for its next write. */
+async function bring(owner: string, key: string) {
+  for (const [store, rows] of tab) {
+    if (rows.get(key)?.beside !== owner) continue;
+    try {
+      await dbUpdate(store, key, () => undefined, owner);
+    } catch (e) { // a change's own error, which is no failure of the owner's write
+      console.error("storage: a change that waited beside its owner", e);
+    }
+  }
+}
+
 /** The calls of dbKeep, dbUpdate and dbDelete so far: each takes the next number. */
 let calls = 0;
 const idOf = (store: string, key: string) => `${store} ${key}`;
@@ -422,7 +440,7 @@ export async function dbKeep(store: string, key: string, value: unknown): Promis
   latest.set(id, call);
   try {
     const outcome = await attempt(store, "readwrite", one(s => s.put(value, key)));
-    if ("value" in outcome) { forget(store, [key]); return null; }
+    if ("value" in outcome) { forget(store, [key]); await bring(store, key); return null; }
     if (outcome.uncopyable) return outcome.failure; // the memory cannot copy it either, and the console showed why
     const older = answerOf(await ask(store, key));
     if (latest.get(id) !== call || removedSince(call, store, key)) return outcome.failure;
@@ -443,18 +461,24 @@ export const dbPut = async (store: string, key: string, value: unknown) => (awai
  *  can run more than once, and changes nothing in place. Answers as dbKeep: null when the browser kept the record, also
  *  when nothing changed. After a refusal or a fault the tab's memory holds the change (tabOnly), where it gives a
  *  value. `owner`: the store whose record of the same key this one belongs to (a game, for its variations). The same
- *  transaction reads it: where it is gone, nothing is written, and the memory's changes go too.
+ *  transaction reads it: where it is gone, nothing is written, and the memory's changes go too. Where the tab's memory
+ *  alone has it, the change is written all the same: a player's own change is kept where it can be. With `beside`, for
+ *  a change that is nothing without its owner (an import's variations: the file still has them), it waits in the memory,
+ *  as after the owner's own failure, which is the answer. The store's next kept write of the owner takes it along.
  *  A refused change goes with a delete that was called after it (removedSince). */
 export async function dbUpdate<T>(store: string, key: string, change: (value: T | undefined) => T | undefined,
-                                  owner?: string): Promise<StoreFailure | null> {
+                                  owner?: string, beside = false): Promise<StoreFailure | null> {
   const own = change as Change, call = ++calls;
   let sent: Change[] = [], gone = false;
+  let alone = null as Row | null; // the owner's row, where the change waits beside it
   let thrown = null as { error: unknown } | null; // the change's own error, which is the caller's
   const outcome = await attempt(store, "readwrite", (s, tx, fail) => {
     const owned = owner ? tx.objectStore(owner).get(key) : null, get = s.get(key); // the answers come in this order
     get.onsuccess = () => {
-      gone = !!owned && present(tab.get(owner!)?.get(key), owned.result) === undefined;
+      const ownerRow = owner ? tab.get(owner)?.get(key) : undefined;
+      gone = !!owned && present(ownerRow, owned.result) === undefined;
       if (gone) return;
+      if (beside && ownerRow && owned!.result === undefined) { alone = ownerRow; return; }
       const row = tab.get(store)?.get(key);
       sent = row?.changes ?? [];
       let next: unknown;
@@ -484,24 +508,29 @@ export async function dbUpdate<T>(store: string, key: string, change: (value: T 
     forget(store, [key]);
     return null;
   }
-  if ("value" in outcome) {
+  if ("value" in outcome && !alone) {
     // A change that came to the memory after this transaction read it stays there
     const row = tab.get(store)?.get(key), left = row?.changes.filter(c => !sent.includes(c));
     if (left?.length) row!.changes = left; else forget(store, [key]);
+    await bring(store, key);
     return null;
   }
-  if (outcome.uncopyable) return outcome.failure;
+  const failed: Failed = "value" in outcome ? { failure: alone!.why, atOpen: !alone!.fault } : outcome;
+  if (failed.uncopyable) return failed.failure;
   // The memory's row is read after the store's answer, with the changes that other calls added meanwhile
   const older = answerOf(await ask(store, key)), row = tab.get(store)?.get(key);
-  if (removedSince(call, store, key)) return outcome.failure;
+  if (removedSince(call, store, key)) return failed.failure;
   // The changes of a record that the store had and that is deleted meanwhile go with it
   const earlier = row?.stored && older && older.value === undefined ? [] : row?.changes ?? [];
   const value = own(older ? apply(older.value, earlier) : row?.value);
-  if (value === undefined) return outcome.failure;
+  if (value === undefined) return failed.failure;
   const held = keepInTab(store, () => [[key, {
     value: structuredClone(value), stored: holdsOlder(older, row), changes: [...earlier, own],
-  }]], outcome);
-  return held ? outcome.failure : "blocked";
+    beside: beside ? owner : row?.beside,
+  }]], failed);
+  // The store kept the owner while this change was on its way here: the change follows it
+  if (held && alone && !tab.get(owner!)?.has(key)) await bring(owner!, key);
+  return held ? failed.failure : "blocked";
 }
 /** Removes a key's value, from the store and from the tab's memory. Answers whether the value is gone: the browser
  *  removed it, or the memory alone held it. When the browser fails to remove a value of its own, the answer is false,
