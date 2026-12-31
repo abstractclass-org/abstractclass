@@ -76,11 +76,11 @@ for (const tool of TOOLS) {
     const next = await shownGames(page);
     expect(next.map(g => g.id)).not.toContain(GAMES[0].id);
     await expect.poll(() => rows(page), "the next page").toEqual(wanted(next));
-    await page.getByLabel("Size").selectOption("6");
+    await page.locator("#size").selectOption("6");
     const six = await shownGames(page);
     expect(new Set(six.map(g => g.size))).toEqual(new Set([6]));
     await expect.poll(() => rows(page), "the size 6").toEqual(wanted(six));
-    await page.getByLabel("Size").selectOption("8");
+    await page.locator("#size").selectOption("8");
     await expect.poll(() => rows(page), "the size 8").toEqual(wanted([GAMES[4]]));
   });
 
