@@ -264,18 +264,22 @@ async function checkStored(page: Page) {
   storedChecked = true;
 }
 
-/** Puts the results `entries` (each key with its result) in the browser's store of analyses on the page's site, and
- *  makes the database with the site's stores when the site has none yet. A page that opens next reads them. */
-export function putResults(page: Page, entries: readonly (readonly [string, unknown])[]) {
-  return page.evaluate(([[name, store], stores, entries]) => new Promise<void>((resolve, reject) => {
+/** Puts `entries` (each key with its value) in the browser's store `store` on the page's site: results in the store of
+ *  analyses by default, or games, each under its id, in the store of games. It makes the database with the site's
+ *  stores when the site has none yet. A page that opens next reads them. */
+export function putResults(page: Page, entries: readonly (readonly [string, unknown])[],
+                           store: (typeof STORES)[keyof typeof STORES] = STORES.analysis) {
+  return page.evaluate(([name, store, stores, entries]) => new Promise<void>((resolve, reject) => {
     const open = indexedDB.open(name);
     open.onupgradeneeded = () => { for (const s of stores) open.result.createObjectStore(s); };
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
-      const tx = open.result.transaction(store, "readwrite");
-      for (const [key, value] of entries) tx.objectStore(store).put(value, key);
-      tx.oncomplete = () => { open.result.close(); resolve(); };
-      tx.onerror = tx.onabort = () => reject(tx.error);
+      try { // a database without the store throws here
+        const tx = open.result.transaction(store, "readwrite");
+        for (const [key, value] of entries) tx.objectStore(store).put(value, key);
+        tx.oncomplete = () => { open.result.close(); resolve(); };
+        tx.onerror = tx.onabort = () => reject(tx.error);
+      } catch (e) { reject(e); }
     };
-  }), [STORE, Object.values(STORES), entries] as const);
+  }), [NAME, store, Object.values(STORES), entries] as const);
 }

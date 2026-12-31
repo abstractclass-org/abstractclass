@@ -17,11 +17,11 @@
 // Run: npx playwright test tests/review-names.spec.ts --project=chromium, with BASE_URL and MISTAK_BASE_URL.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
-import { NAME, STORES } from "../../../packages/storage/src/db.ts";
+import { STORES } from "../../../packages/storage/src/db.ts";
 import { ENGINE_KEY } from "../src/lib/keys.ts";
 import { edgeName } from "../src/lib/engine/notation.ts";
 import { ENGINE_KEY as TAK_ENGINE_KEY } from "../../mistak/src/lib/site.ts";
-import { LITE } from "./cyanotype-review.ts";
+import { LITE, putResults } from "./cyanotype-review.ts";
 import { MISTAK, NO_MISTAK, TEST_GAME, atMistak, readMistakReview } from "./mistak-review.ts";
 import { ownResults, replay, replies, type Names } from "./replay-results.ts";
 import { FIXTURE } from "./win-review.ts";
@@ -146,20 +146,7 @@ async function review(page: Page, site: Site, game: Game, pace: number, auto: bo
   await page.evaluate(([key, settings]) => localStorage.setItem(key, settings),
     [site.engineKey, JSON.stringify({ ...LITE, on: true, workers: 2 })]);
   const stored = { version: 1, id: "names", record: game.record, added: new Date(1.79e12).toISOString() };
-  // A new page has no database yet: the open makes it, with the site's stores, as putResults does.
-  await page.evaluate(([name, stores, store, g]) => new Promise<void>((resolve, reject) => {
-    const o = indexedDB.open(name);
-    o.onupgradeneeded = () => { for (const s of stores) o.result.createObjectStore(s); };
-    o.onerror = () => reject(o.error);
-    o.onsuccess = () => {
-      try {
-        const tx = o.result.transaction(store, "readwrite");
-        tx.objectStore(store).put(g, g.id);
-        tx.oncomplete = () => { o.result.close(); resolve(); };
-        tx.onerror = tx.onabort = () => reject(tx.error);
-      } catch (e) { reject(e); }
-    };
-  }), [NAME, Object.values(STORES), STORES.games, stored] as const);
+  await putResults(page, [[stored.id, stored]], STORES.games);
   await page.addInitScript(replay, { table: replies(game.results, site.names), pace });
   await page.addInitScript(watchNames, [auto, FONT] as const);
   await page.goto(site.url("/review#game=names"));

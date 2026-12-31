@@ -46,19 +46,6 @@ function putCopies(page: Page, engines: { search: string; model: string }[]) {
   }), [[NAME, STORES.analysis], `|${search}|${model}|`, analyses, engines] as const);
 }
 
-/** Puts the games `games` in the site's store of games, each under its key (putResults made the stores). */
-const putGames = (page: Page, games: [string, object][]) => page.evaluate(([name, store, games]) =>
-  new Promise<void>((resolve, reject) => {
-    const open = indexedDB.open(name);
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      const tx = open.result.transaction(store, "readwrite");
-      for (const [key, game] of games) tx.objectStore(store).put(game, key);
-      tx.oncomplete = () => { open.result.close(); resolve(); };
-      tx.onerror = tx.onabort = () => reject(tx.error);
-    };
-  }), [NAME, STORES.games, games] as const);
-
 /** The games in the site's store, each with its key. */
 const keptGames = (page: Page) => page.evaluate(([name, store]) => new Promise<[string, unknown][]>((resolve, reject) => {
   const open = indexedDB.open(name);
@@ -98,7 +85,7 @@ test("a start removes the earlier engines' results that no game needs, and keeps
   await page.goto(new URL("/engine/manifest.json", CYANOTYPE).href);
   await putResults(page, stored.analyses);
   await putCopies(page, [{ search: READ_SEARCH, model: stored.model }, ...earlierEngines()]);
-  await putGames(page, games);
+  await putResults(page, games, STORES.games);
   // A start after a release of a new engine, with the same shape of results: the removal of older shapes is not due
   await page.evaluate(([mark, shape]) => localStorage.setItem(mark, shape), [SHAPE_MARK, String(SHAPE)] as const);
   const before = (await keptResults(page)).map(([key]) => key);
