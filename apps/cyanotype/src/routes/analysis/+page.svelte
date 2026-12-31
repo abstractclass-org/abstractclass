@@ -383,7 +383,6 @@
   <BoardFailure line={failure} class={MESSAGE} />
 {:else if R && game && start}
   {@const g = game}
-  <BoardLines back={lines.back} {notice} class={MESSAGE} />
   <NotKeptNote why={g.whyNotKept} what="analysis" />
   <ReviewView view={blueprintsView} {R} game={g} deepVisits={engine.visits} onposition={path => (current = path)} {start}
               onplay={path => g.playLine(path)} reviewVisits={budget} labelVisits={LABEL_VISITS} engine={settings}
@@ -391,6 +390,7 @@
               onfail={siteError} opensAgain={again}
               onfeature={name => trackOnce(`board ${name}`, "feature", { feature_name: name })} gpu={session.gpuView}
               board={{ judged: g.judgedMain, onmain: path => g.setMain(path) }}>
+    {#snippet linesOver()}<BoardLines back={lines.back} {notice} />{/snippet}
     {#snippet tools(unit)}
       <!-- Practice from the position on screen, as Lichess's "Continue from here": not a new board, so beside New, not
            in it. A robot's head, as on Hedge School's board. -->

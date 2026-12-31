@@ -26,6 +26,12 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
 1. **The board fills the height.** Its size is the smaller of the window's height (less the site's header, the bar
    above the board when it shows, and a margin) and the width left after the side columns at their least width. No
    fixed limit. A zoom setting can come later.
+   - **A line over the view** (the Analysis board's notice, a game that this tab alone holds, the network put back)
+     has a row of its own over all the columns, at the view's left edge and at most 1,100 pixels wide. The page gives
+     its lines to the view (`linesOver` of `ReviewView.svelte`), and the view leaves their height out of the board's
+     (`packages/review/src/linesRoom.ts`). The step buttons thus stay in the window. With no line there is no row and
+     no gap. In one column the lines push the board down, and the page scrolls.
+   - A text that stands alone on a page, with no board under it, keeps the page's narrower column.
 2. **The columns follow Lichess's widths,** and its fixed switch to three columns at 1,260 pixels, although the third
    column makes the board smaller on a window just above that width (655 pixels at 1,376 × 952, with the analysis
    column at its least):

@@ -1,5 +1,5 @@
 <script lang="ts">
-	// The lines over a site's review, in this order: the game that this tab alone holds (TabOnlyLine.svelte), the player's
+	// The lines over a site's review (ReviewView.svelte's `linesOver`), in this order: the game that this tab alone holds (TabOnlyLine.svelte), the player's
 	// changes that the browser does not keep (UnreadLine.svelte), then the network put back (`back`, the engine lines'
 	// sessionLines). A game that this tab alone holds has no UnreadLine: a new load of the page would lose the game, and
 	// the first line says until when its review lasts. Where the browser keeps the game and refused a change of it alone
@@ -14,20 +14,18 @@
 	let {
 		tabOnly,
 		game,
-		back,
-		class: cls = ''
+		back
 	}: {
 		tabOnly: HeldOfGame | null;
 		game: { readonly openedUnread: boolean; readonly changesUnkept: boolean; readonly whyNotKept: WhyNotKept | null } | null;
 		back: string;
-		class?: string;
 	} = $props();
 	const gameKept = $derived(!tabOnly || !!tabOnly.change); // the browser has the game
 	const unread = $derived(!!game?.openedUnread && gameKept);
 </script>
 
 {#if tabOnly || unread || back}
-	<div class={['flex flex-col gap-2', cls]}>
+	<div class="flex flex-col gap-2">
 		{#if tabOnly}<TabOnlyLine why={tabOnly} />{/if}
 		{#if game && unread}<UnreadLine shows={game.changesUnkept} />{/if}
 		{#if back}<p class="text-error" role="alert">{back}</p>{/if}

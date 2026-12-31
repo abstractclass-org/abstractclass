@@ -369,11 +369,6 @@
   <BoardFailure line={failure} class={MESSAGE} />
 {:else if R && game && start}
   {@const g = game}
-  <BoardLines back={lines.back} {notice} class={MESSAGE} />
-  {#if broughtKomi}
-    <p class="{MESSAGE} mb-0" role="status">The opening book is at komi 0. Openings does not use the komi of this record.</p>
-  {/if}
-  {#if g.openedUnread}<UnreadLine shows={g.changesUnkept && settled} lines {again} class="{MESSAGE} mb-0" />{/if}
   <NotKeptNote why={g.whyNotKept} what="openings" />
   <!-- The engine header's note says why the position's search waits, only while the engine's switch is on: with the
        switch off, the header says what it says on the Analysis board. -->
@@ -382,6 +377,13 @@
               onengine={(change: Partial<EngineSettings>) => { trackSettingChange(change, engine, false); Object.assign(engine, change); }}
               onfeature={name => trackOnce(`openings ${name}`, "feature", { feature_name: name })} gpu={session.gpuView}
               onfail={siteError} opensAgain={again} board={{ judged: g.judgedMain }}>
+      {#snippet linesOver()}
+        <BoardLines back={lines.back} {notice} />
+        {#if broughtKomi}
+          <p role="status">The opening book is at komi 0. Openings does not use the komi of this record.</p>
+        {/if}
+        {#if g.openedUnread}<UnreadLine shows={g.changesUnkept && settled} lines {again} />{/if}
+      {/snippet}
       <!-- The way back and the Analysis board, in the step bar: on a phone it is fixed to the window's foot, so the way
            back is in view whenever the board is. There each takes its short words, so that the bar keeps two rows:
            its full words stay its name. -->

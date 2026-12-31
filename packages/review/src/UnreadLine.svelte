@@ -13,13 +13,12 @@
 	let {
 		shows,
 		lines = false,
-		again = 'page',
-		class: cls = ''
-	}: { shows: boolean; lines?: boolean; again?: Again; class?: string } = $props();
+		again = 'page'
+	}: { shows: boolean; lines?: boolean; again?: Again } = $props();
 	const read = $derived(lines ? 'your lines on Openings' : 'your variations of this game');
 </script>
 
-<div class={['text-sm', cls]} role="status" data-unread-line>
+<div class="text-sm" role="status" data-unread-line>
 	<p class={[!shows && 'invisible']}>The browser did not read {read}, so it does not keep your new ones. It still keeps the
 		earlier ones. {again === 'link' ? 'Open the link again' : 'Load the page again'} to see them.</p>
 </div>

@@ -8,6 +8,7 @@
   import Icon from "@abstractclass/site/Icon.svelte";
   import StepBar from "./StepBar.svelte";
   import { fitStrip } from "./fitStrip.ts";
+  import { linesRoom } from "./linesRoom.ts";
   import { ONE_COLUMN } from "./oneColumn.ts"; // the analysis under the board, as the style below has it
   import { byMouse } from "./byMouse.ts";
   import { intoView, pageScrollTop } from "@abstractclass/site/pageScroll.ts";
@@ -208,6 +209,7 @@
     // The page's menus in the step bar, before the display settings' button: the Analysis board's New menu (design 21),
     // and the Export menu (design 13), which labels an export by the labels' unit given
     tools?: Snippet<[Unit]>;
+    linesOver?: Snippet; // the lines over the view, such as a notice: at its left edge, and its height leaves out theirs
     // The game's own page, from its record's tags. `note` is a small line under the two links
     siteLink?: { href: string; host: string; note?: string } | null;
     // The game in another program at the position on screen, beside the link to its own page: Mistak's PTN Ninja.
@@ -238,7 +240,7 @@
     engineNote?: string | null;
   }
   let { view, R, progress = null, game, deepVisits = 0, onposition, onplay, labelVisits = 0, engine, onengine, gpu, reviewVisits = 0,
-        deeperPositions = 0, again = null, snapshot = null, board = null, start, tools: pageTools, siteLink = null, openIn = null,
+        deeperPositions = 0, again = null, snapshot = null, board = null, start, tools: pageTools, linesOver, siteLink = null, openIn = null,
         ownSettings, onfeature, onlearnend, onfail, opensAgain = "page", fold = null, engineNote = null }: Props = $props();
   const branches = $derived(game?.shownBranches ?? {});
   const used = (name: string) => onfeature?.(name);
@@ -3360,6 +3362,9 @@
 <main class={["review select-none", threeCols && "wide", board && "board-form", display.win === "gauge" && "gauge-mode", view.box && "fill",
               stripRoom(display.win === "gauge")]}
       style:--fill-h={view.box?.oneColumn}>
+  {#if linesOver}
+    <div class="lines-over flex flex-col gap-2 max-w-[1100px] select-text" {@attach lines => linesRoom(lines, measureSide)}>{@render linesOver()}</div>
+  {/if}
   {#if threeCols}
     <aside class="summary-col {PANEL} flex flex-col overflow-y-auto" style:--side-h={sideHeight}>
       {@render panelHead()}
@@ -3641,11 +3646,12 @@
   .review {
     --gap: 1.25rem;
     --row-gap: 0.8rem;
+    --lines: 0px; /* the room of the lines over the view, with the row's gap (linesRoom.ts) */
     /* The board's width with two lines in the row above it (--board-2, from --tall-2), which gives the row its room
        (--strip: stripRoom in PlayerCard.svelte). The chart takes more than its least only where the width limits the
        board, so that width is the smaller of the width left and the height less the chart's least. An override of --tall
        or --board needs its own of --tall-2 or --board-2. */
-    --tall-2: calc(100vh - var(--site-header) - var(--strip-2) - 2rem);
+    --tall-2: calc(100vh - var(--site-header) - var(--lines) - var(--strip-2) - 2rem);
     --board-2: min(calc(var(--tall-2) - var(--chart-gap) - var(--chart-min)), var(--broad));
     --gauge-w: 0px;
     --summary-min: 250px;
@@ -3655,7 +3661,7 @@
     --others: calc(var(--side-min) + var(--gap));
     /* The height and the width the board could have, then the charts' area under it: at least --chart-min, and what
        the width leaves of the height, up to --chart-max. The board then takes the rest of the height, or its width. */
-    --tall: calc(100vh - var(--site-header) - var(--strip) - 2rem);
+    --tall: calc(100vh - var(--site-header) - var(--lines) - var(--strip) - 2rem);
     /* The page area's width (its container, which leaves out its scroll bar's room), less the page's padding, and 20
        pixels that the side columns share: the room a scroll bar took before the area kept its own. */
     --broad: calc(100cqw - var(--others) - var(--gauge-w) - 2rem - 20px);
@@ -3681,6 +3687,8 @@
       minmax(var(--side-min), var(--side-max));
     grid-template-areas: "summary board side";
   }
+  /* The row before the areas' first one: with no line there is no such row, and no gap for it (linesRoom.ts) */
+  .lines-over { grid-row: span 1 / 1; grid-column: 1 / -1; }
   .summary-col { grid-area: summary; max-height: var(--column); }
   .board-col { grid-area: board; }
   .board-wrap { width: var(--board); flex: none; }

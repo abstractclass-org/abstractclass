@@ -637,9 +637,10 @@ edit in the same commit), so their changes still apply.
   component's properties, its drawing of the board (one SVG, `squareSvg`, or several, `joinedSvg`), and its words in
   the caption and the file's name (`CaptionWords`), or its own caption and the file's words (`FileWords`: Mistak, whose
   caption counts moves and not turns). `src/gif.ts`: the GIF's encoder. `src/ReplaceAnalysis.svelte`: the Analysis
-  board's question before a line brought replaces the analysis kept in the browser. `src/LinesOver.svelte`: the lines
-  over each site's review, in one order: a game that this tab alone holds (`TabOnlyLine.svelte`), changes that the
-  browser does not keep (`UnreadLine.svelte`, which Openings shows too), and the network put back. It also gives the
+  board's question before a line brought replaces the analysis kept in the browser. `src/linesRoom.ts`: the room that
+  the view leaves for the lines over it (design 06, item 1). `src/LinesOver.svelte`: the lines over each site's
+  review, in one order: a game that this tab alone holds (`TabOnlyLine.svelte`), changes that the browser does not keep
+  (`UnreadLine.svelte`, which Openings shows too), and the network put back. It also gives the
   note over the page's foot of changes that the browser did not keep, with the reason (`NotKeptNote.svelte`, also on
   Openings and on the Analysis boards).
   `src/ReviewTab.svelte`: the Review tab without a game (design 22), for each site: the import's form and its failures,
@@ -701,7 +702,8 @@ edit in the same commit), so their changes still apply.
   game's view gives the view (`sounds`). `ConfirmDialog.svelte`: the question before an action that the player cannot
   undo (design 11), for a game's Delete in the Review tab's list and for the privacy page's delete. Its action takes
   `btn-danger` from `site.css`. `BoardLines.svelte`: the lines over each site's Analysis board and over Openings, the
-  network put back and the notice of what the board cannot open. `BoardFailure.svelte`: the line in the place of such a
+  network put back and the notice of what the board cannot open. The review's view places them, as it places
+  `LinesOver.svelte`'s (`linesOver`, design 06, item 1). `BoardFailure.svelte`: the line in the place of such a
   board, when the engine did not start or did not read it. The lines of both are alerts, so that a screen reader says
   them. `AlertText.svelte`: the text of an alert that can come with its page or soon after it, with no action of the
   player. Practice, the review, the board editors, the import pages, the opening book's table, the engine measure,

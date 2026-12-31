@@ -429,7 +429,6 @@
   <BoardFailure line={failure} class={MESSAGE} />
 {:else if R && game && start}
   {@const g = game}
-  <BoardLines back={lines.back} {notice} class={MESSAGE} />
   <NotKeptNote why={g.whyNotKept} what="analysis" />
   <ReviewView view={takView} {R} game={g} deepVisits={engine.visits} onposition={path => (current = path)} {start}
               onplay={path => g.playLine(path)} reviewVisits={budget} labelVisits={LABEL_VISITS} engine={settings}
@@ -437,6 +436,7 @@
               onfail={siteError} opensAgain={again}
               onfeature={name => trackOnce(`board ${name}`, "feature", { feature_name: name })}
               board={{ judged: g.judgedMain, onmain: path => g.setMain(path) }}>
+    {#snippet linesOver()}<BoardLines back={lines.back} {notice} />{/snippet}
     {#snippet tools()}
       <button class="btn-icon" disabled={!practiceHref} onclick={() => practiceHref && assignPage(practiceHref)}
               aria-label="Play the bot from here" title="Play the bot from here"><Icon name="bot" /></button>

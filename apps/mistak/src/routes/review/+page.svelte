@@ -428,7 +428,6 @@
 {:else if game?.error && !game.rulesReady}
   <p class="{MESSAGE} text-error" role="alert"><AlertText line={unreadLine(game, "game", ENGINE_NAME)} /></p>
 {:else if R}
-  <LinesOver {tabOnly} {game} back={lines.back} class="{MESSAGE} mb-0" />
   <ReviewView view={takView} {R} progress={bar.progress} {deeperPositions} {again} {siteLink} {openIn} game={game ?? undefined}
               snapshot={snapshot && { text: snapshot.text, onagain: reviewAgain }}
               deepVisits={snapshot ? 0 : engine.visits} onposition={path => (current = path)} onplay={path => game!.addLine(path)}
@@ -437,6 +436,7 @@
               onfeature={name => kept && trackOnce(`${kept.id} ${name}`, "feature", { feature_name: name })}
               onlearnend={end => track("learn_end", end)}
               ownSettings={own?.from}>
+    {#snippet linesOver()}<LinesOver {tabOnly} {game} back={lines.back} />{/snippet}
     {#snippet tools()}
       <!-- Export (Hedge School's design 13): once the review is done, "Save to …" first for a partner's game, a link
            that shares it, its review file, or its annotated record. -->

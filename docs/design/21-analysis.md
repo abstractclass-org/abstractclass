@@ -135,6 +135,9 @@ engine does by itself.
      - **An engine that fails** in the main line's check refuses nothing. The board opens, and reads the line again
        as it loads. An engine that fails there too gives the engine's line (item 6), and one error report goes for
        both.
+     - **The notice stands at the board's left edge,** in the first row of the view, on the three sites. The board gets
+       smaller by the notice's room, so that the step buttons stay in the window
+       ([design 06](06-review-layout.md), item 1).
      - The main line's check is `linesProblem` (`packages/analysis/src/broughtCheck.ts`), with each site's words
        (`lineProblem`). The moves left out come from the board's load (`GameAnalysis.loadBoard`), and
        `leftOutNotice` (`kept.ts`) gives the notice.

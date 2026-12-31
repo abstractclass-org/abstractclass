@@ -18022,3 +18022,39 @@ part in [design 11](../design/11-early-access.md), "Buttons in the history lists
   tool's address before. An address without the number reads as it did.
 - **Left for later:** the tools on a game's own page of the history (`/games/<number>/...`) still tell the player to
   copy the address. The number is in that address, so the same way fits.
+
+### The lines over a board stand at its edge and leave the step buttons in view (2027-01-01, abscls-8tl1.151)
+
+- **The fault:** the Analysis board's notice stood indented on Cyanotype and Mistak, and pushed the step buttons under
+  the window. Hedge School had both faults too, and a window of 1,100 pixels hid them. The line over a review had the
+  same two faults on the three sites.
+- **The cause was two separate ones:**
+  - The notice was a column of its own, centred in the page (46 rem wide on Cyanotype and Mistak, 1,100 pixels on
+    Hedge School). The view is centred by its own width.
+  - The view takes its height from the window's, and did not count a line over it. The view moved down by the line's
+    room: 54 pixels for one line, 76 for two. Where the width limits Hedge School's square board, the board had 118
+    pixels to spare, so only the side column's own measure mattered. That measure did not run again when the view moved
+    and kept its size: after a refused file on an open board, the step buttons ended at 925 pixels of 900.
+- **Measured with a refused link,** in Chromium with Segoe UI, in pixels (the notice's left edge less the board's, then
+  the lowest edge of the step buttons):
+
+  | Window | Hedge School before | Cyanotype and Mistak before | The three sites now |
+  |---|---|---|---|
+  | 1,100 by 900 | 0, 871 | 159, 946 | 0, 871 |
+  | 1,440 by 900 | 74, 925 | 319, 946 | 0, 871 |
+  | 1,920 by 1,080 | 164, 1,105 | 559, 1,126 | 0, 1,051 |
+
+- **Now** the page gives its lines to the view (`linesOver`), on the Analysis boards, the reviews and Openings. The
+  view puts them in a first row of its grid and leaves their height out of the board's (design 06, item 1).
+- **Hedge School's wider column on the other two sites was not enough:** at 1,920 pixels it leaves the notice 376
+  pixels from their boards.
+- **A line that comes makes the board smaller once,** before the next frame. At 1,440 by 900 pixels, with a notice of
+  one line, Hedge School's board goes from 767 to 732 pixels wide and moves 17 pixels to the right. The boards of the
+  other two keep their width and lose 35 pixels of height. A click on the board plays the right move with the line and
+  after it.
+- **With no line nothing changes:** the pictures before and after are the same, byte for byte, at 390, 800, 1,100, 1,440
+  and 1,920 pixels, on the Analysis boards, a review of each site and Openings.
+- **In one column** the lines push the board down and the step bar stays fixed. The lines stand 16 pixels higher than
+  before, at the view's own margin.
+- **A text alone on a page** (a board that did not open, "Reading the game with the engine's rules…") keeps its narrower
+  column: no board stands under it to line up with.

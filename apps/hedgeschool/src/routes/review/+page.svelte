@@ -429,7 +429,6 @@
 {:else if game?.error && !game.rulesReady}
   <p class="{MESSAGE} text-error" role="alert"><AlertText line={unreadLine(game, "game")} /></p>
 {:else if R}
-  <LinesOver {tabOnly} {game} back={lines.back} class="{MESSAGE} mb-0" />
   <ReviewView view={enclosureView} {R} progress={bar.progress} {deeperPositions} {again} snapshot={snapshot && { text: snapshot.text, onagain: reviewAgain }} {siteLink}
               game={game ?? undefined}
               deepVisits={snapshot ? 0 : engine.visits} onposition={path => (current = path)} onplay={path => game!.addLine(path)}
@@ -437,6 +436,7 @@
               onfail={siteError}
               onfeature={name => kept && trackOnce(`${kept.id} ${name}`, "feature", { feature_name: name })}
               onlearnend={end => track("learn_end", end)} gpu={session.gpuView}>
+    {#snippet linesOver()}<LinesOver {tabOnly} {game} back={lines.back} />{/snippet}
     {#snippet tools(unit)}
       <!-- Export (design 13): the review file, with the engine's results, or the annotated record, labelled by the
            view's unit. -->
