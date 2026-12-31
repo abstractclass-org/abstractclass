@@ -47,11 +47,11 @@
   </ol>
   <p>
     You can also start from a list. Open {@render pastGames()}. Click <strong>{TOOL_NAME}</strong> in the bookmarks bar.
-    A button with the Mistak logo shows beside each finished game on a 5 × 5 or 6 × 6 board. A game has no button if it
-    has no result, if its opening is not the swap opening, or if its number of pieces is not the standard number. The
-    buttons stay until you leave the page or load it again. Click the button beside a game. Mistak opens the game in a
-    new tab. If you then click <strong>Analyze on the board</strong>, the Analysis board shows the position after the
-    last move.
+    A button with the Mistak logo shows beside each finished game on a 5 × 5 or 6 × 6 board. A game has no button if the
+    list shows that it has no result, that its opening is not the swap opening, or that its number of pieces is not the
+    standard number. The buttons need the ID column or the Review column of the list. They stay until you leave the page
+    or load it again. Click the button beside a game. Mistak opens the game in a new tab. If you then click
+    <strong>Analyze on the board</strong>, the Analysis board shows the position after the last move.
   </p>
   <h2 class="mt-2 text-lg font-bold">Or with Tampermonkey</h2>
   <p>

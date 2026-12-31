@@ -644,8 +644,8 @@ shared ones (`packages/import`). The site's own part is the reader of playtak's 
     row does not tell, and the import page then says why it does not take the game.
   - **A game with 0-0 gets no button.** The list held 1,576 such games in the look at it. Three of them were read, and
     none had a move. A game in progress was not seen in the list.
-  - **When the list changes or its shape is another one,** the tools draw nothing. They know the list by the texts of
-    its 11 column heads. A head with another text can be a renamed column, which would look hidden, and a game that
+  - **When playtak changes the shape of the list,** the tools draw nothing. They know the list by the texts of its
+    11 column heads. A head with another text can be a renamed column, which would look hidden, and a game that
     Mistak refuses would get a button. A click of the bookmarklet then gives the message of a page with no game. It
     gives the same message on a list that has not loaded its rows, and on one where no game gets a button.
 - **The bookmarklet's messages** show in the browser's own box, from a new frame's `alert`. playtak's page declares
