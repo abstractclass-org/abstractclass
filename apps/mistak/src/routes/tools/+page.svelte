@@ -47,16 +47,17 @@
   </ol>
   <p>
     You can also start from a list. Open {@render pastGames()}. Click <strong>{TOOL_NAME}</strong> in the bookmarks bar.
-    A button with the Mistak logo shows beside each finished game on a 5 × 5 or 6 × 6 board. A game with no result,
-    with another opening or with another number of pieces has no button. The buttons stay until you leave the page or load
-    it again. Click the button beside a game. Mistak opens the game in a new tab. If you then click
-    <strong>Analyze on the board</strong>, the Analysis board shows the position after the last move.
+    A button with the Mistak logo shows beside each finished game on a 5 × 5 or 6 × 6 board. A game has no button if it
+    has no result, if its opening is not the swap opening, or if its number of pieces is not the standard number. The
+    buttons stay until you leave the page or load it again. Click the button beside a game. Mistak opens the game in a
+    new tab. If you then click <strong>Analyze on the board</strong>, the Analysis board shows the position after the
+    last move.
   </p>
   <h2 class="mt-2 text-lg font-bold">Or with Tampermonkey</h2>
   <p>
-    With the Tampermonkey extension, a userscript does the same. It puts a button beside each finished game that
-    Mistak takes in the list of past games by itself. It also adds a button to the playtak.com board, and an entry to
-    Tampermonkey's menu. It updates itself. It sends nothing to playtak.com and reads nothing from your login.
+    With the Tampermonkey extension, a userscript does the same. It puts the same buttons in the list of past games by
+    itself. It also adds a button to the playtak.com board, and an entry to Tampermonkey's menu. It updates itself. It
+    sends nothing to playtak.com and reads nothing from your login.
   </p>
   <ol class="grid gap-2.5 pl-5 list-decimal">
     <li>Install <a href="https://www.tampermonkey.net/">Tampermonkey</a>. In Chrome and Edge from version 138, also set

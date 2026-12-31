@@ -644,9 +644,10 @@ shared ones (`packages/import`). The site's own part is the reader of playtak's 
     row does not tell, and the import page then says why it does not take the game.
   - **A game with 0-0 gets no button.** The list held 1,576 such games in the look at it. Three of them were read, and
     none had a move. A game in progress was not seen in the list.
-  - **When the list changes or its shape is another one,** the tools draw nothing. A click of the bookmarklet then
-    gives the message of a page with no game. It gives the same message on a list that has not loaded its rows, and on
-    one where no game gets a button.
+  - **When the list changes or its shape is another one,** the tools draw nothing. They know the list by the texts of
+    its 11 column heads. A head with another text can be a renamed column, which would look hidden, and a game that
+    Mistak refuses would get a button. A click of the bookmarklet then gives the message of a page with no game. It
+    gives the same message on a list that has not loaded its rows, and on one where no game gets a button.
 - **The bookmarklet's messages** show in the browser's own box, from a new frame's `alert`. playtak's page declares
   its own global `alert(type, msg)`, which takes the place of the browser's and shows a banner of the page: a message
   given to it is lost (design 11, "The bookmarklet's messages show in the browser's own box"). The userscript shows its
@@ -1228,7 +1229,8 @@ This document is the plan. The engine's plan is in the engine repository's `game
   the page, `tools.ts` makes the bookmarklet and the userscript on `packages/import`, the site serves them at
   `/bookmarklet.js`, `/mistak.user.js` and `/mistak.meta.js`, and `src/routes/tools` is the tools page. The import
   page takes a tool's game, and reads `#playtak=` through `readImportHash` (item 5). The tests are
-  `src/lib/import/tools.test.ts` and `apps/hedgeschool/tests/mistak-tools.spec.ts`. Not checked: each tool on
+  `src/lib/import/tools.test.ts`, and `mistak-tools.spec.ts` and `mistak-list.spec.ts` in `apps/hedgeschool/tests`.
+  The userscript's buttons were looked at on the real list of past games. Not checked: each tool on the board of
   playtak.com in a real browser, with a game that the server sends (an id above 0, a result from the server, and the
   game of a player who plays it).
 - **The engine's rules** (ticket 9, abscls-shfz.18.11): Mistak ships Takumi's release engine-9b52e8d6e, with the CPU

@@ -18014,6 +18014,10 @@ part in [design 11](../design/11-early-access.md), "Buttons in the history lists
   start, only playtak's own request for the next page went out. The bookmarklet was not tried there.
 - **A row that Mistak refuses has no button,** as far as the row tells: another size, the name of an opening, another
   number of pieces, or no result. A button that always leads to a refusal helps no one.
+- **The tools know the list by its 11 column heads.** A column whose head has another text looked like a hidden one, so
+  a renamed "Size" gave a game on 8 × 8 a button. Now a head that is none of the 11 gives no button at all. The texts
+  are the ones on the real page, and in `playtak-games` at commit 9770fee8 (`src/components/Table.vue`). The list has
+  no sort and one language. The cost: a new column of playtak's stops the buttons until Mistak's tools know it.
 - **A tool's address can hold the game's number** (`#tool=...&playtak=<number>`). `readImportHash` gave no number for a
   tool's address before. An address without the number reads as it did.
 - **Left for later:** the tools on a game's own page of the history (`/games/<number>/...`) still tell the player to

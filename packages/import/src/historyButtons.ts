@@ -33,7 +33,8 @@
 // grows by that room, and no line of the table gets higher.
 // The tools of two sites on one list give a row a button each, side by side. The tool whose button is the first after
 // the row keeps the room for both. No tool insists on the place right after the row: two that do would move their
-// buttons past each other without end, and the page would stop.
+// buttons past each other without end, and the page would stop. In a cell, two would cover each other: only one site of
+// ours reads such a list.
 //
 // The place is taken when the row, the window or the page's elements change, and twice a second. In a cell it is one
 // rule of CSS, for each size and scroll. Else it has two forms:
@@ -263,9 +264,10 @@ export function historyButtons(d: HistoryData, page: AnyPageCode, by: HistoryToo
   const isNarrow = (m: Made) => !!m.found.under && innerWidth < NARROW;
   /** What the room and the place depend on: a change of it calls for a new fit. */
   const stateOf = (m: Made) => {
-    const { row, players, inside } = m.found, hosts = beside(row);
+    const { row, players, inside } = m.found;
     // In a cell, only our room. The width is the column's, which each cell of it changes.
     if (inside) return `in ${row.style.cssText}`;
+    const hosts = beside(row);
     return [isNarrow(m), row.offsetWidth, row.offsetHeight, hosts.length, hosts.indexOf(m.host), row.style.cssText, ...players].join(" ");
   };
   /** Keeps room free for the row's buttons, when ours is the first of them, and notes our place in it. */

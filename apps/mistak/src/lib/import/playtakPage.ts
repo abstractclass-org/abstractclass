@@ -111,13 +111,17 @@ export function explain(why: PlaytakMissing, click: string, origin: string): str
  *    the two together);
  *  - rules other than a komi: an opening's name, or another number of pieces;
  *  - a row with no result, or with "0-0", a game that ended with none: those looked at had no move.
- *  A hidden column refuses no game: the import page then says why it does not take one. */
+ *  A hidden column refuses no game: the import page then says why it does not take one. A head that is none of the list's
+ *  own (COLUMNS, each as the page writes it) can be a renamed column, which would look hidden. Then no row gets a
+ *  button. */
 export function playtakRows(): HistoryRow[] {
   const SIZES = ["5x5", "6x6"], RESULTS = ["R-0", "0-R", "F-0", "0-F", "1-0", "0-1", "1/2-1/2"];
+  const COLUMNS = ["ID", "Size", "Rules", "Clock", "White", "Black", "Result", "Time UTC", "Type", "Notation", "Review"];
   const table = /^\/games\/?$/.test(location.pathname) ? document.querySelector("table.q-table") : null;
   const text = (el: Element | null | undefined) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
   const heads = Array.from(table?.querySelector("thead tr")?.children ?? []).map(text);
   const rows: HistoryRow[] = [];
+  if (!heads.every(name => COLUMNS.includes(name))) return rows;
   for (const tr of Array.from(table?.querySelectorAll("tbody tr") ?? [])) {
     if (tr.children.length !== heads.length) continue;
     const cell = (name: string) => tr.children[heads.indexOf(name)] as HTMLElement | undefined;

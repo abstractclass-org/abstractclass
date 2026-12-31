@@ -53,7 +53,7 @@ const svg = (size: number) => svgTag(size, ' aria-hidden="true"') + drawingMarku
 /** Mistak's parts of both tools (@abstractclass/import's UserscriptSite). */
 const SITE: UserscriptSite<typeof PAGE_CODE> = {
   name: SITE_NAME, toolName: TOOL_NAME, id: "mistak", icon: svg, places: BUTTON_PLACES,
-  description: "Adds a button to the playtak.com board, and beside each finished game that Mistak takes in the list of past games. The button opens the game in Mistak, to review it or to analyze it on the board. It reads the game from the board, or the number of the game from the list. It sends no request to playtak.com, and it does not use your login.",
+  description: "Adds a button to the playtak.com board and, in the list of past games, beside each finished game that Mistak takes. The button opens the game in Mistak, to review it or to analyze it on the board. It reads the game from the board, or the number of the game from the list. It sends no request to playtak.com, and it does not use your login.",
   author: COPYRIGHT_HOLDER, homepage: "https://yhkao.com",
   matches: ["https://playtak.com/*", "https://www.playtak.com/*"], // the board, and the list of past games (/games)
   page: PAGE_CODE,

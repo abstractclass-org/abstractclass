@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
-import { TOOLS, menuNames, servePage, toolCode, type ToolName } from "./userscript-page.ts";
+import { TOOLS, menuNames, servePage, toolCode, watchLogin, type ToolName } from "./userscript-page.ts";
 
 // The consent card of a build that stores practice games would cover the page (mistak-consent.ts).
 test.beforeEach(({ context }) => declineMistakGames(context));
@@ -87,6 +87,7 @@ for (const tool of TOOLS) {
   test(`playtak's list, ${tool}: one click opens one tab, at the row's number, with the choice, and marks no row`, async ({ page }) => {
     const tabs: Page[] = [];
     page.on("popup", tab => tabs.push(tab));
+    const reads = await watchLogin(page, new URL(LIST).origin);
     const { asked } = await openList(page, tool);
     const tab = await press(page, GAMES[1]);
     await showsGame(tab, GAMES[1].id, asked);
@@ -96,6 +97,8 @@ for (const tool of TOOLS) {
     expect(tabs).toHaveLength(1);
     await expect(page.locator("tr.selected"), "the page did not hear the click").toHaveCount(0);
     expect(asked.filter(url => OUTSIDE.test(url)), "the list alone").toEqual([LIST]);
+    // The userscript's own key, which names a game of this tab that waits for a reload (Hedge School's meaf.us alone).
+    expect([...new Set(reads)], "nothing of the login").toEqual(tool === "userscript" ? ["/games mistak:review-after-load"] : []);
   });
 
   test(`playtak's list, ${tool}: the keyboard reaches a row's button before the row's links, and presses it`, async ({ page }) => {

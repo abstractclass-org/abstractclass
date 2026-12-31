@@ -18,6 +18,7 @@ import { TRAINED_SIZES } from "#lib/game/komi.ts";
 import { parseRecord, writeRecord } from "#lib/game/record.ts";
 import { SITE_COPYRIGHT } from "#lib/site.ts";
 import { playtakRows } from "./playtakPage.ts";
+import { GAME_ID } from "./playtakProxy.ts";
 import { bringRecord } from "./ways.ts";
 import { TOOL_NAME, bookmarkletHref, bookmarkletScript, userscriptHeader, userscriptSource } from "./tools.ts";
 import { USERSCRIPT_FILES } from "./userscriptFiles.ts";
@@ -240,7 +241,9 @@ test("the list of past games: a button in the ID cell of each finished game that
     assert.deepEqual(listed([{ Rules }]), [], Rules);
   // The sizes are the ones that the engine learned: the page's code cannot import them (komi.ts).
   for (let n = 3; n <= 8; n++) assert.deepEqual(listed([{ Size: `${n}x${n}` }]), TRAINED_SIZES.some(size => size === n) ? [button] : [], `${n}`);
-  for (const ID of ["", "0", "12345678901", "abc"]) assert.deepEqual(listed([{ ID }]), [], ID);
+  // The numbers are the ones that the import page takes (GAME_ID), which the page's code cannot import either.
+  for (const ID of ["", "0", "7", "0123", "1234567890", "12345678901", "abc", "1 2"])
+    assert.equal(listed([{ ID }]).length, GAME_ID.test(ID) ? 1 : 0, ID);
   assert.deepEqual(listed([{ ID: "999999902", Black: "cedar_test" }, { Result: "0-0" }, {}]), ["ID 999999902 alder_test/cedar_test", button]);
 });
 
@@ -257,4 +260,9 @@ test("another page, or a table with other columns, gets no button", () => {
   assert.equal(listed([{}], { path: "/games" }).length, 1);
   for (const path of ["/", "/games/123", "/games/123/playtakviewer", "/ratings"]) assert.deepEqual(listed([{}], { path }), [], path);
   assert.deepEqual(listed([{}], { heads: ["Game", "Players"] }), []);
+  // A head with another text, such as a sort's arrow or another language, is no hidden column: the row of a game that
+  // Mistak refuses would get a button.
+  for (const name of COLUMNS) for (const other of [`${name}arrow_upward`, "Spalte"])
+    assert.deepEqual(listed([{}, { Size: "8x8" }], { heads: COLUMNS.map(head => (head === name ? other : head)) }), [], `${name}: ${other}`);
+  assert.deepEqual(listed([{}], { heads: [...COLUMNS, "Event"] }), []);
 });

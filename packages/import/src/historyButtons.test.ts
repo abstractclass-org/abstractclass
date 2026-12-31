@@ -535,6 +535,11 @@ test("a row whose game the import page fetches: one new tab, at the number that 
   state.tab = null;
   click();
   assert.deepEqual(state.did, ["says Words: the browser blocked the new tab. Allow pop-ups for play.example. Then click the button again."]);
+  // The page gives the row a game that gets no button, and the player presses before the next look.
+  const button = within()[0][0], opened = state.opened.length;
+  state.list.children[0].localName = "b";
+  button.listeners.get("click")!({ stopPropagation() {} });
+  assert.deepEqual([state.opened.length, state.list.children[0].children.length], [opened, 0]);
 });
 
 test("a row that is no table's cell hears of neither: its button stands after it, and its click goes on to the page", () => {
