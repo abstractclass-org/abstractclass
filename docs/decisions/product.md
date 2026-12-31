@@ -17953,3 +17953,21 @@ and the store could take those with no game there (abscls-7bon6).
 - **The player's own variations still go to the store at once,** also with the game in the tab alone. No file has them,
   and an import of the same game finds them again. Such a write takes the import's waiting variations along.
 - **The engine's results still go to the store too.** They belong to positions, and not to a game.
+
+### The Move header opens for a mark that is gone, and a title that went stale (2027-01-01)
+
+abscls-7bblh, after the entry above. The designs are in [design 06](../design/06-review-layout.md), item 12, and
+[design 07](../design/07-lines-and-variations.md), item 8.
+
+- **A mark that is gone was out of a touch's reach on Mistak.** Its words go to the move's title, and a touch shows no
+  title. The table's header opened the column only for a move that is smaller or cut, and no move of Mistak's is at a
+  phone's width. Hedge School and Cyanotype had such a move beside the mark in the tests' cases, but not by a rule.
+- **A phone's scroll bars take no room,** so its table is wider than in the entry above. In Chromium 153 with a phone's
+  touch, Mistak's marks have their room at 390 pixels and none has it at 320, in Segoe UI and in DejaVu Sans.
+- **Now one rule holds for the three sites:** the header opens while a move is smaller or cut, or a mark is gone. Where
+  only a mark is gone, each move is already in full, so the button's title says "Show the moves with their marks ⇅".
+- **The title of a move without its mark can keep a twin that is gone.** This is read in the code, and no run has shown
+  it yet. The page measured the names again when a mark came or went, but not when the twins of a mark changed. On
+  Cyanotype, a variation of the player's can be a twin of a candidate. After its deletion, with another twin left, the
+  title still names it. The measure now follows the mark's words. On Hedge School and Mistak the twins come from the
+  engine's result alone, so no case is known there.

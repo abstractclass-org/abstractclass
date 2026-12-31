@@ -30,13 +30,13 @@ import { openEditorPage } from "./editor-page.ts";
 import { newMenu } from "./keep-board.ts";
 import { answeredAndOff, keepBefore } from "./keep-before.ts";
 import { keptRows, openKeptGames } from "./kept-game.ts";
-import { learnFile } from "./cyanotype-learn-data.ts";
+import { learnFile, movesOf } from "./cyanotype-learn-data.ts";
 import { CYANOTYPE, LITE, reviewStoredFile, toolLink } from "./cyanotype-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { MISTAK, MISTAK_REVIEW, NO_MISTAK, THREE_MOVES, atMistak, keepEngineOff, openMistakReview } from "./mistak-review.ts";
 import { readTable, tableBox, toMove } from "./move-header.ts";
 import { openKeptReview, servePartner } from "./partner-page.ts";
-import { loadReviewFile, openReviewFile } from "./review-file.ts";
+import { asFile, loadReviewFile, openReviewFile, type ReviewFileInput } from "./review-file.ts";
 import { sidewaysScroll } from "./sideways-scroll.ts";
 import { PHONE } from "./touch.ts";
 import { ENGINE_KEY } from "../src/lib/keys.ts";
@@ -44,9 +44,11 @@ import { encodeShare } from "../src/lib/game/share.ts";
 import { parseRecord } from "../src/lib/game/record.ts";
 import { ENGINE_KEY as CYANOTYPE_ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
 import { encodeShare as encodeCyanotype } from "../../cyanotype/src/lib/game/share.ts";
+import { parseMove } from "../../cyanotype/src/lib/game/notation.ts";
 import { parseRecord as parseCyanotype } from "../../cyanotype/src/lib/game/record.ts";
 import { encodeShare as encodeMistak } from "../../mistak/src/lib/game/share.ts";
 import { parseRecord as parseMistak } from "../../mistak/src/lib/game/record.ts";
+import { readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
 import { BOOKMARK_VERSION } from "../../../packages/import/src/bookmarklet.ts";
 
 /** The sites: each one's preview (Hedge School's is the run's own address, BASE_URL) or why the run has none, its
@@ -427,6 +429,42 @@ for (const m of MARKED) for (const width of [320, 390]) {
     expect(await readMarks(page), "with room").toEqual({ marked: narrow.marked, shown: narrow.marked, problems: [] });
   });
 }
+
+/** Three names of one edit of the twin game's position after 11 moves: blueprint 1 has three equal cells in a line, and
+ *  each edit leaves the same shape. The first two are candidates, made up, and the third is a variation. */
+const ONE_EDIT = { first: "1:0,0>1:0,-1", candidate: "1:0,1>1:0,3", variation: "1:0,2>1:0,-2" }, EDIT_AT = 11;
+const EDIT_PATH = [...movesOf("twin").slice(0, EDIT_AT), ONE_EDIT.variation].join(" ");
+
+function threeNames(): ReviewFileInput {
+  const { buffer } = learnFile("twin") as { buffer: Buffer }, file = JSON.parse(buffer.toString());
+  const before = movesOf("twin").slice(0, EDIT_AT).join(" ");
+  for (const [key, value] of file.analyses) {
+    if (readAnalysisKey(key).moves !== before || !value.candidates) continue;
+    const made = [ONE_EDIT.first, ONE_EDIT.candidate].map(parseMove)
+      .map(m => ({ ...value.candidates[0], edge: m, line: [m] }));
+    value.candidates = [...made, ...value.candidates];
+  }
+  return asFile("three-names.json", JSON.stringify({ ...file, branches: { version: 2, nodes: [[EDIT_PATH, 0]] } }));
+}
+
+// A twin that goes while the position stays on screen changes no name and no mark of the table. So it is no new measure
+// by the names alone, and the title of the move without its mark kept the twin (fitNames, tableNames).
+test("Cyanotype at 320 pixels: a deleted variation leaves the title of its twin, whose mark is gone", async ({ page }) => {
+  const { skip } = SITES.find(s => s.site === "Cyanotype")!;
+  test.skip(Boolean(skip), skip);
+  test.setTimeout(180_000);
+  await declineGames(page.context());
+  await reviewStoredFile(page, threeNames());
+  await showPosition(page, 320, EDIT_AT);
+  const name = tableBox(page).locator("[data-name]").first();
+  await expect(name).toHaveAttribute("title", `Same position: ${ONE_EDIT.candidate}, ${ONE_EDIT.variation}`);
+  const variation = page.locator(`button.mv[data-path="${EDIT_PATH}"]`);
+  await variation.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Delete from here" }).click();
+  await expect(variation).toHaveCount(0);
+  await expect(name).toHaveAttribute("title", `Same position: ${ONE_EDIT.candidate}`);
+  expect((await readMarks(page)).problems).toEqual([]);
+});
 
 // A phone's scroll bars take no room, so at 390 pixels Mistak's marks have theirs there. None has it at 320.
 test.describe("by touch", () => {

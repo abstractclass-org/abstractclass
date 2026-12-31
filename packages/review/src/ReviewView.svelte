@@ -178,6 +178,7 @@
   import { LINE_STEP_MS, LineDrawing } from "./lineDrawing.svelte.ts";
   import { imageLine, lineFrames } from "./lineImage.ts";
   import TwinsMark from "./TwinsMark.svelte";
+  import { twinsTitle } from "./twinsTitle.ts";
   import Toast from "@abstractclass/site/Toast.svelte";
   import { momentsOf } from "@abstractclass/analysis/learn.ts";
   import {
@@ -1160,8 +1161,9 @@
   // have their number in a badge, as the board draws it.
   const onBoard = $derived(new Set(candidates.map(c => c.rank)));
   const tableRows = $derived(choices ? distinctCandidates(choices).map((c, k) => ({ c, rank: k + 1, twins: twinsOf(view, choices, c) })) : []);
-  // The names, with the rows that have a twins' mark: what fitNames measures
-  const tableNames = $derived(tableRows.map(r => view.moveName(r.c.edge) + (r.twins.length ? "⇅" : "")).join(" "));
+  // The names, each with its twins' mark's words: what fitNames measures, and the title that it gives a name whose mark
+  // is gone. A deleted variation can take a twin away and change no name.
+  const tableNames = $derived(tableRows.map(r => view.moveName(r.c.edge) + twinsTitle(view, r.twins)).join(" "));
   let tableBox = $state<HTMLElement | null>(null);
   let table = $state<HTMLTableElement | null>(null);
   // The Move header opens its column (movesOpen): each move at its full size, in a column as wide as the widest move,
