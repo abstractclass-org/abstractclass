@@ -17899,13 +17899,13 @@ font), with scroll bars that take room. The designs are in [design 07](../design
   at 340 by 1 to 4 and 14 to 20. Half the space between the columns gives 20 pixels, and the badge nearer to its
   edge gives 2. At 320 only, the badge goes under its edge and gives 21 more. The heads do not change.
 
-### The board editor's buttons stand over what the page says of the position (2026-12-31)
+### The board editor's buttons stand above what the page says of the position (2026-12-31)
 
 abscls-8vtet. On the three sites' board editors, the first click on a button under the position's field was lost when
 the field held a text that the page had not read yet. The order is in [design 21](../design/21-analysis.md), item 10.
 
 - **The cause:** the press takes the focus from the field, so the page reads the text before the release. What it then
-  said came in over the buttons, and the button moved from under the pointer. The browser then sent no click.
+  said came in above the buttons, and the button moved from under the pointer. The browser then sent no click.
 - **Measured** in headless Chromium 153 with Segoe UI, a press of 100 ms at 390 and 1280 pixels. Analyze, Standard start
   and the button that removes everything moved down together. Copy stands beside the field and stayed. Each click was
   lost:

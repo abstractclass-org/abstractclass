@@ -27,8 +27,11 @@ const TURNED_DOWN: Record<(typeof SITES)[number]["name"], string> = {
 const turnedDown = (page: Page) =>
   page.getByRole("status").filter({ hasText: /No game reaches|cannot read this position/ });
 
-/** A page that holds the engine's requests, once `held` is there, each until it is called. */
+/** A page that holds each request to the engine once `held` is there. A call of one of `held` sends its request. */
 type Holds = { held?: (() => void)[] };
+
+/** The board editor's button with this name. */
+const button = (page: Page, name: "Analyze" | "Standard start") => page.getByRole("button", { name, exact: true });
 
 for (const site of SITES) {
   test.describe(site.name, () => {
@@ -89,13 +92,14 @@ for (const site of SITES) {
 
     // A press takes the focus from the field, so the page reads the field's text before the release. What it then says
     // must move no button: a button that leaves the pointer gets no click.
-    /** Types `text`, then presses `button` for 100 ms, in which `said` shows. No button of the panel moves. */
-    const pressAfter = async (page: Page, field: Locator, text: string, button: Locator, said: Locator) => {
+    /** Types `text`, then holds `pressed` down until `said` shows and 100 ms more. The caller lets the mouse go. It gives
+     *  where the panel's buttons stood before the press and at its end. */
+    const pressAfter = async (page: Page, field: Locator, text: string, pressed: Locator, said: Locator) => {
       const buttons = page.locator("section").filter({ has: field }).getByRole("button");
       const places = () => buttons.evaluateAll(all =>
         all.map(b => `${b.textContent!.trim()} ${b.getBoundingClientRect().y}`));
       await field.fill(text);
-      await button.hover();
+      await pressed.hover();
       const before = await places();
       await page.mouse.down();
       await expect(said).toBeVisible({ timeout: 60_000 });
@@ -112,8 +116,7 @@ for (const site of SITES) {
       test(`the board editor at ${width} pixels: a wrong text, then the first click on Analyze counts`, async ({ page }) => {
         await page.setViewportSize({ width, height: 720 });
         const field = await openEditorPage(page, site.at("/editor")), position = await field.inputValue();
-        const analyze = page.getByRole("button", { name: "Analyze", exact: true });
-        const line = page.locator("p[role=alert]");
+        const analyze = button(page, "Analyze"), line = page.locator("p[role=alert]");
         await expect(analyze).toBeEnabled({ timeout: 60_000 });
         const { before, after } = await pressAfter(page, field, "not a position", analyze, line);
         expect(after).toEqual(before);
@@ -130,12 +133,12 @@ for (const site of SITES) {
         return "held";
       }, null);
       const field = await openEditorPage(page, site.at("/editor")), position = await field.inputValue();
-      const analyze = page.getByRole("button", { name: "Analyze", exact: true }), line = page.locator("p[role=alert]");
+      const analyze = button(page, "Analyze"), line = page.locator("p[role=alert]");
       await field.fill(TURNED_DOWN[site.name]);
       await field.press("Enter");
       await expect(turnedDown(page)).toBeVisible({ timeout: 60_000 });
       await page.evaluate(() => { (window as Holds).held = []; });
-      await page.getByRole("button", { name: "Standard start", exact: true }).click();
+      await button(page, "Standard start").click();
       await expect(field).toHaveValue(position);
       await pressAfter(page, field, "not a position", analyze, line);
       await page.mouse.up();
@@ -149,9 +152,9 @@ for (const site of SITES) {
     test("the board editor: a position turned down, then the first click on Standard start counts", async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 720 });
       const field = await openEditorPage(page, site.at("/editor")), position = await field.inputValue();
-      const start = page.getByRole("button", { name: "Standard start", exact: true });
-      await expect(page.getByRole("button", { name: "Analyze", exact: true })).toBeEnabled({ timeout: 60_000 });
-      const { before, after } = await pressAfter(page, field, TURNED_DOWN[site.name], start, turnedDown(page));
+      await expect(button(page, "Analyze")).toBeEnabled({ timeout: 60_000 }); // the engine answers
+      const { before, after } =
+        await pressAfter(page, field, TURNED_DOWN[site.name], button(page, "Standard start"), turnedDown(page));
       expect(after).toEqual(before);
       await page.mouse.up();
       await expect(field).toHaveValue(position);

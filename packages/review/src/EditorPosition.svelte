@@ -6,9 +6,9 @@
 <script lang="ts">
   // The end of a board editor's panel (Hedge School's design 21, item 10), on every site: the position's field with
   // Copy, Analyze with the site's other buttons, why the field's text does not read, and what the engine says of the
-  // position (PositionCheckStatus). The two texts stand under the buttons because a press on a button takes the focus
-  // from the field, which reads its text then: a line that came in above the button would move it away before the
-  // release, and the browser then sends no click. The reason is the field's description, as it stands apart from it.
+  // position (PositionCheckStatus). The two texts stand under the buttons. A press on a button takes the focus from the
+  // field, which reads its text then. A line that came in above the button would move it away before the release, and
+  // the browser would send no click. The reason stands apart from the field, so it is also the field's description.
   // `children` is the field's label. `over`: the game is over at the position, and `reached` follows the line for a
   // position that a game reaches. `engine` is the site's name for its engine, as engineLine takes it.
   import { onMount, tick, type ComponentProps, type Snippet } from "svelte";
