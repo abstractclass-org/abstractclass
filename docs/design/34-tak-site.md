@@ -621,9 +621,32 @@ shared ones (`packages/import`). The site's own part is the reader of playtak's 
   - **The players** are the names in the page's first `.player1-name` and `.player2-name`.
   - **The record has no date.** The page knows only the day of the click, as its own export writes it.
 - **What the tool refuses,** with a message that tells the player what to do: a page with no game, a game with no move
-  yet, a game from a set-up position (the page keeps no TPS, only the word "load" in its move list: the player pastes
+  yet, a game from a set-up start (the page keeps no TPS, only the word "load" in its move list: the player pastes
   the PTN or the link that loaded the game in the Review tab), and a game of playtak's history (`/games/<number>`,
   a page that the Review tab takes by its address).
+- **The list of past games** (`https://playtak.com/games`) is another client, `playtak-games`. Its code is public and
+  states no licence, so the work read it for the page's shape only. The tools put a button beside each finished game
+  that Mistak takes (design 11, "Buttons in the history lists"). The userscript does so by itself, and the bookmarklet
+  after a click on the list.
+  - **What a click does:** it opens Mistak's import page in a new tab with the number of the game that the row shows
+    at the click. The page's Function gets the game from playtak's API, as for a link ("The check of CORS"). The tool
+    sends no request to playtak, opens no page of playtak and waits for no moves. The page does not hear the click, so
+    it does not mark the row.
+  - **The address** is `#tool=<tool>&v=<version>&site=playtak.com&playtak=<number>`. So the import counts as the
+    tool's and not as a link's, an out-of-date userscript gets its notice, and the player chooses the review or the
+    board. The page says nothing of a shown position, because the player chose none.
+  - **The place** is the right end of the ID cell. That column stays at the left end of the table's box when the table
+    scrolls sideways, so the button shows at each width. When the player hides the ID, the button stands in the Review
+    cell, which also gives the number, in its links. With both hidden, there is no button. The cell grows by 34 pixels
+    for the button, and the row keeps its height.
+  - **No button** on a row that shows a size other than 5x5 and 6x6, the name of an opening, another number of pieces
+    ("Pieces:"), or a result that is not one of the seven of a finished game. When the player hides such a column, the
+    row does not tell, and the import page then says why it does not take the game.
+  - **A game with 0-0 gets no button.** The list held 1,576 such games in the look at it. Three of them were read, and
+    none had a move. A game in progress was not seen in the list.
+  - **When the list changes or its shape is another one,** the tools draw nothing. A click of the bookmarklet then
+    gives the message of a page with no game. It gives the same message on a list that has not loaded its rows, and on
+    one where no game gets a button.
 - **The bookmarklet's messages** show in the browser's own box, from a new frame's `alert`. playtak's page declares
   its own global `alert(type, msg)`, which takes the place of the browser's and shows a banner of the page: a message
   given to it is lost (design 11, "The bookmarklet's messages show in the browser's own box"). The userscript shows its
@@ -636,7 +659,8 @@ shared ones (`packages/import`). The site's own part is the reader of playtak's 
   position that the page showed, and the notice of an out-of-date tool.
 - **playtak's rules:** the research found no rule of playtak's on tools that read its pages. Its one rule on its data
   asks people not to scrape the site ("Please don't scrape this site", `research/playtak.md`). A tool reads one game,
-  the one on the player's screen, at the player's click.
+  the one on the player's screen, at the player's click. In the list, it reads the rows that the page shows, to place
+  its buttons, and it sends nothing on. At a click, Mistak's Function asks the API for that one game.
 - **The tests** read saved pages that hold games written by hand, never a playtak game (item 14). The saved pages are
   written by hand in the client's state shape (`apps/hedgeschool/tests/fixtures/playtak-*.html`), not saved from the
   client: a saved copy of the client's page carries its code, and keeps none of its state (`gameData` lives only in
@@ -647,6 +671,10 @@ shared ones (`packages/import`). The site's own part is the reader of playtak's 
   request out of the browser. It loaded the same two games through the client's Load box, on its 2D board (the 3D
   board needs WebGL). The client's move list, names and row of buttons were as the saved pages hold them, and it
   showed that the button does not fit at the end of the row.
+- **The tests of the list** (`mistak-list.spec.ts`) read a stand-in, `playtak-history.html`, written by hand with
+  made-up players and numbers in the shape that the real list showed. **What no test covers:** a change of the real
+  list, its dark colours, its other page sizes, the real Function's answer to a button's game (the tests answer in its
+  place), Tampermonkey itself, and the tools of two sites in one cell. No other tool of ours runs on playtak.
 
 ## Draws
 
@@ -773,7 +801,9 @@ modules and an optional GPU module. Its JavaScript stays in `games/enclosure/was
 5. **A game fetched by its id** from a play site's API. It stays the site's own part, as each page reader is. The
    import's frame takes it as a new way in: `readImportHash` takes the name of the site's parameter (Mistak's
    `playtak`) and gives its value as `id`. Without the name, it reads as before, so the sites without such a way
-   change nothing. The import's events take it with the review (ticket 10).
+   change nothing. A tool can send the id too, beside its own parts (`tool`, `v`, `site`): a row of the third way
+   (`fetch`) in a history list does (design 11, "Buttons in the history lists", item 8). The import's events take it
+   with the review (ticket 10).
 
 **The site's own parts:** the board, its input and its editor, PTN's moves and marks, TPS, the reader of playtak's
 PTN, of playtak's page and of ptn.ninja's links, the players' cards, and the texts.

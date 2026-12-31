@@ -402,8 +402,8 @@ edit in the same commit), so their changes still apply.
     userscript that it is out of date.
     - **The files:** each site names them in its `userscriptFiles.ts`. They are its `tools.ts` and its page readers,
       the import package's `userscript.ts` and `pageCode.ts`, and the shared files that this site's script carries.
-      Hedge School and Cyanotype carry `historyButtons.ts` and `jamRows.ts`. Mistak carries neither, so an edit of
-      these two leaves its players' scripts as they are.
+      Each site carries `historyButtons.ts`. Hedge School and Cyanotype carry `jamRows.ts` too. Mistak does not, so an
+      edit of that file leaves its players' scripts as they are.
     - **A test keeps each list right.** It reads the files that `tools.ts` imports, and the files that these import. A
       file counts as carried when the script holds the text of one of its functions (`carriedFiles.ts`). `userscript.ts`
       and `pageCode.ts` always count, because they write the script's text. The list must be those files, with none

@@ -17979,3 +17979,37 @@ abscls-7bblh, after the entry above. The designs are in [design 06](../design/06
 - **The list of keys** names the marks too: the header is for a column that is too narrow for the moves and their marks.
 - **One reader of the book's table:** the browser cases of the Openings page, of the review and of the layout test read
   its width, its heads and its badges with one helper (`apps/hedgeschool/tests/book-table.ts`).
+
+### Mistak's buttons in playtak.com's list of past games (2027-01-01)
+
+abscls-0xqv8. The design is in [design 34](../design/34-tak-site.md), "The tools for playtak's pages", and the shared
+part in [design 11](../design/11-early-access.md), "Buttons in the history lists", item 8.
+
+- **The look at the real list** (https://playtak.com/games, 2027-01-01 in Taiwan, 2026-12-31 GMT, headless Chromium
+  153.0.8010.12, no login). It found:
+  - Each game is a table's row with 11 cells. The ID cell holds the game's number, and the Review cell links to
+    `/games/<number>/playtakviewer`. A hidden column's cells leave the page.
+  - The next page and the size filter wrote other games into the same rows and cells (15 of 15 rows). An element that
+    was added to a cell stayed there.
+  - The table is about 1,340 to 1,374 pixels wide, in a box that scrolls both ways by itself. The box is 1,266 pixels
+    wide in a window of 1,280 pixels, and 306 in one of 320. The ID column and the head stay in view.
+  - A click on a row marks it. A click that stops at our button does not.
+  - The list held 1,576 games with the result 0-0. Three were read, and none had a move. No game in progress was seen.
+- **The import page fetches the game by its number.** So the button needs no page of playtak, no press of its row and
+  no wait. This is a third way beside `press` and `url`.
+- **The button stands inside a cell,** which no list before needed. The two other places failed:
+  - **Beside the row,** at an offset from the box that holds the list: the table's box scrolls by itself, so the button
+    would stay behind while its row moves.
+  - **In the flow after an element of the row** (`flow`): the button's room is a padding of that element, and the cell
+    grows with it. The code then sees texts that do not wrap enough, and puts the button under them. On the real list,
+    this gave 44 pixels of padding at the bottom, a button that reached 33.5 pixels into the next row, and a link whose
+    area lay over the next row's links.
+- **The ID cell, and not the Review cell:** the Review cell is the closest in meaning, but the player must scroll
+  sideways to see it, at 1,280 pixels too. The ID column always shows. Its cost: with the button it is 116 pixels wide
+  in place of 82 for a number of six digits, which is 116 of the 306 pixels of the box in a window of 320.
+- **A row that Mistak refuses has no button,** as far as the row tells: another size, the name of an opening, another
+  number of pieces, or no result. A button that always leads to a refusal helps no one.
+- **A tool's address can hold the game's number** (`#tool=...&playtak=<number>`). `readImportHash` gave no number for a
+  tool's address before. An address without the number reads as it did.
+- **Left for later:** the tools on a game's own page of the history (`/games/<number>/...`) still tell the player to
+  copy the address. The number is in that address, so the same way fits.

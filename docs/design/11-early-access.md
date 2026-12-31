@@ -527,16 +527,21 @@ folder holds outside Git, and from the styles of its public page. No one looked 
    list, the button, its place, the press and the wait. Both tools carry it as text, when the site's page code has the
    function that finds the rows (`rows`, `pageCode.ts`). A site gives its names, its picture and that function. For each
    row (`HistoryRow`) it gives the row's element, the players, the element under the names when the site cuts them, and
-   one of two ways to the game:
+   one of three ways to the game:
    - `press`: it presses the site's own row and gives the game's id. The game shows in the same document.
    - `url` and `id`: the address of the game's own page, for a new tab, and the id that the page code's `read` gives
      there.
+   - `fetch`: the import page's parameter for the game's id, and the id. The button opens the import page in a new tab,
+     and that page gets the game. No page of the game's site loads, and nothing waits.
 
-   Both ways go on with one wait (`waitForGame`), which runs in the page that shows the game. `jamRows.ts` finds the
-   rows of a strategyjam.org list. It takes the game's part of the path: `enclosure` for Hedge School, `blueprints` for
-   Cyanotype. The id of a strategyjam.org game is its page's address, in the rows and in both sites' `read`.
-9. **Mistak:** playtak.com's list of past games is another page with its own rows, and buttons there are work of their
-   own on the same shared parts. Its rows have links, so they fit the second way.
+   The first two ways go on with one wait (`waitForGame`), which runs in the page that shows the game. A row can also be
+   a table's cell (`inside`). The button is then the cell's last child, over room at the cell's right end, because a
+   table's row holds cells alone and its box can scroll by itself. A click on the button does not reach the page there.
+   `jamRows.ts` finds the rows of a strategyjam.org list. It takes the game's part of the path: `enclosure` for Hedge
+   School, `blueprints` for Cyanotype. The id of a strategyjam.org game is its page's address, in the rows and in both
+   sites' `read`.
+9. **Mistak:** its two tools put a button beside each finished game that Mistak takes in playtak.com's list of past
+   games, by the third way and inside a cell ([design 34](34-tak-site.md), "The tools for playtak's pages").
 
 **The alternative: one request of ours.** The button asks the game's site for the record itself, with the player's
 login (`/sst1/api/game?id=ID` on meaf.us, `/api/games/ID/record` on strategyjam.org), and opens the import page at once.
