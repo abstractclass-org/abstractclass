@@ -51,9 +51,9 @@ come first, and the look. The site is static, and the engine runs in the visitor
      can change one game at the same moment, and both changes stay. Variations that come with a game (a review file, a
      shared review) join the kept ones in the same way.
      While the tab alone holds the game, they wait in the tab beside it (`addBranches`), also when the store would take
-     them. They follow the tab's next write of the game that the store keeps. When another tab deletes the game
-     meanwhile, they go with it. The player's own variations of such a game go to the store as soon as it takes them,
-     because no file has them.
+     them. They follow the tab's next write of the game that the store keeps. When the tab finds that another tab
+     deleted the game, they go with it. The player's own variations of such a game go to the store as soon as it takes
+     them, because no file has them. They take the waiting ones along.
    - **A change that the browser refuses waits in the tab's memory as a change,** not as a whole old game. The tab's
      next write of that game makes the change again, on the game as the store has it then. So an old value never goes
      over a newer one of another tab: the settings, the partner site, and a review's mark of another engine or network

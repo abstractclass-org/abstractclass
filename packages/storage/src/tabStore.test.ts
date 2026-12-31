@@ -298,8 +298,9 @@ const addBeside = (key: string, n: number) =>
   dbUpdate<number[]>(STORES.branches, key, v => [...(v ?? []), n], STORES.games, true);
 const branchesOf = (key: string) => db.rows(STORES.branches).get(key);
 const drop = async (key: string) => { for (const store of [STORES.games, STORES.branches]) await dbDelete(store, key); };
+const failOwner = (why: "full" | "fault") => { if (why === "full") db.full(); else db.fail(1, "readwrite", STORES.games); };
 const refuse = async (key: string, why: "full" | "fault") => {
-  if (why === "full") db.full(); else db.fail(1, "readwrite", STORES.games);
+  failOwner(why);
   await dbKeep(STORES.games, key, { a: 1 });
   db.full(false);
 };
@@ -375,17 +376,15 @@ test("a change beside an owner whose write is kept, while the store fails the ch
   await drop("l");
 });
 
-for (const again of ["kept", "full, then kept", "a fault, then kept"]) {
-  test(`a change beside an owner that another tab kept and deleted does not come back with the owner (${again})`, async () => {
+for (const first of ["kept", "full", "fault"] as const) {
+  test(`a change beside an owner that another tab kept and deleted does not come back with a new one (first write: ${first})`, async () => {
     await refuse("p", "full");
     await addBeside("p", 1);
     rowsOf().set("p", { a: 5 }); // another tab keeps the owner, this tab reads it, and the other tab deletes it
     await dbGet(STORES.games, "p");
     rowsOf().delete("p");
     const owner = () => dbUpdate<Row>(STORES.games, "p", r => r ?? { a: 9 });
-    if (again.startsWith("full")) db.full(); else if (again !== "kept") db.fail(1, "readwrite", STORES.games);
-    if (again !== "kept") assert.notEqual(await owner(), null);
-    db.full(false);
+    if (first !== "kept") { failOwner(first); assert.notEqual(await owner(), null); db.full(false); }
     assert.equal(await owner(), null);
     assert.equal(await dbGet(STORES.branches, "p"), undefined);
     assert.deepEqual([rowsOf().get("p"), branchesOf("p")], [{ a: 9 }, undefined]);

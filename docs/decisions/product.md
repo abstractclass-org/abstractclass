@@ -17946,8 +17946,8 @@ and the store could take those with no game there (abscls-7bon6).
   keeps the game, by its review's mark or because the player brings it again, the variations go there too. The game's
   own write comes first and alone, so it cannot fail because the variations do not fit. Its answer does not wait for
   theirs, so a store that hangs then holds up no import.
-- **A game that another tab kept and deleted meanwhile** takes the waiting variations with it. The same game brought
-  again does not get them back.
+- **A game that another tab kept and deleted meanwhile** takes the waiting variations with it, once this tab has seen
+  the other's copy. The game's record brought again does not get them back.
 - **The review's mark and the settings needed no change.** They are fields of the game's own record
   (`markReviewed`, `setGameSettings`), so the store never has them without the game.
 - **The player's own variations still go to the store at once,** also with the game in the tab alone. No file has them,
