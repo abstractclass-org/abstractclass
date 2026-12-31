@@ -85,6 +85,7 @@ for (const site of SITES) {
       await read("nor a position");
       await expect(newLine(line)).toHaveText(problem);
       await expect(line).toHaveCount(1);
+      await expect(field).toHaveAttribute("aria-invalid", "true");
       await expect(field).toHaveAccessibleDescription(problem); // the line stands behind the buttons
       await expect(field).toBeFocused();
       await expect(field).toHaveValue("nor a position");
