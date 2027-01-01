@@ -92,7 +92,7 @@ for (const tool of TOOLS) {
     const tab = await press(page, GAMES[1]);
     await showsGame(tab, GAMES[1].id, asked);
     await expect(tab.getByRole("button", { name: "Analyze on the board" })).toBeVisible();
-    await expect(tab.getByText("did not tell")).toHaveCount(0);
+    await expect(tab.getByText("The playtak.com page showed"), "no position of the page").toHaveCount(0);
     await expect(tab.getByText(/Your (bookmarklet|userscript) is/), "the tool is not out of date").toHaveCount(0);
     expect(tabs).toHaveLength(1);
     await expect(page.locator("tr.selected"), "the page did not hear the click").toHaveCount(0);
@@ -219,7 +219,7 @@ for (const tool of TOOLS) for (const path of [`/games/${PAST}/view`, `/games/${P
     }
     await expect.poll(() => tabs.length, "one tab").toBe(1);
     await showsGame(tabs[0], PAST, asked);
-    await expect(tabs[0].getByText("did not tell")).toHaveCount(0);
+    await expect(tabs[0].getByText("The playtak.com page showed"), "no position of the page").toHaveCount(0);
     expect(asked.filter(url => OUTSIDE.test(url)), "the page alone").toEqual([address]);
     // The dialog lies over the buttons. Once it is closed, each opens the game of its own row.
     if (path.endsWith("/view")) await page.getByRole("button", { name: "Close" }).click();
