@@ -54,8 +54,9 @@ come first, and the look. The site is static, and the engine runs in the visitor
      them. They follow the tab's next write of the game that the store keeps. When the tab finds that another tab
      deleted the game, they go with it. The player's own variations of such a game go to the store as soon as it takes
      them, because no file has them. They take the waiting ones along. When a full store refused them, and the tab then
-     finds that another tab deleted the game, they go with the game too. An open review still shows them. Where the
-     game is there again, its next change takes them to the store ([design 07](07-lines-and-variations.md), item 7).
+     finds that another tab deleted the game, they go with the game too. An open review still shows them. Where the game
+     is there again, the next change in that review takes them to the store ([design 07](07-lines-and-variations.md),
+     item 7).
    - **A change that the browser refuses waits in the tab's memory as a change,** not as a whole old game. The tab's
      next write of that game makes the change again, on the game as the store has it then. So an old value never goes
      over a newer one of another tab: the settings, the partner site, and a review's mark of another engine or network

@@ -206,9 +206,10 @@ cut edges that are on the board, so a line drawn over the board can show edges t
        (`db.ts`, `onKept`). It stays while one change of the player's is not kept.
      - When such a write finds that another tab deleted the game, the refused changes go with the game (design 04,
        item 1). The note then gives that reason, and no longer asks for one more move. The changes are on the screen
-       alone. Where the game is there again, the next change that the store keeps takes them along, and the note goes.
-       It stays until then, also when the store keeps another write of the game. The variations that the store had
-       before the deletion do not come back.
+       alone, in the open review. Where the game is there again, the next change in that review that the store keeps
+       takes them along, and the note goes. It stays until then, also when the store keeps another write of the game.
+       The variations that the store had before the deletion do not come back, but for the moves that such a change
+       goes on from.
      - When this tab itself deletes the game, the reason goes with the refused changes. A later review of the same game
        starts with no note. When the browser fails to delete the game, the changes and the note stay.
      - A store that the browser did not open keeps nothing, whatever the player does, until the page loads again. So the

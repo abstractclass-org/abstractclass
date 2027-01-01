@@ -1082,11 +1082,11 @@ export class GameAnalysis<G extends GameTypes> {
    *  the tree that the store has then (kept.ts, treeAfter and boardAfter), so that a change of another tab stays, and a
    *  line that another tab deleted does not come back. This tab shows the other's changes at its next load. Nothing is
    *  kept for a game deleted meanwhile (in the Review tab, in another tab), which the same transaction reads: its
-   *  variations would come back with a later import of the game. The next write of a game that is there again takes the
-   *  change along (write). Nothing is written while the browser fails to read the kept tree: the change stays on the
-   *  screen, and the next one takes it along (unkept). Where the change is the player's `own`, the page then says so
-   *  (changesUnkept). It also says so where the store does not keep the write, and where the game was deleted
-   *  (whyNotKept). */
+   *  variations would come back with a later import of the game. Only this analysis still has the change then, and its next
+   *  write takes it along where the game is there again (write). Nothing is written while the browser fails to read the
+   *  kept tree: the change stays on the screen, and the next one takes it along (unkept). Where the change is the
+   *  player's `own`, the page then says so (changesUnkept). It also says so where the store does not keep the write, and
+   *  where the game was deleted (whyNotKept). */
   private keepBranches(change: TreeChange, own = true): Promise<void> {
     this.unkept.push(change);
     return this.changing(async () => {
@@ -1156,12 +1156,14 @@ export class GameAnalysis<G extends GameTypes> {
     if (!this.board) {
       const game = [...this.mainNames];
       let there = false; // dbUpdate changes nothing where the game is gone
-      // The lacking changes too, where the memory has them no more: also for a later run of this change
-      let all: typeof standing | null = null;
+      // These changes after the lacking ones, where the memory has those no more. dbUpdate can run the change again, which
+      // then makes the same ones
+      let withLacking: typeof standing | null = null;
       const failure = await dbUpdate<KeptBranches>(STORES.branches, id, kept => {
         there = true;
-        if (!kept || this.notKept?.why === "deleted") all ??= standingChanges([...lackingChanges(this.notKept), ...changes]);
-        return treeAfter(kept, (all ?? standing)(kept), game);
+        if (!kept || this.notKept?.why === "deleted")
+          withLacking ??= standingChanges([...lackingChanges(this.notKept), ...changes]);
+        return treeAfter(kept, (withLacking ?? standing)(kept), game);
       }, STORES.games);
       return failure || there ? whyOf(failure) : "deleted";
     }
