@@ -18192,3 +18192,8 @@ unit test.
   So a first variation that waited still gives way to another tab's later choice.
 - **The note stays in one case after a kept change:** the store keeps a move whose write began before an earlier move
   was found lost. The next move takes the lost one along.
+- **A note on the wrong review.** A full store refused a move, and this same tab then deleted the game. The game came
+  again with variations that the store refused too. Its new review showed the note for the old move, which it did not
+  show. Now `onKept` also tells that a record is lost when this tab deletes it (`dbDelete`), and the reason goes with
+  it. No second signal was needed. The Review tab's delete of one game is the only way in which a tab deletes a game,
+  on the three sites. No page deletes all games.

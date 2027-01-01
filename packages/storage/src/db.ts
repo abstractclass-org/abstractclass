@@ -199,9 +199,9 @@ type KeptListener = (store: string, key: string, lost: boolean) => void;
 const keptListeners = new Set<KeptListener>();
 /** Hears each record that the memory held and that it lets go, because the store has kept a write of this tab that took
  *  all its changes along. The records that wait beside it come first (bringBeside), and the listener hears them first.
- *  It also hears a record whose changes go because another tab deleted it, or its owner (`lost`; dropBeside). It hears
- *  nothing of a write that leaves a change of the record in the memory, nor of this tab's own delete, nor of another
- *  tab's write. Answers the call that stops it. */
+ *  It also hears a record whose changes go because another tab deleted it, or its owner, or because this tab deletes it
+ *  (`lost`; dropBeside, dbDelete). It hears nothing of a write that leaves a change of the record in the memory, nor of
+ *  another tab's write. Answers the call that stops it. */
 export function onKept(listen: KeptListener): () => void {
   keptListeners.add(listen);
   return () => keptListeners.delete(listen);
@@ -420,11 +420,6 @@ function whole(copy: unknown, older: Answer): Change {
 }
 /** The change to `copy` over every value of the store. */
 const always = (copy: unknown): Change => () => copy;
-/** Takes `keys` out of the tab's memory: the store kept their newer values. */
-function forget(store: string, keys: string[]) {
-  const rows = tab.get(store);
-  if (rows?.size) for (const key of keys) rows.delete(key);
-}
 
 /** The stores of the memory's records that wait beside the record `key` of `owner` (dbUpdate, `beside`). */
 const besideOf = (owner: string, key: string) =>
@@ -436,7 +431,7 @@ const follow = (store: string, key: string, owner: string) => dbUpdate(store, ke
  *  them, and they then wait for its next write. Answers their end. */
 const bringBeside = (owner: string, key: string) => Promise.all(besideOf(owner, key).map(store =>
   follow(store, key, owner).catch(e => console.error("storage: a change that waited beside its owner", e))));
-/** Takes the record `key` of `store` out of the memory, whose owner was deleted meanwhile: its changes are lost (onKept). */
+/** Takes the record `key` of `store` out of the memory, as it or its owner is deleted: its changes go (onKept). */
 const lose = (store: string, key: string) => { if (tab.get(store)?.delete(key)) tell(store, key, true); };
 /** Takes out of the memory the records that belong to the record `key` of `owner`, which is not there: it was deleted
  *  meanwhile, and a later record of that key does not bring them back. */
@@ -571,10 +566,10 @@ export async function dbUpdate<T>(store: string, key: string, change: (value: T 
 export async function dbDelete(store: string, key: string, later: "keep" | "drop" = "keep") {
   const row = tab.get(store)?.get(key), alone = !!row && !row.stored, call = ++calls;
   // A row that waits for no answer goes at once, so that a change which comes meanwhile does not bring it back
-  if (alone || later === "drop") forget(store, [key]);
+  if (alone || later === "drop") lose(store, key);
   const removed = (await run<undefined | false>(store, "readwrite", one(s => s.delete(key)), false)) !== false;
   // Also a row that a write called before the delete has put there meanwhile. A later write's row comes after this
-  if (removed) { forget(store, [key]); removals.set(idOf(store, key), call); }
+  if (removed) { lose(store, key); removals.set(idOf(store, key), call); }
   // The store can hold a lone row's record by now: it took a change that this tab had sent, or another tab's write.
   // A read that fails too finds none: the store most likely never had it
   return removed || (alone && (await dbGet(store, key)) === undefined);
@@ -612,7 +607,7 @@ export async function dbReadThenDelete(store: string, read: string[],
     const inStore = new Set(stored);
     return chosen.filter(key => inStore.has(key));
   };
-  const endInTab = () => { forget(store, fromTab); return true; };
+  const endInTab = () => { for (const key of fromTab) lose(store, key); return true; };
   if (await refusedAtOpen()) {
     try { pick([], {}); } catch { return false; }
     endInTab();

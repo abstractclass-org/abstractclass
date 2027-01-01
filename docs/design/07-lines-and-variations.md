@@ -209,6 +209,8 @@ cut edges that are on the board, so a line drawn over the board can show edges t
        alone. Where the game is there again, the next change that the store keeps takes them along, and the note goes.
        It stays until then, also when the store keeps another write of the game. The variations that the store had
        before the deletion do not come back.
+     - When this tab itself deletes the game, the reason goes with the refused changes. A later review of the same game
+       starts with no note. When the browser fails to delete the game, the changes and the note stay.
      - A store that the browser did not open keeps nothing, whatever the player does, until the page loads again. So the
        note does not ask for one more move there.
      - It is a note over the foot of the page (`Toast.svelte`), because it comes in the middle of a visit and nothing

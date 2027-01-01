@@ -592,13 +592,16 @@ test("a page hears what the store keeps of the memory: first what waits beside a
   await drop("k");
 });
 
-test("a page hears nothing of a delete or of another tab's write, and that a deleted record is lost", async () => {
+test("a page hears that a deleted record is lost, but no failed delete and no write of another tab", async () => {
   const refused = async (n: number) => { db.full(); await add(n); db.full(false); };
   rowsOf().set("k", { a: 1 });
   await refused(1);
   const otherTab = async () => { rowsOf().set("k", { a: 2 }); db.rows(STORES.branches).set("k", [9]); };
   assert.deepEqual(await heardIn(otherTab), []);
-  assert.deepEqual(await heardIn(() => dbDelete(STORES.branches, "k")), []);
+  db.fail(1, "readwrite", STORES.branches);
+  assert.deepEqual(await heardIn(() => dbDelete(STORES.branches, "k")), []); // the change stays in the memory
+  assert.deepEqual(await heardIn(() => dbDelete(STORES.branches, "k")), ["branches k lost"]);
+  assert.deepEqual(await heardIn(() => dbDelete(STORES.branches, "k")), []); // nothing is left to lose
   rowsOf().set("k", { a: 1 });
   db.rows(STORES.branches).set("k", [1]);
   await refused(2);

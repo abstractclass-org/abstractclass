@@ -16,8 +16,12 @@ import { rulesPool } from "./testing/pool.ts";
 
 const db = memoryDb();
 const { GameAnalysis } = await import("./analysis.svelte.ts");
-const { heldOfGame, markReviewed } = await import("./games.ts"); // it listens by Svelte's own module too
+const { gameStore, heldOfGame, markReviewed } = await import("./games.ts"); // it listens by Svelte's own module too
 const { shown } = await import("./testing/shown.svelte.ts");
+const { deleteGame } = gameStore<{ moves: string[] }>({
+  parse: text => ({ moves: text.split(" ") }), id: () => "g", start: () => null, result: () => null,
+  lastReviewKey: "last",
+});
 
 const GAME = { version: 1, id: "g", record: "a b c", added: "2027-01-01T00:00:00.000Z" } satisfies StoredGame;
 const keysOf = (kept: KeptBranches | undefined) => branchNodes(kept ?? null).map(n => n[0]).sort();
@@ -273,4 +277,39 @@ test("moves that the store had before another tab deleted the game do not come b
   await game.addLine(["a", "o"]);
   assert.deepEqual([inStore(), note.now()], [["a o"], null]);
   note.leave();
+});
+
+/** The review of the game "g" with a move that a full store refused. */
+async function refusedMove() {
+  await dbPut(STORES.games, "g", GAME);
+  const game = await openReview();
+  await whileFull(() => game.addLine(["a", "n"]));
+  assert.equal(game.whyNotKept, "full");
+}
+
+test("a refused move, and the game deleted in this tab and brought again: its next review has no note of it", async () => {
+  await refusedMove();
+  await deleteGame("g");
+  await bringAgain();
+  await whileFull(() => addBranches("g", { version: 2, nodes: [["a m", 0]] }));
+  const again = await openReview();
+  assert.deepEqual([Object.keys(again.branches), again.whyNotKept], [["a m"], null]);
+  // A refused move of the new review has its note
+  await whileFull(() => again.addLine(["a", "o"]));
+  assert.equal(again.whyNotKept, "full");
+});
+
+test("a refused move, and a delete in this tab that the browser fails: the game's next review has the note", async () => {
+  await refusedMove();
+  db.fail(1, "readwrite", STORES.games);
+  await assert.rejects(deleteGame("g"));
+  const again = await openReview();
+  assert.deepEqual([Object.keys(again.branches), again.whyNotKept], [["a n"], "full"]);
+});
+
+test("a refused move, and another game deleted in this tab: the next review has the note", async () => {
+  await refusedMove();
+  await dbPut(STORES.games, "h", { ...GAME, id: "h" });
+  await deleteGame("h");
+  assert.equal((await openReview()).whyNotKept, "full");
 });
