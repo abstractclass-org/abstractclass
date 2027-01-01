@@ -11,6 +11,7 @@
 // And two tabs that play a game each lose neither (the package's practice.test.ts and game.test.ts have the other cases).
 // Run:
 // npm run test:layout -- tests/practice-start.spec.ts --project=chromium, with BASE_URL.
+import { recordRequests, sentRequests } from "./engine-fault.ts";
 import { keepBefore } from "./keep-before.ts";
 import { holdGames, storedRecords } from "./kept-game.ts";
 import { expect, test, type Page } from "./page-log.ts";
@@ -273,19 +274,14 @@ test("a kept game from a start that no game reaches stops before the bot gets it
   page.on("pageerror", e => errors.push(String(e)));
   await keepBefore(page, CONSENT_KEY, { games: "denied" });
   await keepBefore(page, GAME, keptPractice({ human: 1, start: UNREACHED }));
-  await page.addInitScript(() => { // each command that goes to the bot's worker (botWorker.ts's form)
-    const sent: string[] = ((window as unknown as { botCommands: string[] }).botCommands = []);
-    const post = Worker.prototype.postMessage;
-    Worker.prototype.postMessage = function (this: Worker, ...args: Parameters<Worker["postMessage"]>) {
-      const m = args[0] as { type?: string; line?: string } | null;
-      if (m?.type === "command" && m.line) sent.push(m.line);
-      return (post as (...a: unknown[]) => void).apply(this, args);
-    } as Worker["postMessage"];
-  });
+  await recordRequests(page);
   await page.goto("/practice");
   const stopped = "HedgeFund cannot continue this game. Abort the game. Then start a new game.";
   await expect(page.getByRole("status").filter({ hasText: stopped })).toBeVisible({ timeout: 120_000 });
-  expect(await page.evaluate(() => (window as unknown as { botCommands: string[] }).botCommands)).toEqual([]);
+  const sent = await sentRequests(page);
+  // The record works: it holds the game's own check of the start
+  expect(sent.filter(m => m.request?.action === "describe").map(m => m.request!.position)).toContain(UNREACHED);
+  expect(sent.filter(m => m.type === "command").map(m => m.line)).toEqual([]); // botWorker.ts's form
   const kept = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!), GAME);
   expect(kept).toMatchObject({ start: UNREACHED, moves: [] });
   expect(errors).toEqual([]);

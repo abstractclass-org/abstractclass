@@ -1575,3 +1575,11 @@ and so are the lists: 1,775 cases in Chromium and 45 in WebKit.
 - **An analysis file** comes from `analysisFile` in `keep-board.ts`, beside `boardShows` and the two `WIDTHS`.
   `networks.ts` has `GONE`, the network file that no lock ships.
 - **The room of the last review's link** is `lastRoom` in `script-hold.ts`.
+- **What a page asks of its workers** (abscls-og5k) comes from `recordRequests` and `sentRequests` in
+  `engine-fault.ts`, for the two specs that only recorded it: `network-race.spec.ts` and `practice-start.spec.ts`. The
+  case of a kept start that no game reaches expected no command to the bot, and passed with a record that recorded
+  nothing. It now also expects the rules' check of that start in the same record.
+- **The patches that do more than record stay apart.** `check-failure.spec.ts` holds a request with `answerRequests`.
+  `deleted-start.spec.ts`, `cyanotype-notes.spec.ts` and `review-again-moves.spec.ts` need the worker itself: its
+  reply, its late replies, or whether it is a new one. `failFirst` in `keep-board.ts` also patches a page on screen
+  and a whole browser context. `cyanotype-import.spec.ts` counts workers across a load, which no other spec does.

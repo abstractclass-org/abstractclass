@@ -15,6 +15,7 @@
 // npm run test:layout -- --project=chromium tests/network-race.spec.ts, with BASE_URL.
 import { test, expect, type Page } from "./page-log.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, untilLeave, withBeacons, type Sent } from "./posthog.ts";
+import { recordRequests, sentRequests } from "./engine-fault.ts";
 import { leavePage } from "./review-events.ts";
 import { earlierReview, EARLIER_REVIEWED, openReviewFile } from "./review-file.ts";
 import { NETWORK_WORDS } from "./network-hold.ts";
@@ -40,27 +41,20 @@ const AGAIN_LINE = /^We updated .+ after this game's last review, so the engine 
 
 lookLikeAVisitor();
 
-/** Counts each analysis request that the page sends to the engine's workers, by the request itself: a message
- *  `search`, or a `call` whose request is an analysis (packages/engine/src/client.ts, analyse). A search in slices
- *  goes on in the worker, with no other message. The map stage's searches (32 visits, in slices) are left out: one
- *  that gives way runs again (design 05). */
-function countAnalyses() {
-  const sent: Record<string, number> = {};
-  (window as unknown as { analyses: Record<string, number> }).analyses = sent;
-  const post = Worker.prototype.postMessage as (this: Worker, ...args: unknown[]) => void;
-  Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
-    const { type, request } = (args[0] ?? {}) as { type?: string; request?: { id?: string; maxVisits?: number; slice?: object } };
+/** Counts each analysis request that the page sent to the engine's workers (recordRequests), by the request itself: a
+ *  message `search`, or a `call` whose request is an analysis (packages/engine/src/client.ts, analyse). A search in
+ *  slices goes on in the worker, with no other message. The map stage's searches (32 visits, in slices) are left out:
+ *  one that gives way runs again (design 05). */
+async function analyses(page: Page) {
+  const counts: Record<string, number> = {};
+  for (const { type, request } of await sentRequests(page)) {
     const map = !!request?.slice && request.maxVisits === 32;
-    if (!map && (type === "search" || (type === "call" && request?.id === "a"))) {
-      const key = JSON.stringify(request);
-      sent[key] = (sent[key] ?? 0) + 1;
-    }
-    post.apply(this, args);
-  };
+    if (map || !(type === "search" || (type === "call" && request?.id === "a"))) continue;
+    const key = JSON.stringify(request);
+    counts[key] = (counts[key] ?? 0) + 1;
+  }
+  return counts;
 }
-/** The analysis requests that the page sent, with the count of each. */
-const analyses = (page: Page) =>
-  page.evaluate(() => (window as unknown as { analyses: Record<string, number> }).analyses);
 
 /** Chooses a network in the engine settings' panel: the chosen network, or the network that `radio` names. */
 async function chooseNetwork(page: Page, radio = CHOSEN_RADIO) {
@@ -71,7 +65,7 @@ let sent: Sent[];
 test.beforeEach(async ({ page, context }) => {
   sent = await answerPostHog(context);
   await keepBeacons(context);
-  await page.addInitScript(countAnalyses);
+  await recordRequests(page);
   // No opening book: it holds the game's first positions, and the review would take their values from it, with no
   // search (book-review.spec.ts, "the book not loaded")
   await page.route("**/test-book/**", route => route.abort());

@@ -18,6 +18,7 @@
 // npm run test:layout -- tests/check-failure.spec.ts --project=chromium, with BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
 import { CONSENT_KEY, ENGINE_KEY, PRACTICE_GAME_KEY } from "../src/lib/keys.ts";
+import { answerRequests } from "./engine-fault.ts";
 import { keepBefore } from "./keep-before.ts";
 import { boardMoves, expectBoard, failFirstDescribe, failFirstGame, failNextGame, trapped } from "./keep-board.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
@@ -104,15 +105,11 @@ const IN_PROGRESS = {
  *  that the visitor leaves before that never gets an answer. */
 async function holdCheck(page: Page) {
   type Held = { heldCheck?: () => void };
-  await page.addInitScript(() => {
-    const post = Worker.prototype.postMessage;
-    Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
-      const send = () => Reflect.apply(post, this, args);
-      const check = (args[0] as { request?: { action?: string } })?.request?.action === "describe_game";
-      if (!check || (window as Held).heldCheck) return send();
-      (window as Held).heldCheck = send;
-    };
-  });
+  await answerRequests(page, () => (m, send) => {
+    if (m.request?.action !== "describe_game" || (window as Held).heldCheck) return;
+    (window as Held).heldCheck = send;
+    return "held";
+  }, null);
   return {
     waits: () => page.waitForFunction(() => !!(window as Held).heldCheck, null, { timeout: 120_000 }),
     answer: () => page.evaluate(() => (window as Held).heldCheck!()),
