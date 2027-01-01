@@ -103,6 +103,9 @@ for (const game of GAMES) {
     expect(tabs).toHaveLength(1);
     const url = new URL(tabs[0]);
     expect(url.pathname).toBe("/import");
+    // The site is the one that built the script, as the header names it. The preview below stands in for it.
+    const built = new URL(/^\/\/ @updateURL +(.*)$/m.exec(source)![1]).origin;
+    expect(url.origin, "the site that the click opens").toBe(built);
     const tab = await page.context().newPage();
     await tab.goto(`${BASE}/import${url.hash}`);
     await checkOpened(tab, game, asked);
