@@ -103,7 +103,7 @@ test("a fault of the last game's save while another game is refused: each game's
     page["tellKept"]("a-c");
     full();
   });
-  assert.deepEqual([page.notKept?.held, page.tabOnly], ["a-c", { why: "full", fault: false }]);
+  assert.deepEqual([page.notKept?.held, page.tabOnly], ["a-c", { why: "full", fault: false, id: "a-b" }]);
   db.full(false);
   await keep(["a", "c"]);
   assert.deepEqual([page.notKept, page.tabOnly?.why], [null, "full"]);

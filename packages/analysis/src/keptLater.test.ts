@@ -186,6 +186,10 @@ async function reviewWithVariation() {
 // the store keeps takes it along, and only then does the note go
 const lost: [string, (game: OpenReview) => Promise<unknown>, string[]][] = [
   ["added after the deletion", async game => { deleteWhole(); await game.addLine(["a", "n"]); }, []],
+  ["refused before the deletion, which no write finds", async game => {
+    await whileFull(() => game.addLine(["a", "n"]));
+    deleteWhole();
+  }, []],
   ["refused before the deletion, which the review's mark finds", async game => {
     await whileFull(() => game.addLine(["a", "n"]));
     deleteWhole();
@@ -219,16 +223,6 @@ for (const [name, lose, others] of lost) {
     });
   }
 }
-
-test("a refused move, and the game deleted and brought again before a write: the next move takes it", async () => {
-  const { game, note } = await reviewWithVariation();
-  await whileFull(() => game.addLine(["a", "n"]));
-  deleteWhole();
-  bringElsewhere();
-  await game.addLine(["a", "o"]);
-  assert.deepEqual([inStore(), note.now()], [["a n", "a o"], null]);
-  note.leave();
-});
 
 test("a move of a deleted game: its note stays while no store has the move", async () => {
   const { game, note } = await reviewWithVariation();
@@ -305,9 +299,10 @@ test("a refused move, and a later one while the browser fails to read the variat
   await again.addLine(["a", "o"]);
   assert.equal(again.changesUnkept, true);
   deleteWhole();
-  bringElsewhere();
+  await reviewEnds(); // the tab's memory lets the refused move go
+  bringElsewhere([["a q", 0]]);
   await again.addLine(["a", "p"]);
-  assert.deepEqual([inStore(), again.changesUnkept, again.whyNotKept], [["a n", "a o", "a p"], false, null]);
+  assert.deepEqual([inStore(), again.changesUnkept, again.whyNotKept], [["a n", "a o", "a p", "a q"], false, null]);
 });
 
 test("a move of a deleted game that the player deletes too does not come to the game brought again", async () => {

@@ -117,9 +117,8 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   notKept = $state.raw<NotKept | null>(null);
   // Why the browser did not keep the last game, which this tab alone holds (games.ts, gameTabOnly: a refusal, or a
   // fault), until the next game: at the game's end (GameEnd) and on the settings card (PracticeNotice). The game's
-  // review works in this tab.
-  tabOnly = $state.raw<TabOnly | null>(null);
-  private tabOnlyId: string | null = null; // the game that it is about, by its id in Your games
+  // review works in this tab. `id`: the game, by its id in Your games.
+  tabOnly = $state.raw<TabOnly & { id: string } | null>(null);
   // The next game's start, from the Analysis board's Play: a set-up start (null: the standard start), and a record's
   // moves from it.
   brought = $state.raw<Brought | null>(null);
@@ -522,14 +521,14 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
    *  that the browser keeps leaves what the page says of the last game, whose save can end during that wait. */
   private tellKept = (id: string | null) => {
     const why = id && gameTabOnly(id);
-    if (why) [this.tabOnly, this.tabOnlyId] = [why, id];
+    if (why) this.tabOnly = { ...why, id };
   };
   /** The browser has kept since the game `id` that this tab alone held, so the page's lines on it go. A save of a side
    *  copy (saveLeft) can do that: Your games has one game for the same moves from the same start, whoever played them.
    *  The two lines can be of two games: the last one's save can end while the page sets another aside. */
   private keptSince = (store: string, id: string, lost: boolean) => {
     if (lost || store !== STORES.games) return;
-    if (this.tabOnlyId === id) this.tabOnly = this.tabOnlyId = null;
+    if (this.tabOnly?.id === id) this.tabOnly = null;
     if (this.notKept?.held === id) this.notKept = null;
   };
 
