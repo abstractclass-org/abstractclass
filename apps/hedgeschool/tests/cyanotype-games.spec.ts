@@ -9,7 +9,6 @@
 import { expect, test, type Page } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { modelOf, moduleOf, type Manifest } from "../../../packages/engine/src/client.ts";
-import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { reviewLink } from "../../cyanotype/src/lib/game/share.ts";
 import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
 import { STANDARD_START } from "../../cyanotype/src/lib/game/position.ts";
@@ -18,6 +17,7 @@ import { CYANOTYPE, ILLEGAL, ILLEGAL_MOVE, REFUSED, keptGame, noReview, openRevi
          testRecord } from "./cyanotype-review.ts";
 import { keptRows } from "./kept-game.ts";
 import { openSettings } from "./settings-panel.ts";
+import { stored } from "./site-store.ts";
 
 /** The test game up to the end of turn `turns`, with the players `blue` and `red`. */
 const game = (blue: string, red: string, turns: number) => testRecord(turns)
@@ -40,15 +40,6 @@ async function paste(page: Page, record: string) {
   const id = new URLSearchParams(new URL(page.url()).hash.slice(1)).get("game")!;
   await expect.poll(async () => (await keptGame(page, id))?.reviewed, { timeout: 30_000 }).toBeTruthy();
 }
-/** The ids of the games in the site's store. */
-const keptIds = (page: Page) => page.evaluate(([name, store]) => new Promise<string[]>((resolve, reject) => {
-  const open = indexedDB.open(name);
-  open.onerror = () => reject(open.error);
-  open.onsuccess = () => {
-    const keys = open.result.transaction(store, "readonly").objectStore(store).getAllKeys();
-    keys.onsuccess = () => { open.result.close(); resolve(keys.result.map(String)); };
-  };
-}), [NAME, STORES.games] as const);
 
 // The visitor's Decline of the practice games' link: the consent banner would cover the page (cyanotype-consent.ts).
 test.beforeEach(async ({ context }) => { await declineGames(context); });
@@ -120,7 +111,7 @@ test.describe("with the engine's files", () => {
     await expect(page.getByRole("heading", { name: "Review your Blueprints game" })).toBeVisible({ timeout: 60_000 });
     await expect(page.locator("footer")).toBeVisible(); // the tab has read its games
     await expect(page.getByRole("alert")).toHaveCount(0);
-    expect(await keptIds(page)).toEqual([]);
+    expect(await stored(page, "games")).toEqual([]);
     expect(await local(page, LAST_REVIEW_KEY)).toBeNull();
     await expect(page.getByRole("heading", { name: "Your games" })).toHaveCount(0);
   });
@@ -145,7 +136,7 @@ test.describe("with the engine's files", () => {
     await expect(question).toHaveCount(0);
     await expect(keptRows(page).getByRole("link")).toHaveText([GAMES[0].title]);
     await expect(page.getByText("Continue your last review")).toHaveCount(0);
-    expect(await keptIds(page)).toEqual([expect.stringMatching(/^review-7-/)]);
+    expect(await stored(page, "games")).toEqual([expect.stringMatching(/^review-7-/)]);
     expect(await local(page, LAST_REVIEW_KEY)).toBeNull();
     await page.reload();
     await expect(keptRows(page).getByRole("link")).toHaveText([GAMES[0].title]);

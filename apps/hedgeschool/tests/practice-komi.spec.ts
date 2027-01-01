@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, type Page, type Request } from "./page-log.ts";
 import { loadReviewFile } from "./review-file.ts";
 import { answeredAndOff, keepBefore } from "./keep-before.ts";
+import { stored } from "./site-store.ts";
 import { DISPLAY_KEY, PRACTICE_GAME_KEY as GAME } from "../src/lib/keys.ts";
 
 const FIXTURE = "tests/fixtures/hedgefund-review.json";
@@ -99,20 +100,7 @@ test("a game at a komi: the scores count it from the start, the kept game and th
   const review = page.getByRole("link", { name: "Review the game" });
   await expect(review).toBeVisible({ timeout: 60_000 });
   const id = new URLSearchParams(new URL((await review.getAttribute("href"))!, page.url()).hash.slice(1)).get("game")!;
-  const record = await page.evaluate(async id => {
-    const db = await new Promise<IDBDatabase>((done, fail) => {
-      const req = indexedDB.open("learn-enclosure");
-      req.onsuccess = () => done(req.result);
-      req.onerror = () => fail(req.error);
-    });
-    const game = await new Promise<{ record: string }>((done, fail) => {
-      const req = db.transaction("games").objectStore("games").get(id);
-      req.onsuccess = () => done(req.result);
-      req.onerror = () => fail(req.error);
-    });
-    db.close();
-    return game.record;
-  }, id);
+  const { record } = await stored(page, "games", id) as { record: string };
   expect(record).toContain('[Komi "-300"]');
   expect(record).toMatch(/\[Result "r\+R"\]/);
   // The review: the record's komi gives Blue its score of 300 at the start, as in the game

@@ -24,6 +24,7 @@ import { boardMoves, expectBoard, failFirstDescribe, failFirstGame, failNextGame
 import { answerPostHog, keepBeacons, lookLikeAVisitor, named, withBeacons, type Sent } from "./posthog.ts";
 import { expectNothingKept } from "./not-kept.ts";
 import { fileInput, openReviewFile } from "./review-file.ts";
+import { stored } from "./site-store.ts";
 
 /** A set-up start that a game reaches: one edge played (analysis-unreached.spec.ts). */
 const POSITION = "A10-D10,D10-E13* Q10-T10 r2 0/0 1";
@@ -340,14 +341,9 @@ test.describe("the engine's manifest answers 404", () => {
   /** Answers 404 for the engine's manifest from now on, after its first `loads` loads. */
   const noManifest = (page: Page, loads = 0) => page.route(MANIFEST, route =>
     (loads-- > 0 ? route.continue() : route.fulfill({ status: 404, contentType: "text/html", body: "<!doctype html>" })));
-  /** The records of the games that the browser keeps. */
-  const keptGames = (page: Page) => page.evaluate(() => new Promise<unknown[]>(resolve => {
-    const open = indexedDB.open("learn-enclosure");
-    open.onsuccess = () => {
-      const get = open.result.transaction("games").objectStore("games").getAll();
-      get.onsuccess = () => { open.result.close(); resolve(get.result); };
-    };
-  }));
+  /** The games that the browser keeps, whole. */
+  const keptGames = async (page: Page) =>
+    Promise.all((await stored(page, "games") as string[]).map(id => stored(page, "games", id)));
 
   test("the Review tab's paste: the line, the text stays, and the games kept stay as they were", async ({ page }) => {
     // Before, the game was kept with no check, and its review opened

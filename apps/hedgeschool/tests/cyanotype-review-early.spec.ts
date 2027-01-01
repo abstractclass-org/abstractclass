@@ -12,13 +12,12 @@ import { expect, test, type Page } from "./page-log.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { keepBefore } from "./keep-before.ts";
 import { fileInput } from "./review-file.ts";
-import { holdScripts, lastRoom, openHeldReview } from "./script-hold.ts";
+import { holdScripts, lastRoom, openHeldReview, reading } from "./script-hold.ts";
 import { ENGINE_KEY, LAST_REVIEW_KEY } from "../../cyanotype/src/lib/site.ts";
 import { CYANOTYPE, LITE, STORED, noReview } from "./cyanotype-review.ts";
 
 const atCyanotype = (address: string) => new URL(address, CYANOTYPE).href;
 const heading = (page: Page) => page.getByRole("heading", { name: "Review your Blueprints game" });
-const reading = (page: Page) => page.getByText("Reading the game with the engine's rules…");
 
 // The visitor's Decline of the practice games' link: the consent banner would cover the page (cyanotype-consent.ts).
 test.beforeEach(async ({ context }) => { await declineGames(context); });

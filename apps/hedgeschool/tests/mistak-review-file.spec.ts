@@ -29,7 +29,7 @@
 // npx playwright test tests/mistak-review-file.spec.ts --project=chromium, with MISTAK_BASE_URL.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
-import { EARLIER_MARK, engineFiles } from "../../../packages/analysis/src/cache.ts";
+import { engineFiles } from "../../../packages/analysis/src/cache.ts";
 import { keptNode } from "../../../packages/analysis/src/kept.ts";
 import { moduleOf, type Manifest } from "../../../packages/engine/src/client.ts";
 import { shareNote } from "../../../packages/review/src/exports.ts";
@@ -46,6 +46,7 @@ import { MISTAK, MISTAK_LOCK, MISTAK_REVIEW, NO_MISTAK, TEST_GAME, THREE_MOVES, 
          expectNoSearch, keepEngineOff, longMistakReview, moveList, openMistakReview, readMistakReview,
          reviewTab } from "./mistak-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
+import { removeInAnotherTab } from "./site-store.ts";
 
 // The consent card of a build that stores practice games would cover the board (mistak-consent.ts).
 test.beforeEach(({ context }) => declineMistakGames(context));
@@ -75,22 +76,6 @@ const shareLink = (record: string, run: ReviewRun, variation = false) => {
 };
 /** A review that ran with a CPU module and a network that Mistak does not have. */
 const UNKNOWN_RUN: ReviewRun = { module: "0".repeat(64), model: "0".repeat(64), visits: 1024 };
-/** Mistak's engine files, which the mark of the removal of earlier results names after a removal (cache.ts). */
-const ENGINE_FILES = engineFiles(MISTAK_LOCK);
-
-/** Runs the removal of earlier results (Hedge School's design 20) in another tab of the browser of `page`: the
- *  removal's mark cleared, as a change of what the games need clears it, then a start of the site, until the mark
- *  names the site's engine files again. A start runs the removal once the page is idle, so a test cannot tell when
- *  the page's own start runs it: before a file's load or after it. */
-async function removeEarlierResults(page: Page) {
-  const other = await page.context().newPage();
-  await other.addInitScript(mark => localStorage.removeItem(mark), EARLIER_MARK);
-  await other.goto(atMistak("/about"));
-  await expect.poll(() => other.evaluate(mark => localStorage.getItem(mark), EARLIER_MARK), { timeout: 60_000 })
-    .toBe(ENGINE_FILES);
-  await other.close();
-}
-
 test("the stored review's record is the test game's PTN file", () => {
   const ptn = readFileSync(TEST_GAME, "utf8").replace(/\r\n/g, "\n");
   expect(readMistakReview().record, `${MISTAK_REVIEW} and ${TEST_GAME}`).toBe(ptn);
@@ -238,7 +223,7 @@ test.describe("Mistak's review", () => {
       await expectNoSearch(page);
       if (!named) return;
       // The removal of earlier results keeps the results that the snapshot reads: a new load opens the same snapshot
-      await removeEarlierResults(page);
+      await removeInAnotherTab(page, MISTAK!, engineFiles(MISTAK_LOCK));
       await page.reload();
       await expect(page.getByText(EARLIER_REVIEWED)).toBeVisible({ timeout: 120_000 });
       expect(await moveList(page), "the snapshot after the removal of earlier results").toEqual(expected);

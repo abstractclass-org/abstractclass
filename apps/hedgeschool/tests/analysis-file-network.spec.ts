@@ -17,7 +17,7 @@
 // CYANOTYPE_BASE_URL).
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
-import { EARLIER_MARK, engineFiles, readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
+import { engineFiles, readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
 import { BOARD_ID, boardOfLine } from "../../../packages/analysis/src/kept.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { boardLink } from "../src/lib/game/board.ts";
@@ -33,7 +33,7 @@ import { fileInput } from "./review-file.ts";
 import { settingsPanel } from "./settings-panel.ts";
 // Hedge School's keys in local storage: the engine's settings, the display settings, and the consent notice's answer
 import { CONSENT_KEY as CONSENT, DISPLAY_KEY as DISPLAY, ENGINE_KEY as ENGINE } from "../src/lib/keys.ts";
-import { keptResults, putResults } from "./site-store.ts";
+import { keptResults, putResults, removeInAnotherTab } from "./site-store.ts";
 
 /** The layout test's reviewed game, with its review's network and results (HedgeFund 0.1 Lite's). */
 const FIXTURE = JSON.parse(readFileSync(new URL("fixtures/hedgefund-review.json", import.meta.url), "utf8")) as
@@ -99,18 +99,6 @@ const note = (name: string) => `This board came from an analysis file. It keeps 
 /** The moves in the board's move list. */
 const moves = (page: Page) => page.locator("button.mv[data-path]");
 
-/** Runs the removal of earlier engine results (design 20) in another tab of the browser of `page`: the removal's mark
- *  cleared, as a change of what the games need clears it, then a start of the site at `origin`, until the mark names
- *  the site's engine files `files` again. Answers the keys of the results in the store after it. */
-async function removeInAnotherTab(page: Page, origin: string, files: string): Promise<string[]> {
-  const other = await page.context().newPage();
-  await other.addInitScript(mark => localStorage.removeItem(mark), EARLIER_MARK);
-  await other.goto(new URL("/about", origin).href);
-  await expect.poll(() => other.evaluate(mark => localStorage.getItem(mark), EARLIER_MARK), { timeout: 60_000 }).toBe(files);
-  const kept = (await keptResults(other)).map(([key]) => key);
-  await other.close();
-  return kept;
-}
 /** Holds the next load of the Analysis page in `page` until `release` resolves. After a file's load, that load comes
  *  once the file's results are in the store, and before the board reads them (analysisFile.ts, openAnalysisFile: the
  *  page then loads its address again). Answers once the load waits. */

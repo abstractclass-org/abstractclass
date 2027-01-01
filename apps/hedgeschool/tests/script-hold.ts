@@ -36,6 +36,8 @@ export async function openHeldReview(page: Page, hold: Hold, url: string) {
   await expect.poll(hold.held, `${url}: the page's scripts are held`).toBeGreaterThan(before);
 }
 
+/** The line that an address of a game shows in place of the Review tab until the game opens. */
+export const reading = (page: Page) => page.getByText("Reading the game with the engine's rules…");
 /** The room of "Continue your last review": its text, in a row that keeps its height and shows nothing. The row is in
  *  every prerendered Review tab, with no box where no last review is kept (ReviewTab.svelte). Playwright takes both for
  *  hidden, so the box alone tells whether the room is kept. */

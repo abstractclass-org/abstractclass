@@ -1,8 +1,10 @@
 // The browser's store of a site (@abstractclass/storage/db.ts), read and filled from the site's page on screen, for the
 // browser tests of the three sites: each has the same database and the same stores, on its own origin. One game's
 // reader is in cyanotype-review.ts (keptGame), one board's in keep-board.ts (storedBoard), and the check that the
-// stores hold nothing in not-kept.ts (expectNothingKept).
-import type { Page } from "@playwright/test";
+// stores hold nothing in not-kept.ts (expectNothingKept). removeInAnotherTab runs the site's own removal of earlier
+// results.
+import { expect, type Page } from "@playwright/test";
+import { EARLIER_MARK } from "../../../packages/analysis/src/cache.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 
 /** One of the site's stores. */
@@ -39,6 +41,22 @@ export function keptResults(page: Page, values = false): Promise<[string, unknow
       s.transaction.onerror = () => reject(s.transaction.error);
     };
   }), [NAME, STORES.analysis, values] as const);
+}
+
+/** Runs the removal of earlier engine results (Hedge School's design 20) in another tab of the browser of `page`: the
+ *  removal's mark cleared, as a change of what the games need clears it, then a start of the site at `origin`, until
+ *  the mark names the site's engine files `files` (cache.ts, engineFiles) again. Answers the keys of the results in
+ *  the store after it. A start runs the removal once the page is idle, so a test cannot tell when the page's own start
+ *  runs it: before a file's load or after it. */
+export async function removeInAnotherTab(page: Page, origin: string, files: string): Promise<string[]> {
+  const other = await page.context().newPage();
+  await other.addInitScript(mark => localStorage.removeItem(mark), EARLIER_MARK);
+  await other.goto(new URL("/about", origin).href);
+  await expect.poll(() => other.evaluate(mark => localStorage.getItem(mark), EARLIER_MARK), { timeout: 60_000 })
+    .toBe(files);
+  const kept = (await keptResults(other)).map(([key]) => key);
+  await other.close();
+  return kept;
 }
 
 /** Stored results, each key with its result, as putResults takes them. */

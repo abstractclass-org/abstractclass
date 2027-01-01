@@ -14,7 +14,7 @@
 import { expect, test, type Page } from "./page-log.ts";
 import { keepBefore } from "./keep-before.ts";
 import { fileInput } from "./review-file.ts";
-import { holdScripts, lastRoom, openHeldReview } from "./script-hold.ts";
+import { holdScripts, lastRoom, openHeldReview, reading } from "./script-hold.ts";
 import { LAST_REVIEW_KEY } from "../../mistak/src/lib/site.ts";
 import { MISTAK, MISTAK_REVIEW, NO_MISTAK, atMistak, keepEngineOff } from "./mistak-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
@@ -23,7 +23,6 @@ import { declineMistakGames } from "./mistak-consent.ts";
 test.beforeEach(({ context }) => declineMistakGames(context));
 
 const heading = (page: Page) => page.getByRole("heading", { name: "Review your Tak game" });
-const reading = (page: Page) => page.getByText("Reading the game with the engine's rules…");
 
 test.beforeEach(() => { test.skip(!MISTAK, NO_MISTAK); });
 

@@ -15,7 +15,7 @@
 // cases skip, with a message, when MISTAK_BASE_URL gives no preview. Run:
 // npx playwright test tests/mistak-analysis-file.spec.ts --project=chromium, with MISTAK_BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
-import { EARLIER_MARK, engineFiles, readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
+import { engineFiles, readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
 import { boardOfRecord } from "../../mistak/src/lib/game/board.ts";
 import { parseRecord } from "../../mistak/src/lib/game/record.ts";
 import { WIDTHS, analysisFile, boardShows } from "./keep-board.ts";
@@ -25,7 +25,7 @@ import { MISTAK, MISTAK_LOCK, NO_MISTAK, atMistak, checkStored, engineAtReview, 
          keepEngineOff, readMistakReview, reviewTab } from "./mistak-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { settingsPanel } from "./settings-panel.ts";
-import { keptResults, putResults } from "./site-store.ts";
+import { keptResults, putResults, removeInAnotherTab } from "./site-store.ts";
 
 // The consent card of a build that stores practice games would cover the board (mistak-consent.ts).
 test.beforeEach(({ context }) => declineMistakGames(context));
@@ -73,20 +73,6 @@ const NOTE = `This board came from an analysis file. It keeps its own network, $
   "the file's network, so that the file's results show at once. A network chosen here applies to this board only.";
 /** The results in the browser's store whose keys name a network that Mistak does not have. */
 const goneResults = async (page: Page) => (await keptResults(page)).filter(([key]) => key.includes(GONE));
-
-/** Runs the removal of earlier results (Hedge School's design 20) in another tab of the browser of `page`: the
- *  removal's mark cleared, as a change of what the games need clears it, then a start of the site, until the mark
- *  names Mistak's engine files again. Answers the keys of the results in the store after it. */
-async function removeInAnotherTab(page: Page): Promise<string[]> {
-  const other = await page.context().newPage();
-  await other.addInitScript(mark => localStorage.removeItem(mark), EARLIER_MARK);
-  await other.goto(atMistak("/about"));
-  await expect.poll(() => other.evaluate(mark => localStorage.getItem(mark), EARLIER_MARK), { timeout: 60_000 })
-    .toBe(engineFiles(MISTAK_LOCK));
-  const kept = (await keptResults(other)).map(([key]) => key);
-  await other.close();
-  return kept;
-}
 
 test.beforeEach(async ({ page }) => {
   test.skip(!MISTAK, NO_MISTAK);
@@ -148,7 +134,7 @@ test("on the Analysis board, a file of a network that Mistak does not have asks 
   await expect(moves(page)).toHaveCount(three.length);
   expect(await goneResults(page)).toEqual([]);
   // A removal in another tab takes nothing of the board's: its results stay, and the board opens again as it was
-  const kept = await removeInAnotherTab(page);
+  const kept = await removeInAnotherTab(page, MISTAK!, engineFiles(MISTAK_LOCK));
   expect(kept).toEqual(expect.arrayContaining(STORED_KEYS));
   expect(kept.filter(key => key.includes(GONE))).toEqual([]);
   await page.reload();
@@ -170,7 +156,7 @@ test("a removal of earlier results in another tab, between a file's load and the
     async route => { waits(); await released; await route.continue(); }, { times: 1 }));
   await fileInput(page).setInputFiles(OWN_FILE);
   await held;
-  const kept = await removeInAnotherTab(page);
+  const kept = await removeInAnotherTab(page, MISTAK!, engineFiles(MISTAK_LOCK));
   expect(kept).toEqual(expect.arrayContaining(STORED_KEYS));
   expect(kept.filter(key => earlier.some(([k]) => k === key))).toEqual([]);
   // The board starts: the file's results, with no search, and the file's network

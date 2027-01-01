@@ -1595,3 +1595,9 @@ abscls-k8a20. Test files alone. The cases are the same: 1,775 in Chromium and 45
   that for hidden, so the check passed on a page that keeps the room for nobody. It now reads the row's box, which is
   null with no room. The row itself is in every prerendered Review tab, so a count of it would say nothing. The case
   of a kept last review reads the box after the check that nothing shows, as that check also passes with no room.
+- **The removal of earlier results in another tab** is `removeInAnotherTab` in `site-store.ts`, for the three specs that
+  had it. Mistak's review-file spec had a copy that did not read the store after the removal. The line "Reading the
+  game with the engine's rules…" is `reading` in `script-hold.ts`.
+- **The raw reads of the games** in `check-failure.spec.ts`, `cyanotype-games.spec.ts` and `practice-komi.spec.ts` are
+  `stored`. It answers no keys for a store that is not there, where the copies waited until the case's limit. Each of
+  these cases has made the store before it reads it.
