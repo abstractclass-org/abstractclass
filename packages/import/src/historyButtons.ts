@@ -165,10 +165,7 @@ export function historyButtons(d: HistoryData, page: AnyPageCode, by: HistoryToo
     if (made.get(m.found.row) !== m) return; // the row has no game with moves now
     const { found } = m;
     if ("url" in found) { openTab(found); return; }
-    if ("fetch" in found) {
-      newTab(by.origin + "/import#" + new URLSearchParams({ tool: by.tool, v: by.v, site: location.hostname, ...found.fetch }));
-      return;
-    }
+    if ("fetch" in found) { opener(d.name, by.tool, by.origin, by.v, by.tell, newTab)(found.fetch, ""); return; }
     stop();
     let id = "";
     try { id = found.press(); } catch { /* as a press that opens no game */ }

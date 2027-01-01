@@ -81,10 +81,12 @@ function loadFails() {
   return said;
 }
 
-/** Runs the userscript's code on a page of play.example with no game, and gives the names of the elements that took a
- *  shadow root. As in a browser, `attachShadow` refuses an element whose name is not a custom element's name. */
-function shadowHosts(site: UserscriptSite<typeof CODE>) {
-  const hosts: string[] = [], node = () => ({ style: {}, addEventListener() {}, append() {} });
+/** Runs the userscript's code on a page of play.example with `game`: the names of the elements that took a shadow root,
+ *  the entries of Tampermonkey's menu, and the tabs that the script opens. As in a browser, `attachShadow` refuses an
+ *  element whose name is not a custom element's name. */
+function startUserscript(site: UserscriptSite<typeof CODE>, game: WordGame | null = null) {
+  const hosts: string[] = [], menu: (() => void)[] = [], tabs: string[] = [];
+  const node = () => ({ style: {}, addEventListener() {}, append() {} });
   const document = {
     createElement(tag: string) {
       const host: Record<string, unknown> = { ...node(), attachShadow() {
@@ -94,12 +96,19 @@ function shadowHosts(site: UserscriptSite<typeof CODE>) {
       } };
       return host;
     },
-    querySelector: () => null, body: node(),
+    querySelector: (selector: string) => (selector === "[data-moves]" && game ? { game } : null), body: node(),
   };
-  new Function("document", "location", "sessionStorage", "GM_registerMenuCommand", "setInterval",
+  new Function("document", "location", "sessionStorage", "GM_registerMenuCommand", "GM_openInTab", "setInterval",
                userscriptSource(site, ORIGIN, "1", "abc"))(
-    document, { hostname: "play.example" }, { getItem: () => null }, () => {}, () => 0);
-  return hosts;
+    document, { hostname: "play.example" }, { getItem: () => null }, (_name: string, run: () => void) => menu.push(run),
+    (url: string) => tabs.push(url), () => 0);
+  return { hosts, menu, tabs };
+}
+
+/** What a tool sent to the import page, from the address that it opened. */
+function sentBy(url: string) {
+  assert.ok(url.startsWith(`${ORIGIN}/import#`), url);
+  return Object.fromEntries(new URLSearchParams(new URL(url).hash.slice(1)));
 }
 
 test("a page code as text: an object of the same functions, by name", () => {
@@ -111,30 +120,19 @@ test("a page code as text: an object of the same functions, by name", () => {
 test("the bookmarklet opens the import page with the tool, its version, the site, the position and the record", () => {
   const { alerts, opened, loaded } = click({ id: "7", moves: ["ab", "cd", "ef"] });
   assert.deepEqual([alerts, loaded], [[], []]);
-  const sent = new URLSearchParams(new URL(opened[0]).hash.slice(1));
-  assert.ok(opened[0].startsWith(`${ORIGIN}/import#`));
-  assert.deepEqual(Object.fromEntries(sent), { tool: "bookmarklet", v: String(BOOKMARK_VERSION), site: "play.example", at: "3", record: "ab cd ef" });
+  assert.deepEqual(sentBy(opened[0]), { tool: "bookmarklet", v: String(BOOKMARK_VERSION), site: "play.example", at: "3", record: "ab cd ef" });
   // When the browser refuses the tab, this tab goes to the import page.
   assert.deepEqual(click({ id: "7", moves: ["ab"] }, false).loaded, [opened[0].replace("at=3&record=ab+cd+ef", "at=1&record=ab")]);
 });
 
 test("a game that the page names by its id alone: both tools open the import page with the id, and with no record", () => {
   const game = { id: "7", moves: [], fetched: true };
-  const sentBy = (url: string) => (assert.ok(url.startsWith(`${ORIGIN}/import#`), url), Object.fromEntries(new URLSearchParams(new URL(url).hash.slice(1))));
   const { alerts, opened, loaded } = click(game);
   assert.deepEqual([alerts, loaded, opened.length], [[], [], 1]);
   assert.deepEqual(sentBy(opened[0]), { tool: "bookmarklet", v: String(BOOKMARK_VERSION), site: "play.example", word: "7" });
   assert.deepEqual(click(game, false).loaded, opened, "when the browser refuses the tab, this tab goes there");
   // The userscript, from its entry in Tampermonkey's menu.
-  const tabs: string[] = [], menu: (() => void)[] = [];
-  const node = () => ({ style: {}, addEventListener() {}, append() {} });
-  const document = {
-    createElement: () => ({ ...node(), attachShadow() { return Object.assign(this, { shadowRoot: { querySelector: node } }).shadowRoot; } }),
-    querySelector: (selector: string) => (selector === "[data-moves]" ? { game } : null), body: node(),
-  };
-  new Function("document", "location", "sessionStorage", "GM_registerMenuCommand", "GM_openInTab", "setInterval",
-               userscriptSource(SITE, ORIGIN, "1", "abc"))(
-    document, { hostname: "play.example" }, { getItem: () => null }, (_name: string, run: () => void) => menu.push(run), (url: string) => tabs.push(url), () => 0);
+  const { menu, tabs } = startUserscript(SITE, game);
   assert.deepEqual([menu.length, tabs], [1, []]);
   menu[0]();
   assert.deepEqual(tabs.map(sentBy), [{ tool: "userscript", v: "abc", site: "play.example", word: "7" }]);
@@ -198,8 +196,8 @@ test("the userscript's header and file: the site's names, pages and files, and c
 });
 
 test("the button and its notes take a shadow root: elements named by the id, with \"-tool\" if it has no hyphen", () => {
-  assert.deepEqual(shadowHosts(SITE), ["words-site", "words-site"]);
-  assert.deepEqual(shadowHosts({ ...SITE, id: "words" }), ["words-tool", "words-tool"]);
+  assert.deepEqual(startUserscript(SITE).hosts, ["words-site", "words-site"]);
+  assert.deepEqual(startUserscript({ ...SITE, id: "words" }).hosts, ["words-tool", "words-tool"]);
   // Hedge School's element keeps its name, and Cyanotype's id takes the "-tool".
   assert.deepEqual(["hedge-school", "cyanotype"].map(hostTag), ["hedge-school", "cyanotype-tool"]);
 });
