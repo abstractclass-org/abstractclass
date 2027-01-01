@@ -21,6 +21,7 @@
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import EditorKeys from "@abstractclass/review/EditorKeys.svelte";
   import EditorPosition, { FIELD } from "@abstractclass/review/EditorPosition.svelte";
+  import TurnLeft from "@abstractclass/review/TurnLeft.svelte";
   import { BoardEditor } from "@abstractclass/review/editor.svelte.ts";
   import { hexKey, parseHex, type Hex } from "#lib/board/hex.ts";
   import { PLAYER_NAMES, type HandHex, type Kind, type SitePosition } from "#lib/board/position.ts";
@@ -146,8 +147,7 @@
       {/key}
     </section>
 
-    <!-- The hint goes as the player types. Gone at the read, in a press, it would move the buttons from the pointer -->
-    <section class="grid gap-4 bg-panel border border-line rounded-lg px-4 py-4" oninput={() => (hint = "")}>
+    <section class="grid gap-4 bg-panel border border-line rounded-lg px-4 py-4">
       <h1 class="text-xl font-bold">Board editor</h1>
 
       <div class="grid gap-1.5">
@@ -177,12 +177,7 @@
                    made = withCount(made, e.currentTarget.valueAsNumber);
                    e.currentTarget.value = String(made.ply); // a number that the editor refuses goes back
                  }} />
-          <!-- The words keep the room of the longest ones. Longer words can take a line of their own, and the buttons
-               would then move in a press that takes in the field's position -->
-          <span class="grid text-muted">
-            <span class="col-start-1 row-start-1">{mover.left ? `${mover.left} ${mover.left === 1 ? "move" : "moves"} left in the turn` : "The game is over"}</span>
-            <span class="col-start-1 row-start-1 invisible" aria-hidden="true">2 moves left in the turn</span>
-          </span>
+          <TurnLeft left={mover.left} unit="move" />
         </span>
         <span>To play</span>
         <span class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="To play">
@@ -208,7 +203,7 @@
 
       <EditorPosition {editor} engine={ENGINE_NAME} reading={!read}
                       refused={read?.refused == null ? "" : errorSentence(read.refused)}
-                      check={read?.check ?? null} places="hexes" over={!mover.left}
+                      check={read?.check ?? null} places="hexes" over={!mover.left} ontype={() => (hint = "")}
                       buttons={[["Standard start", () => load(readPosition(STANDARD_START))],
                                 ["Remove all cells", () => load(removeAllCells(made))]]}>
         Position, in the <a href="/notation" target="_blank" rel="noopener noreferrer">notation</a>

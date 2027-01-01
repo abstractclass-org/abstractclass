@@ -10,14 +10,16 @@
   // field, which reads its text then. A line that came in above the button would move it away before the release, and
   // the browser would send no click. The reason stands apart from the field, so it is also the field's description.
   // `children` is the field's label. `over`: the game is over at the position, and `reached` follows the line for a
-  // position that a game reaches. `engine` is the site's name for its engine, as engineLine takes it.
+  // position that a game reaches. `engine` is the site's name for its engine, as engineLine takes it. `ontype`: the
+  // player types in the field. The page then takes away its line about a click on the board, which stands above the
+  // buttons: gone at the field's read, in a press, it would move them from the pointer.
   import { onMount, tick, type ComponentProps, type Snippet } from "svelte";
   import AlertText from "@abstractclass/site/AlertText.svelte";
   import { engineLine } from "@abstractclass/site/engineLines.ts";
   import type { BoardEditor } from "./editor.svelte.ts";
   import PositionCheckStatus from "./PositionCheckStatus.svelte";
-  let { editor, children, over, buttons, reached, engine, ...status }:
-    { editor: BoardEditor<unknown>; engine?: string;
+  let { editor, children, over, buttons, reached, engine, ontype, ...status }:
+    { editor: BoardEditor<unknown>; engine?: string; ontype: () => void;
       children: Snippet; over: boolean; buttons: [string, () => void][]; reached?: Snippet }
     & Omit<ComponentProps<typeof PositionCheckStatus>, "children" | "failure"> = $props();
 
@@ -42,7 +44,8 @@
 <!-- A click or a letter anywhere else ends the wait of a press on Analyze -->
 <svelte:window onclick={e => { free(); if (!analyze.contains(e.target as Node)) editor.stay(); }} oninput={editor.stay}
                onpointerdown={() => { clearTimeout(up); room = said.getBoundingClientRect().height; }}
-               onpointerup={() => { up = setTimeout(free, 500); }} onpointercancel={free} />
+               onpointerup={() => { clearTimeout(up); up = setTimeout(free, 500); }} onpointercancel={free}
+               onchange={editor.typed} />
 
 <div class="grid gap-1">
   <label for="position-text" class="text-sm">{@render children()}</label>
@@ -51,7 +54,7 @@
   <span class="flex gap-1.5">
     <input id="position-text" bind:this={input} bind:value={editor.field} spellcheck="false" autocomplete="off" class={[FIELD, "flex-1 w-0 font-mono text-sm aria-invalid:border-(--error)"]}
            aria-invalid={!!editor.fieldError} aria-describedby={editor.fieldError ? "position-problem" : undefined}
-           onchange={editor.readField} />
+           oninput={ontype} onchange={editor.readField} />
     <button type="button" class="text-sm" onclick={editor.copy}>{editor.copied ? "Copied" : "Copy"}</button>
   </span>
   <p class="text-xs text-muted">Paste a position here to set it up.</p>
@@ -74,8 +77,7 @@
     {/if}
   {/key}
 
-  <!-- While a text does not read, no line judges the position that read before it: the player would take the words for
-       the text's. The lines on the engine itself stay. -->
-  <PositionCheckStatus {...status} {...(editor.fieldError ? { refused: "", check: null } : {})}
+  <!-- Where no line judges the position (BoardEditor.judges), the lines on the engine itself stay -->
+  <PositionCheckStatus {...status} {...(editor.judges ? {} : { refused: "", check: null })}
     failure={editor.broken ? engineLine("error", engine) : ""} children={reached} />
 </div>

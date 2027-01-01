@@ -33,13 +33,16 @@ test("a position from the address that does not read leaves the browser's", t =>
   assert.equal(page.editor.fieldError, null, "the player typed nothing that did not read");
 });
 
+/** What the field's line says of the text "no word". */
+const REFUSED = "This is not a position that the editor can set up: not a word: no word.";
+
 test("a text typed before the page's code ran counts last, and shows why it does not read", async t => {
   const page = open(t, { hash: "#position=brought", typed: "typed" });
   await settle();
   assert.deepEqual([page.word, page.editor.field], ["typed", "typed"]);
   const wrong = open(t, { hash: "#position=brought", typed: "no word" });
   await settle();
-  assert.deepEqual([wrong.word, wrong.editor.field, wrong.editor.fieldError?.reason], ["brought", "no word", "This is not a position that the editor can set up: not a word: no word."]);
+  assert.deepEqual([wrong.word, wrong.editor.field, wrong.editor.fieldError?.reason], ["brought", "no word", REFUSED]);
 });
 
 test("a link with a position opened over the page loads it again, also when the engine did not start", async t => {
@@ -105,7 +108,7 @@ test("the engine's arrival leaves the field's text and its reason, and the next 
   editor.field = "no word";
   editor.readField();
   await page.started();
-  assert.deepEqual([page.asked, editor.field, editor.fieldError?.reason], [["start"], "no word", "This is not a position that the editor can set up: not a word: no word."]);
+  assert.deepEqual([page.asked, editor.field, editor.fieldError?.reason], [["start"], "no word", REFUSED]);
   await page.set("one");
   assert.deepEqual([editor.field, editor.fieldError], ["one", null]);
 });
@@ -115,7 +118,7 @@ test("a button's position takes the place of a text that did not read, also when
   await page.started();
   const unread = async () => { editor.field = "no word"; editor.readField(); await settle(); };
   await unread();
-  assert.deepEqual([editor.field, editor.fieldError?.reason], ["no word", "This is not a position that the editor can set up: not a word: no word."]);
+  assert.deepEqual([editor.field, editor.fieldError?.reason], ["no word", REFUSED]);
   editor.press(() => { page.word = "start"; }); // the position that the board holds
   await settle();
   assert.deepEqual([editor.field, editor.fieldError, page.asked], ["start", null, ["start"]]);
@@ -127,7 +130,7 @@ test("a button's position takes the place of a text that did not read, also when
 });
 
 test("a second text that fails for the same reason gives a new reason, which the page draws as a new line", async t => {
-  const page = open(t), { editor } = page, reason = "This is not a position that the editor can set up: not a word: no word.";
+  const page = open(t), { editor } = page, reason = REFUSED;
   await settle();
   const read = (text: string) => { editor.field = text; editor.readField(); return editor.fieldError; };
   const first = read("no word");
@@ -187,7 +190,7 @@ test("Analyze with a text that does not read opens nothing, and says that the fi
   await page.type("no word");
   assert.equal(editor.pressable, true, "the press leads to the reason");
   assert.equal(editor.analyze(), false);
-  assert.deepEqual([boards(page), editor.field, editor.fieldError?.reason], [[], "no word", "This is not a position that the editor can set up: not a word: no word."]);
+  assert.deepEqual([boards(page), editor.field, editor.fieldError?.reason], [[], "no word", REFUSED]);
   editor.press(() => { page.word = "start"; });
   assert.equal(editor.analyze(), true);
   assert.deepEqual(boards(page), ["start"], "a button's position takes the text away");
@@ -199,7 +202,7 @@ test("Analyze reads a text that the page has not read yet", async t => {
   await page.answer(0, "on start");
   editor.field = "no word"; // no change event: an extension wrote it
   assert.equal(editor.analyze(), false);
-  assert.equal(editor.fieldError?.reason, "This is not a position that the editor can set up: not a word: no word.");
+  assert.equal(editor.fieldError?.reason, REFUSED);
   editor.field = "typed";
   assert.equal(editor.analyze(), true);
   await settle();
@@ -288,6 +291,43 @@ test("a text that reads as the position of the board leaves Analyze as the engin
   await page.answer(0, "no game reaches it");
   await page.type("start");
   assert.deepEqual([editor.pressable, page.asked], [false, ["start"]]);
+});
+
+test("a number typed in the page gives a new position too: Analyze takes a press before the engine's answer", async t => {
+  const page = open(t), { editor } = page;
+  await page.started();
+  await page.answer(0, "no game reaches it");
+  editor.typed(); // a field that changed no position
+  assert.equal(editor.pressable, false);
+  page.word = "one";
+  editor.typed();
+  assert.equal(editor.pressable, true);
+  await settle();
+  editor.analyze();
+  assert.deepEqual([boards(page), editor.waiting], [[], true]);
+  await page.answer(1, "on one");
+  assert.deepEqual(boards(page), ["one"]);
+});
+
+test("the engine's answer goes with a text that does not read, and comes back for its own position alone", async t => {
+  const page = open(t), { editor } = page;
+  await page.started();
+  await page.answer(0, "on start");
+  assert.equal(editor.judges, true);
+  await page.type("no word");
+  assert.equal(editor.judges, false);
+  await page.type("start"); // the position that the answer is on
+  assert.equal(editor.judges, true);
+  await page.type("no word");
+  await page.type("one");
+  assert.deepEqual([editor.fieldError, editor.answer, editor.judges], [null, "on start", false]);
+  await page.answer(1, "on one");
+  assert.equal(editor.judges, true);
+  await page.type("no word");
+  await page.set("two"); // an edit of the board
+  assert.deepEqual([editor.fieldError, editor.judges], [null, false]);
+  await page.answer(2, "on two");
+  assert.equal(editor.judges, true);
 });
 
 test("an engine that does not start shows it, and makes one report", async t => {

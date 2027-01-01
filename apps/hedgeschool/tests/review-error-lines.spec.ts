@@ -36,6 +36,16 @@ const OTHER: Record<(typeof SITES)[number]["name"], string> = {
   "Cyanotype": writePosition(fixtures.find(f => f.name === "A middle game")!.position),
   "Mistak": "2,x4/x5/x5/x5/x5 2 1",
 };
+/** The position of OTHER at a count that no game has there, the box of the count, and
+ *  the count that a game has. */
+const MISCOUNTED: Record<(typeof SITES)[number]["name"], { text: string; box: string; count: string }> = {
+  "Hedge School": { text: "A10-D10,D10-G12 L10-O9*,O9-Q10*,Q10-T10 b1 0/0 0", box: "#edge-count", count: "3" },
+  "Cyanotype": miscounted(fixtures.find(f => f.name === "A middle game")!.position),
+  "Mistak": { text: "2,x4/x5/x5/x5/x5 2 5", box: "#move-number", count: "1" },
+};
+function miscounted(position: Parameters<typeof writePosition>[0]) {
+  return { text: writePosition({ ...position, ply: 0 }), box: "#move-count", count: String(position.ply) };
+}
 /** What the engine says of a position that it turns down. */
 const turnedDown = (page: Page) =>
   page.getByRole("status").filter({ hasText: /No game reaches|cannot read this position/ });
@@ -319,6 +329,53 @@ for (const site of SITES) {
       await expect(field, "the finger's click").toBeFocused();
     });
 
+    // A tap sends the button's down, up and click at once, after the finger. The down ends the number, so the click comes
+    // before the engine's answer on it.
+    test("the board editor: a position turned down, then its count typed and a tap on Analyze opens the board", async ({ page }) => {
+      const { text, box, count } = MISCOUNTED[site.name];
+      await page.setViewportSize({ width: 390, height: 720 });
+      const finger = await page.context().newCDPSession(page);
+      await finger.send("Emulation.setTouchEmulationEnabled", { enabled: true }); // before the page: it changes the layout
+      const field = await openEditorPage(page, site.at("/editor")), analyze = button(page, "Analyze");
+      await field.fill(text);
+      await field.press("Enter");
+      await expect(turnedDown(page)).toBeVisible({ timeout: 60_000 });
+      await page.locator(box).fill(count);
+      await expect(analyze, "the page has not read the number").toBeDisabled();
+      await analyze.scrollIntoViewIfNeeded();
+      const { x, y, width, height } = (await analyze.boundingBox())!;
+      const touch = (type: "touchStart" | "touchEnd") => finger.send("Input.dispatchTouchEvent",
+        { type, touchPoints: type === "touchStart" ? [{ x: x + width / 2, y: y + height / 2 }] : [] });
+      await touch("touchStart");
+      await Promise.all([page.waitForURL(url => url.pathname === "/analysis", { waitUntil: "commit", timeout: 30_000 }), touch("touchEnd")]);
+    });
+
+    test("the board editor: two fingers that leave the page take no room from the next press", async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 720 }); // the page's end is in view: a shorter page moves it
+      const fingers = await page.context().newCDPSession(page);
+      await fingers.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
+      const field = await openEditorPage(page, site.at("/editor")), analyze = button(page, "Analyze");
+      await field.fill(TURNED_DOWN[site.name]);
+      await field.press("Enter");
+      await expect(turnedDown(page)).toBeVisible({ timeout: 60_000 });
+      await toEnd(page);
+      await field.fill(OTHER[site.name]);
+      await analyze.hover();
+      const place = () => analyze.evaluate(b => b.getBoundingClientRect().y), before = await place();
+      const text = (await page.getByText("Paste a position here to set it up.").boundingBox())!;
+      const points = [20, 90].map((x, id) => ({ x: text.x + x, y: text.y + text.height / 2, id }));
+      const touch = (type: "touchStart" | "touchEnd", touchPoints: typeof points) => fingers.send("Input.dispatchTouchEvent", { type, touchPoints });
+      await touch("touchStart", points.slice(0, 1));
+      await touch("touchStart", points);
+      await touch("touchEnd", points.slice(1));
+      await touch("touchEnd", []);
+      await page.mouse.down();
+      await expect(turnedDown(page)).toHaveCount(0, { timeout: 60_000 });
+      await page.waitForTimeout(700); // over the half second after which a pointer's up lets the room go
+      expect(await place(), "Analyze's place in the press").toBe(before);
+      await Promise.all([opensWith(page, OTHER[site.name]), page.mouse.up()]);
+    });
+
     test("the board editor: a press that ends with no click leaves no empty room under the buttons", async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 720 }); // beside the board, the panel can be taller than its lines
       const field = await openEditorPage(page, site.at("/editor"));
@@ -408,6 +465,21 @@ for (const site of SITES) {
       expect(after).toEqual(before);
       await page.mouse.up();
       await expect(field).toHaveValue(position);
+    });
+
+    test("the board editor: an arrow of the count's box stays under the pointer beside a line about a click", async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 2400 }); // the whole page is in view, as in the case before
+      const field = await openEditorPage(page, site.at("/editor")), count = page.locator(MISCOUNTED[site.name].box);
+      await expect(button(page, "Analyze")).toBeEnabled({ timeout: 60_000 }); // the board is there
+      await HINT[site.name](page, field);
+      await expect(page.locator("section p.text-error[role=status]")).toBeVisible();
+      const first = Number(await count.inputValue()), { x, y, width, height } = (await count.boundingBox())!;
+      await page.mouse.move(x + width - 16, y + height * 0.35); // the upper arrow, which shows under the pointer
+      for (const more of [1, 2]) {
+        await page.mouse.down();
+        await page.mouse.up();
+        await expect(count, `click ${more}`).toHaveValue(String(first + more));
+      }
     });
 
     test("the Review tab: the file's error line has the error's colour, in both themes", async ({ page }) => {

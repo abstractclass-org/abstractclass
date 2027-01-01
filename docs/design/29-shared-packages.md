@@ -673,7 +673,8 @@ edit in the same commit), so their changes still apply.
   position it opens with, the engine's start and end, the engine's latest answer or failure, the position's field,
   Copy, Analyze and the two events. `src/EditorPosition.svelte`: the end of its panel, with the field, Analyze and
   the engine's answer.
-  `src/EditorKeys.svelte`: its keys and clicks. `src/PositionCheckStatus.svelte`: what the
+  `src/EditorKeys.svelte`: its keys and clicks. `src/TurnLeft.svelte`: the words beside its count, on Hedge School and
+  Cyanotype. `src/PositionCheckStatus.svelte`: what the
   board editor says of its position, the engine's refusal, its failure, or whether a game can reach it with the
   engine's reasons,
   and each site's word for the places that the board marks (design 21, item 10). `src/howReviews/`: the sections that

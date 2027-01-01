@@ -312,11 +312,13 @@ engine does by itself.
       site's reader gives the words after the colon. The sentence is in `packages/review/src/editor.svelte.ts`.
     - **While the field's text does not read, the page does not judge a position.** The engine's answer is for the
       position that read before. Under the reason, "A game can reach this position." would seem to be about the text.
-      So the engine's answer goes, be it good or bad. It comes back when the text reads again or the position changes.
+      So the engine's answer goes, be it good or bad. It comes back when the text reads again as that position. For
+      another position, it does not come back while the engine reads: a screen reader would say the old answer again.
       A line on the engine itself stays ("The engine reads the position…", or that the engine failed).
     - **The line that says why a click on the board did nothing** stands above the buttons, under the tools. It goes
-      when the player types in a field of the panel. So it does not go in a press on a button, where it would move the
-      buttons up from under the pointer. The editors of Cyanotype and Mistak do the same.
+      when the player types in the position's field. So it does not go in a press on a button, where it would move the
+      buttons up from under the pointer. A number typed in a box does not take it away: a press on an arrow of the box
+      types too, and the arrow would leave the pointer. The editors of Cyanotype and Mistak do the same.
     - **The engine draws and checks the position** at each change (request 16, protocol 0.5's `describe`): the board
       with its regions, and whether a game could reach it. A position that no game reaches shows the engine's reasons,
       its named edges glow on the board, and Analyze is off. A finished game (120 edges) cannot be analyzed either.
@@ -345,8 +347,8 @@ engine does by itself.
     - **Analyze right after a new position** waits for the engine's answer. The board opens at the answer when a game
       reaches the position. If not, the page stays and shows the engine's reasons. What the player does next ends the
       wait: a change of the position, a letter in a field, or a click on anything but Analyze. So no board opens that
-      the player did not ask for last. A new position from the field or from a button leaves Analyze on until the
-      engine's answer. The editors of Cyanotype and Mistak do the same (`wanted` in
+      the player did not ask for last. A new position from the field, from a number's box or from a button leaves
+      Analyze on until the engine's answer. The editors of Cyanotype and Mistak do the same (`wanted` in
       `packages/review/src/editor.svelte.ts`).
     - **No button moves in a press.** A press on a button takes in the field's text. A button that then leaves the
       pointer gets no click. Three things keep it in its place:
@@ -356,7 +358,7 @@ engine does by itself.
         click, such as a right click. The lines then let their height go half a second after the pointer's up. They do
         not do it at once, because a finger's click is an event of its own that comes after the up.
       - The words beside the count ("1 edge left in the turn") keep the room of the longest ones, on Hedge School and
-        on Cyanotype. Longer words can take a line of their own on a phone.
+        on Cyanotype (`packages/review/src/TurnLeft.svelte`). Longer words can take a line of their own on a phone.
       - Cyanotype builds its board again for each new position. The browser does not scroll the page to follow the
         board's hexes (`overflow-anchor: none`).
     - **Standard start** and **Remove all edges** reset it. The field then shows the new position. A text in the field

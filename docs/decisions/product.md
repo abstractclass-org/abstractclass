@@ -18129,10 +18129,13 @@ item 10.
 - **A red border** marks the field while its text does not read, as in the Import dialog and the Review tab.
 - **The line about a click on the board** (such as "Click a cell in a hand first.") stands above the buttons. A text
   that read took it away, so in a press the buttons moved up. Now the line goes with the first letter that the player
-  types or pastes in the panel, before any press. The field then moves up once, while the player types.
+  types or pastes in the position's field, before any press. The field then moves up once, while the player types. A
+  number's box does not take the line away. In a first form of this change it did: a click on the box's arrow moved the
+  box 38 px up, and the second click at that place missed it (Cyanotype and Mistak, headless Chromium 153).
 - **The reason stands alone.** The page now stays, so the player read two lines together: the reason, and under it "A
   game can reach this position.", which was about the position before. Now the engine's answer goes while the text does
-  not read. The lines on the engine itself stay.
+  not read. The lines on the engine itself stay. Hedge School shows the last answer until the next one, so at a new
+  text that reads, the old answer came back for 17 ms, in a line that a screen reader says. Now it does not.
 - **The reason is a whole sentence on each site.** Hedge School and Cyanotype showed the reader's words as they are: "a
   position has five fields: …", with a small first letter and no full stop. Now they have Mistak's sentence, "This is
   not a position that the editor can set up: ….". The readers' words did not change, as the Import dialog shows them
@@ -18147,6 +18150,9 @@ item 10.
   - A tap on a phone sends the button's down, up and click at once, after the finger. So the answer came too late: the
     first tap opened nothing in 15 of 15 on Cyanotype and on Mistak, and in 5 of 5 on Hedge School after a position that
     was turned down. The second tap opened the board each time.
+  - The same tap was lost after a number typed in the count's box, when the engine had turned down the position with the
+    old number: Analyze was off until the answer (Hedge School and Cyanotype, the first tap). Now a number leaves
+    Analyze on until the answer too.
   - The wait is far below 300 ms, so the page shows no sign of it.
 - **Analyze could still leave the pointer in the press,** and the press was lost. Measured in headless Chromium 153:
   - The reasons for a position that was turned down went in the press. In a window of 390 by 720 px, scrolled to its
@@ -18154,7 +18160,8 @@ item 10.
     lines under the buttons keep their room until the click.
   - In Chromium 153 a right click ends with no click, and a finger that moves off ends with `pointercancel`. So the room
     also goes half a second after the pointer's up. It does not go at the up itself: a finger's click is an event of its
-    own, which comes after the up.
+    own, which comes after the up. Each new up starts the half second again. Two fingers gave two of them, and the
+    first one let the room go under the next press.
   - Hedge School keeps the engine's lines until the next answer. After a finger's press the answer came 14 ms after the
     click, so a new position moved nothing in time. A text that does not read takes the lines away at once: with the
     room let go at the up, Analyze moved 60 px down before the click, and the press was lost. So Hedge School's case

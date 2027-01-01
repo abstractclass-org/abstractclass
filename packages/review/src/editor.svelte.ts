@@ -7,6 +7,7 @@
 // Make it as the page's component starts: it starts effects.
 import { onDestroy, onMount, tick, untrack } from "svelte";
 import { EngineWorker, loadManifest, moduleOf } from "@abstractclass/engine/client.ts";
+import { errorSentence } from "@abstractclass/engine/errors.ts";
 import type { Analytics } from "@abstractclass/site/analytics.svelte.ts";
 import { assignPage, openLinked } from "@abstractclass/site/tabPage.svelte.ts";
 import { takeHash } from "@abstractclass/site/takeHash.ts";
@@ -49,13 +50,19 @@ export class BoardEditor<A> {
   private position = ""; // the latest one that counts, which the browser keeps: Copy and Analyze take it
   private taken = $state(""); // the field's text that the page has read last, or has written there
   private judged: string | null = null; // the latest position, once the engine has answered or failed on it
-  /** The engine's latest answer lets the board open. A new position from the field or from a button counts as one that
+  /** The engine's latest answer lets the board open. A new position from a field or from a button counts as one that
    *  does until the engine's answer on it, so that a press on Analyze in between is not lost. */
   private opens = $state(false);
   /** Analyze was pressed before the engine's answer on this position, which then opens the board or not (null: no press
    *  waits). What the player does next ends the wait: no board opens that they did not ask for last. */
-  private wanted = $state.raw<string | null>(null);
-  readonly waiting = $derived(this.wanted !== null);
+  private wanted: string | null = null;
+  get waiting() { return this.wanted !== null; }
+  /** The engine's latest answer is on a position from before a text that did not read, and it went with that text. It
+   *  does not come back for the moment that the engine reads the next position: a screen reader would say it again. */
+  private outdated = $state(false);
+  /** Whether the page shows what the engine says of the position. Not while the field's text does not read: the player
+   *  would take the words for the text's. */
+  readonly judges = $derived(this.fieldError === null && !this.outdated);
   /** Whether Analyze takes a press. It also takes one on a text that the page has not read, or that does not read: the
    *  press then leads to the reason. */
   readonly pressable = $derived(this.opens || this.fieldError !== null || this.field !== this.taken);
@@ -80,7 +87,7 @@ export class BoardEditor<A> {
       let latest = true;
       this.reading = true;
       this.judged = null;
-      if (untrack(() => this.wanted) !== n) this.stay(); // an edit of the board. The engine's arrival changes nothing
+      if (this.wanted !== n) this.stay(); // an edit of the board. The engine's arrival changes nothing
       if (n !== null && this.engine) void site.ask(this.engine, n).then(answer => {
         if (!latest) return;
         this.answer = answer;
@@ -105,15 +112,17 @@ export class BoardEditor<A> {
   private judge(n: string, opens: boolean) {
     this.judged = n;
     this.opens = opens;
-    const pressed = this.waiting;
+    this.outdated = false;
+    if (opens && this.waiting) this.openBoard();
     this.stay();
-    if (pressed && opens) this.openBoard();
   }
 
   /** The field shows the position, with no reason, and the browser keeps it. */
   private showPosition() {
     const n = this.site.notation();
     if (n === null) return;
+    // Untracked: a reason that comes must not run the effect that calls this, which would take the reason away
+    if (n !== this.position && untrack(() => this.fieldError)) this.outdated = true;
     this.position = this.field = this.taken = n;
     this.fieldError = null;
     writeLocal(this.site.key, n);
@@ -154,23 +163,26 @@ export class BoardEditor<A> {
   /** Enter in the field, or its change: sets up its position, or shows why it does not read. No flushSync here:
    *  Chromium sends the change also while an update takes an edited field out of the page. */
   readField = () => {
-    const before = this.site.notation(), reason = this.site.read(this.field, "typed");
+    const reason = this.site.read(this.field, "typed");
     this.taken = this.field;
-    if (reason) this.fieldError = { reason: `This is not a position that the editor can set up: ${reason}.` };
-    else this.newPosition(before);
+    if (reason) this.fieldError = { reason: `This is not a position that the editor can set up: ${errorSentence(reason)}` };
+    else this.newPosition();
   };
 
   /** A button that sets up a position by `set`. The field shows that position, also when the board holds it already:
    *  the effect above does not run then, and a text that did not read would stay with its reason. */
   press(set: () => void) {
-    const before = this.site.notation();
     set();
-    this.newPosition(before);
+    this.newPosition();
   }
 
-  /** The field or a button has set up a position, over `before`. */
-  private newPosition(before: string | null) {
-    if (this.site.notation() !== before) this.opens = true; // until the engine's answer
+  /** A field of the page has taken what the player typed. A number can give a new position too, and a tap on Analyze
+   *  ends the number and sends its click before the engine's answer. */
+  typed = () => { if (this.site.notation() !== this.position) this.newPosition(); };
+
+  /** A field or a button has set up a position, over `position`. */
+  private newPosition() {
+    if (this.site.notation() !== this.position) this.opens = true; // until the engine's answer
     this.stay();
     this.showPosition();
   }

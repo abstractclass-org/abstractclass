@@ -26,6 +26,7 @@
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import EditorKeys from "@abstractclass/review/EditorKeys.svelte";
   import EditorPosition, { FIELD } from "@abstractclass/review/EditorPosition.svelte";
+  import TurnLeft from "@abstractclass/review/TurnLeft.svelte";
   import { BoardEditor } from "@abstractclass/review/editor.svelte.ts";
   import { samePoint } from "@abstractclass/review/notes.ts";
 
@@ -180,8 +181,7 @@
              previewPlayer={drawer(right)} targets={reasonEdges} onpoint={click} rightClicks />
     </section>
 
-    <!-- The hint goes as the player types. Gone at the read, in a press, it would move the buttons from the pointer -->
-    <section class="grid gap-4 bg-panel border border-line rounded-lg px-4 py-4" oninput={() => (hint = "")}>
+    <section class="grid gap-4 bg-panel border border-line rounded-lg px-4 py-4">
       <h1 class="text-xl font-bold">Board editor</h1>
 
       <div class="grid gap-1.5">
@@ -202,12 +202,7 @@
         <span class="flex flex-wrap items-center gap-2">
           <input id="edge-count" type="number" min="0" max={LAST_COUNT} value={pos.count} class={[FIELD, "w-20"]}
                  onchange={e => setCount(e.currentTarget)} />
-          <!-- The words keep the room of the longest ones. Longer words can take a line of their own, and the buttons
-               would then move in a press that takes in the field's position -->
-          <span class="grid text-muted">
-            <span class="col-start-1 row-start-1">{mover.left ? `${mover.left} ${mover.left === 1 ? "edge" : "edges"} left in the turn` : "The game is over"}</span>
-            <span class="col-start-1 row-start-1 invisible" aria-hidden="true">2 edges left in the turn</span>
-          </span>
+          <TurnLeft left={mover.left} unit="edge" />
         </span>
         <span>To play</span>
         <span class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="To play">
@@ -232,6 +227,7 @@
         this edge count and these scores. If they are not correct, the numbers from the engine are not correct.</p>
 
       <EditorPosition {editor} refused={editor.answer?.refused ?? ""} {check} places="edges" over={!mover.left}
+                      ontype={() => (hint = "")}
                       buttons={[["Standard start", () => load(readPosition(STANDARD_START))],
                                 ["Remove all edges", () => load({ ...made, edges: [] }, rule)]]}>
         Position, in the <a href="/notation" target="_blank" rel="noopener noreferrer">notation</a>
