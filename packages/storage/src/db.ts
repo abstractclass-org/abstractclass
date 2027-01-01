@@ -200,8 +200,8 @@ const keptListeners = new Set<KeptListener>();
 /** Hears each record that the memory held and that it lets go, because the store has kept a write of this tab that took
  *  all its changes along. The records that wait beside it come first (bringBeside), and the listener hears them first.
  *  It also hears a record whose changes go because another tab deleted it, or its owner, or because this tab deletes it
- *  (`lost`; dropBeside, dbDelete, dbReadThenDelete). It hears nothing of a write that leaves a change of the record in the
- *  memory, nor of another tab's write. Answers the call that stops it. */
+ *  (`lost`; dropBeside, dbDelete, dbReadThenDelete). It hears nothing of a write that leaves a change of the record in
+ *  the memory, nor of another tab's write. Answers the call that stops it. */
 export function onKept(listen: KeptListener): () => void {
   keptListeners.add(listen);
   return () => keptListeners.delete(listen);
