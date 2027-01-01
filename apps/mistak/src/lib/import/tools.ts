@@ -3,9 +3,9 @@
 // (design 11) and Cyanotype's, with Mistak's parts: its names and texts, the button's picture and place, and its page
 // code. The page code reads the game on playtak's board (playtakPage.ts) and writes its record in PTN. It also finds
 // the games in playtak's list of past games, for a button beside each (@abstractclass/import's historyButtons.ts), which
-// opens the import page with the game's number. A click of a tool on a past game's own address (/games/<number>) does the
-// same. The site serves the tools' files at /bookmarklet.js, /mistak.user.js and /mistak.meta.js (src/routes), and its
-// tools page gives the bookmark (src/routes/tools). The texts are strict Simplified Technical English: the player
+// opens the import page with the game's number. A click of a tool on a past game's own address (/games/<number>) does
+// the same. The site serves the tools' files at /bookmarklet.js, /mistak.user.js and /mistak.meta.js (src/routes), and
+// its tools page gives the bookmark (src/routes/tools). The texts are strict Simplified Technical English: the player
 // follows them.
 import { bookmarkletHref as href, bookmarkletScript as script } from "@abstractclass/import/bookmarklet.ts";
 import type { Tool } from "@abstractclass/import/importHash.ts";
@@ -22,8 +22,9 @@ import { addressGame, explain, findPlaytakGame, pageRecord, playtakRows } from "
 /** The functions that `read` reaches through its page: each self-contained. */
 const PAGE = { findPlaytakGame, addressGame, pageRecord, explain };
 
-/** Reads the player's page on a click (@abstractclass/import's pageCode.ts): the game on playtak's board, the
- *  number of the past game that the address names, or why it has none. Mistak's import page checks the record. Self-contained: it reaches the other functions through `page`. */
+/** Reads the player's page on a click (@abstractclass/import's pageCode.ts): the game on playtak's board, the number of
+ *  the past game that the address names, or why it has none. Mistak's import page checks the record. Self-contained: it
+ *  reaches the other functions through `page`. */
 function read(page: typeof PAGE, _tool: Tool, click: string, origin: string): Found {
   const game = page.findPlaytakGame();
   const number = game === "none" ? page.addressGame() : "";
