@@ -18,7 +18,7 @@ import { storedBoard } from "./keep-board.ts";
 import { fillStorageAfterWrites, freeStorage, noteOf, tabOnlyText } from "./not-kept.ts";
 import { REVIEW_SITES, VARIATION_FILES, gameShown, loadReviewFile, openWithVariation, type ReviewFileInput }
   from "./review-file.ts";
-import { settingsPanel } from "./settings-panel.ts";
+import { closeSettings, settingsPanel } from "./settings-panel.ts";
 import { PLAYS, paths, playFromStart } from "./start-moves.ts";
 
 /** Opens the Review tab, fills the store, and brings the game of `file`, whose review opens from the tab's memory. */
@@ -38,6 +38,7 @@ async function writeGame(page: Page) {
     await depth.getByRole("radio", { name }).click();
     await expect(depth.getByRole("radio", { name })).toHaveAttribute("aria-checked", "true");
   }
+  await closeSettings(page);
 }
 
 /** Takes the games and their variations out of the store, as a browser that never had them. */

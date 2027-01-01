@@ -19,3 +19,9 @@ export async function settingsPanel(page: Page) {
   await gear(page).waitFor();
   return (await region(page).isVisible()) ? region(page) : openSettings(page);
 }
+
+/** Closes the open panel with the gear, so that the move list shows again. */
+export async function closeSettings(page: Page) {
+  await gear(page).click();
+  await expect(region(page)).toHaveCount(0);
+}
