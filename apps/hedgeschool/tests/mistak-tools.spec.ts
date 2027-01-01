@@ -151,6 +151,24 @@ for (const { name, change, message } of MESSAGES) {
   });
 }
 
+test("a narrow window: the userscript's message is whole inside it, above its button", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await stubTampermonkey(page);
+  const source = await (await page.request.get(`${BASE}/mistak.user.js`)).text();
+  await openSaved(page, "finished");
+  await page.evaluate(() => (0, eval)("gameData.move_start = 3"));
+  await page.addScriptTag({ content: source });
+  const button = page.getByRole("button", { name: OPEN });
+  await button.click();
+  const message = page.getByRole("status");
+  await expect(message).toHaveText(/^Mistak: this game has a set-up start\./);
+  const box = (await message.boundingBox())!, under = (await button.boundingBox())!;
+  expect(box.width, "a message wider than the room at the left of the button's right edge").toBeGreaterThan(under.x + under.width - 8);
+  expect(box.x, "8 pixels at the left").toBeGreaterThanOrEqual(8);
+  expect(box.x + box.width, "8 pixels at the right").toBeLessThanOrEqual(390 - 8);
+  expect(box.y + box.height, "above the button").toBeLessThanOrEqual(under.y);
+});
+
 test("the tools page: the bookmark, the userscript, and the way to it from the header", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${BASE}/`);

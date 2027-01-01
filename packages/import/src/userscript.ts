@@ -79,11 +79,13 @@ function notes(name: string, tag: string) {
   let hide: ReturnType<typeof setTimeout> | undefined;
   const tell = (text: string) => {
     const button = [...document.querySelectorAll(tag)].map(el => el.shadowRoot?.querySelector("button")).find(Boolean);
-    const r = button?.getBoundingClientRect(), view = document.documentElement; // above the button, to its right edge
-    note.style.right = `${r ? Math.max(8, view.clientWidth - r.right) : 16}px`;
-    note.style.bottom = `${r ? Math.max(8, view.clientHeight - r.top + 10) : 16}px`;
+    const r = button?.getBoundingClientRect(), view = document.documentElement;
     note.textContent = text;
-    note.hidden = false;
+    note.hidden = false; // it has its size now
+    // Above the button, to its right edge, and 8 pixels inside the window at each side
+    const inside = (gap: number, size: number, room: number) => `${Math.max(8, Math.min(gap, room - size - 8))}px`;
+    note.style.right = inside(r ? view.clientWidth - r.right : 16, note.offsetWidth, view.clientWidth);
+    note.style.bottom = inside(r ? view.clientHeight - r.top + 10 : 16, note.offsetHeight, view.clientHeight);
     clearTimeout(hide);
     hide = setTimeout(() => (note.hidden = true), 10000);
   };
