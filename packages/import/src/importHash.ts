@@ -5,8 +5,9 @@
 //   - A site's tools for a game site's pages (bookmarklet.ts, userscript.ts) send the tool, its version, the site that
 //     it ran on, the position that its page showed, and the game's record. Hedge School's tools made before they said
 //     so send the record alone, and those made before they named the site send no site (meaf.us). The page uses the
-//     version to tell a player whose tool is out of date (design 11). A tool's button in a history list can send the
-//     game's id in place of the record and the position (HistoryRow's `fetch`, pageCode.ts), for the way below.
+//     version to tell a player whose tool is out of date (design 11). A tool's button in a history list, or a click of
+//     the tool at the address of one past game, can send the game's id in place of the record and the position (`fetch`
+//     of HistoryRow and of Found, pageCode.ts), for the way below.
 //   - A link from another site (design 18): `record`, the game's record, and `save`, the page where a partner site
 //     takes the review back (Hedge School's partners.ts).
 //   - A game that the site fetches by its id from a play site, in a parameter that the site names (readImportHash's

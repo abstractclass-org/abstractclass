@@ -1,8 +1,8 @@
 <script lang="ts">
   // The tools that bring games from playtak.com (docs/design/34-tak-site.md, "The tools for playtak's pages"; Hedge
   // School's design 22): the bookmarklet and the userscript, which open the import page with the game on playtak's
-  // board, or with the number of a game in playtak's list of past games, after the `#` (src/lib/import/tools.ts). The
-  // import page shows the game. The steps are strict Simplified Technical English: the player follows them.
+  // board, or with the number of a past game of playtak's, after the `#` (src/lib/import/tools.ts). The import page
+  // shows the game. The steps are strict Simplified Technical English: the player follows them.
   import { onMount } from "svelte";
   import PageMeta from "@abstractclass/site/PageMeta.svelte";
   import { bookmarkletHref, TOOL_NAME } from "#lib/import/tools.ts";
@@ -26,12 +26,14 @@
     The <a href="/review">Review tab</a> takes a link to a finished game on playtak.com. A game that is not finished
     has no such link yet. A bookmarklet brings any game that the playtak.com board shows: you keep it in your browser's
     bookmarks bar, and click it on playtak.com. It reads the game from that page and opens it here. In the list of past
-    games on playtak.com, a click on it puts a button beside each finished game that Mistak takes.
+    games on playtak.com, a click on it puts a button beside each finished game that Mistak takes. At the address of one
+    past game, the click also opens that game here.
   </p>
   <p>
-    The bookmarklet sends nothing to playtak.com and reads nothing from your login. A button in the list of past games
-    gives the number of the game to this site. This site then gets the game from playtak.com, as it does for a link. At
-    each click, the bookmarklet loads its code from this site, so it always has the newest code.
+    The bookmarklet sends nothing to playtak.com and reads nothing from your login. A button in the list of past games,
+    or a click at the address of one past game, gives the number of the game to this site. This site then gets the game
+    from playtak.com, as it does for a link. At each click, the bookmarklet loads its code from this site, so it always
+    has the newest code.
   </p>
   <ol class="grid gap-2.5 pl-5 list-decimal">
     <li>Show the bookmarks bar. In Chrome and Edge, press Ctrl+Shift+B. In Firefox, press Ctrl+Shift+B, or use the View
