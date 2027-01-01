@@ -18084,3 +18084,9 @@ opens the address's game by its number ([design 34](../design/34-tak-site.md), "
   list's own tab to the import page. In the other order, the player would come back to a list with no buttons.
 - **The message for a game from another start** says "set-up start", the glossary's term. The message that told the
   player to copy a past game's address is gone: no page shows it any more.
+- **The userscript's message stays inside the window** on the three sites. It grew to the left from the button's right
+  edge with no limit, and at 390 pixels its left end was out of the window on the stand-in of playtak's page.
+- **The three sites keep their own four functions** at the end of `tools.ts`. One shared function that makes the four
+  saves 14 lines, and the served files stay the same. But a bundler cannot drop its unused parts. In a test bundle of
+  `tools.ts` alone, Hedge School's review page then loads 26,929 characters in place of 14,658, and each Tools page
+  about 12,300 more.

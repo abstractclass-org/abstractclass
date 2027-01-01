@@ -329,10 +329,10 @@ playtak's pages").
   strategyjam.org (`https://strategyjam.org/enclosure/*`), in the page's own context (`@sandbox raw`: neither
   site sends a content security policy). It shows a round button with the school's collie near the page's lower
   right corner while a game shows, and adds "Open this game in Hedge School" to Tampermonkey's menu. Its note
-  shows above the button. strategyjam.org's match also covers the site's other pages of Enclosure: the one with the
-  lobby and the history list, and the sandbox. No round button shows there (`path` in `BUTTON_PLACES`), and none takes
-  room there: the sandbox has the legend that holds the button on a game's page. The list has buttons of its own (the
-  next section).
+  shows above the button, and each side of it stays 8 pixels inside the window. strategyjam.org's match also covers the
+  site's other pages of Enclosure: the one with the lobby and the history list, and the sandbox. No round button shows
+  there (`path` in `BUTTON_PLACES`), and none takes room there: the sandbox has the legend that holds the button on a
+  game's page. The list has buttons of its own (the next section).
   - **The button's place** (`BUTTON_PLACES` in `src/lib/game/tools.ts`, one entry for each site). On meaf.us: fixed in
     the window's lower right corner. strategyjam.org's page fills the window, and its move list holds the lower right
     corner. In a narrow window the panel under the board scrolls, and in a wide one the board can fill the height
