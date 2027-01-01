@@ -3,7 +3,7 @@
 // loads it again, that only the engine's latest answer counts, that the engine's arrival leaves a refused text's reason
 // in the field, that a button's position takes both away, what a press on Analyze does before the engine has answered on
 // the position and with a text that does not read, what Copy says when the browser refuses the clipboard, that one
-// opening of the board counts once, that an engine that
+// opening of the board counts once, that a page left and brought back opens no board by itself, that an engine that
 // does not start, or that fails after its start, makes one report, and that a page left ends its worker and reports
 // nothing. The pages in the browser: Hedge School's tests/editor-refused.spec.ts, engine-failure.spec.ts,
 // back-address.spec.ts, editor-panel.spec.ts, editor-typed-early.spec.ts, review-error-lines.spec.ts,
@@ -244,6 +244,17 @@ test("a second press on Analyze while the board's page loads counts no second op
   editor.analyze();
   editor.analyze();
   assert.equal(counted(), 2);
+});
+
+test("a page left while a press on Analyze waits opens no board by itself when the browser brings it back", async t => {
+  const page = open(t), { editor } = page;
+  await page.started();
+  await page.answer(0, "on start");
+  await page.type("one");
+  editor.analyze();
+  page.hide();
+  await page.answer(1, "on one"); // the engine's answer comes once the page is back
+  assert.deepEqual([boards(page), editor.waiting, editor.pressable], [[], false, true]);
 });
 
 test("Analyze with a text that does not read opens nothing, and says that the field needs the player", async t => {

@@ -33,9 +33,11 @@
   // buttons down, away from the pointer, and the browser would send no click.
   let room = $state(0);
   // A press can end with no click: a right click, or a finger that moves off. So the room also goes some time after the
-  // pointer's up, and not at once: a finger's click is an event of its own, which comes after the up.
+  // pointer's up, and not at once: a finger's click is an event of its own, which comes after the up. A system's own
+  // menu can take the up of a right click: its `contextmenu` counts as the up.
   let up: ReturnType<typeof setTimeout> | undefined;
   const free = () => { room = 0; };
+  const ended = () => { clearTimeout(up); up = setTimeout(free, 500); };
   /** Copy. Where the browser refuses the clipboard, the position in the field is selected for the player to copy. */
   async function copy() {
     await editor.copy();
@@ -52,7 +54,7 @@
 <!-- A click or a letter anywhere else ends the wait of a press on Analyze -->
 <svelte:window onclick={e => { free(); if (!analyze.contains(e.target as Node)) editor.stay(); }} oninput={editor.stay}
                onpointerdown={() => { clearTimeout(up); room = said.getBoundingClientRect().height; }}
-               onpointerup={() => { clearTimeout(up); up = setTimeout(free, 500); }} onpointercancel={free}
+               onpointerup={ended} oncontextmenu={ended} onpointercancel={free}
                onchange={editor.allowPress} />
 
 <div class="grid gap-1">

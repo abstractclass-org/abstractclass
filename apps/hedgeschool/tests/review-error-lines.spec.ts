@@ -398,6 +398,26 @@ for (const site of SITES) {
       await expect.poll(under).toBe(before);
     });
 
+    // A system's own menu can take the up of a right click, so the page gets its `contextmenu` and no up. Windows sends
+    // that event after the up, and Linux at the down, so the page gets the case's own alone, before the up.
+    test("the board editor: a right click whose up the system's menu takes leaves no empty room", async ({ page }) => {
+      await page.addInitScript(() => addEventListener("contextmenu", e => {
+        if (e.isTrusted) e.stopImmediatePropagation();
+      }, true));
+      await page.setViewportSize({ width: 390, height: 720 });
+      const field = await openEditorPage(page, site.at("/editor")), analyze = button(page, "Analyze");
+      await field.fill(TURNED_DOWN[site.name]);
+      await field.press("Enter");
+      await expect(turnedDown(page)).toBeVisible({ timeout: 60_000 });
+      const room = page.locator("[style*=min-height]");
+      await analyze.hover();
+      await page.mouse.down({ button: "right" });
+      await expect(room).not.toHaveCSS("min-height", "0px");
+      await analyze.dispatchEvent("contextmenu", { button: 2 });
+      await expect(room, "with no up").toHaveCSS("min-height", "0px");
+      await page.mouse.up({ button: "right" });
+    });
+
     test("the board editor: Copy that the browser refuses says so and selects the position", async ({ page }) => {
       const thrown: string[] = [];
       page.on("pageerror", e => thrown.push(e.message));

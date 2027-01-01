@@ -352,8 +352,9 @@ engine does by itself.
       the position before it. The editors of Cyanotype and Mistak do the same.
     - **Analyze right after a new position** waits for the engine's answer. The board opens at the answer when a game
       reaches the position. If not, the page stays and shows the engine's reasons. What the player does next ends the
-      wait: a change of the position, a letter in a field, or a click on anything but Analyze. So no board opens that
-      the player did not ask for last. A new position from the field, from a number's box or from a button leaves
+      wait: a change of the position, a letter in a field, or a click on anything but Analyze. So does the leave of the
+      page (`pagehide`): a browser can bring the page back as it was, and its engine answers then. So no board opens
+      that the player did not ask for last. A new position from the field, from a number's box or from a button leaves
       Analyze on until the engine's answer. The editors of Cyanotype and Mistak do the same (`wanted` in
       `packages/review/src/editor.svelte.ts`).
     - **No button moves in a press.** A press on a button takes in the field's text. A button that then leaves the
@@ -362,7 +363,8 @@ engine does by itself.
         `packages/review/src/EditorPosition.svelte`). The engine's reasons for the position before go in the press,
         and on a page scrolled to its end, a shorter page would move the buttons down. A press can also end with no
         click, such as a right click. The lines then let their height go half a second after the pointer's up. They do
-        not do it at once, because a finger's click is an event of its own that comes after the up.
+        not do it at once, because a finger's click is an event of its own that comes after the up. A system's own menu
+        can take the up of a right click, so the page's `contextmenu` event counts as an up.
       - The words beside the count ("1 edge left in the turn") keep the room of the longest ones, on Hedge School and
         on Cyanotype (`packages/review/src/TurnLeft.svelte`). Longer words can take a line of their own on a phone.
       - Cyanotype builds its board again for each new position. The browser does not scroll the page to follow the

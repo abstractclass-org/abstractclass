@@ -18205,3 +18205,29 @@ unit test.
   the card shows the line. The page now hears `onKept`, and the line goes, with the error line of a fault. The two lines
   can be of two games, and each goes with its own. This case is rare: it needs the same moves in two games, and space in
   the store again within those seconds.
+
+### The board editor's Copy says when the browser refuses the clipboard (2027-01-01)
+
+abscls-mwz4j. The rules are in [design 21](../design/21-analysis.md), item 10.
+
+- **The fault:** when the browser refused the clipboard, a press on Copy did nothing on the three sites. The refusal was
+  an error of the page that nothing caught, so the player could take the old content of the clipboard for the position.
+- **Now** a line under the buttons says so, and the page selects the position in the field: "The browser did not let the
+  page copy the position. The page selected it in the field. Press Ctrl+C, or touch and hold the position and select
+  Copy." It is the engine measure's line, with the position for the results. The Export menu's line speaks of an export
+  that did not complete, and it gives no way to copy by hand. While the field holds a text that does not read, the line
+  is "The browser did not let the page copy the position. Try again."
+- **No button moves.** The line takes part in the room that the lines under the buttons keep in a press.
+- **A second press on Analyze while the board's page loads** counted `editor_analyze` twice. Now one opening counts
+  once. A player who comes back to the editor and opens the board again counts again, also from the back/forward cache.
+- **A page that the browser brings back could open the board by itself.** Chromium 153 keeps a page with a worker in its
+  back/forward cache, and a question that the page put to the worker before it left got its answer after the return. So
+  a press on Analyze that still waited would have opened the board then. Now the leave ends the wait.
+- **A system's own menu can take the up of a right click.** The room under the buttons then stayed until the next click.
+  Now the page's `contextmenu` event starts the same half second as an up. Headless Chromium shows no system menu, so
+  the browser case sends the event by itself, with the button still down.
+- **Tried and not built: the buttons leave the focus in the field until the click,** so that nothing changes in the
+  press and the kept room can go. In headless Chromium 153, on the three sites, by mouse, finger and keyboard, a typed
+  text worked as before. A number typed in the count's box did not: after a position that the engine had turned down,
+  Analyze is off until the number is read, and a button that is off gets no click. The press did nothing in 5 of 6
+  tries, and today's code opened the board in 6 of 6.

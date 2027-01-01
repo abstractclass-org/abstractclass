@@ -123,9 +123,10 @@ export class BoardEditor<A> {
     });
   }
 
-  /** The page goes, and the browser can bring it back as it was (its back/forward cache). A new
-   *  press then counts a new opening. */
+  /** The page goes, and the browser can bring it back as it was (its back/forward cache). The engine's answer can come
+   *  then: no board opens by itself, and a new press counts a new opening. */
   private gone = () => {
+    this.stay();
     this.counted = false;
   };
 
