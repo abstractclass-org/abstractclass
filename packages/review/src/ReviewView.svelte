@@ -3363,7 +3363,7 @@
               stripRoom(display.win === "gauge")]}
       style:--fill-h={view.box?.oneColumn}>
   {#if linesOver}
-    <div class="lines-over flex flex-col gap-2 max-w-[1100px] select-text" {@attach lines => linesRoom(lines, measureSide)}>{@render linesOver()}</div>
+    <div class="lines-over flex flex-col gap-2 max-w-[1100px] select-text" {@attach lines => linesRoom(lines, () => untrack(measureSide))}>{@render linesOver()}</div>
   {/if}
   {#if threeCols}
     <aside class="summary-col {PANEL} flex flex-col overflow-y-auto" style:--side-h={sideHeight}>

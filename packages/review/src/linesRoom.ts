@@ -4,20 +4,24 @@
  *  leaves out theirs, and the row's gap (`--lines` on the `main`), so that the board gets smaller and the step buttons
  *  stay in the window. With no line, the box leaves the grid, which then has no row and no gap for it. A smaller board
  *  can make the view narrower, and a line can then break once more: the room grows until the lines fit. As fitStrip
- *  does, it starts from no room each time, so that a window's size has one layout. `placed` runs after each fit: the
- *  view may have moved with no change of its size. */
+ *  does, it starts from no room each time, so that a window's size has one layout. `placed` runs after each change of
+ *  the room: the view has moved, and may have kept its size, which the page's own observers would not see. */
 export function linesRoom(lines: HTMLElement, placed: () => void) {
   const { style } = lines.closest("main")!;
+  let room = 0;
   const fit = () => {
-    let room = 0;
+    const last = room;
+    room = 0;
     style.removeProperty("--lines");
     lines.style.position = "";
     while (lines.offsetHeight > room) {
       room = lines.offsetHeight;
       style.setProperty("--lines", `calc(${room}px + var(--row-gap))`);
     }
+    // Not by a style for a box with no element: a review's box always holds its note over the page's foot, which is fixed
+    // to the window and has no height here (NotKeptNote.svelte)
     if (!room) lines.style.position = "absolute";
-    placed();
+    if (room !== last) placed();
   };
   fit();
   // A line that comes or goes gets its room before the next frame, so the board changes its size once

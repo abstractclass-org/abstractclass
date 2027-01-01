@@ -7,17 +7,16 @@
 // are in refused-move.spec.ts. The engine is off. Run: npm run test:layout -- --project=chromium
 // tests/board-lines.spec.ts, with CYANOTYPE_BASE_URL and MISTAK_BASE_URL.
 import { expect, test, type BrowserContext, type Page } from "./page-log.ts";
-import { keepAll } from "./keep-before.ts";
+import { answeredAndOff, keepAll } from "./keep-before.ts";
 import { boardMoves, keepBoard, loadAnalysisFile } from "./keep-board.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { CYANOTYPE, noReview } from "./cyanotype-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { MISTAK, NO_MISTAK } from "./mistak-review.ts";
-import { blockStorage } from "./not-kept.ts";
+import { NOT_KEPT, blockStorage } from "./not-kept.ts";
 import { openWithVariation } from "./review-file.ts";
 import { boardOfLine, type KeptBoard } from "../../../packages/analysis/src/kept.ts";
 import { boardLink } from "../src/lib/game/board.ts";
-import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 import { boardLink as cyanotypeLink } from "../../cyanotype/src/lib/game/board.ts";
 import { ENGINE_KEY as CYANOTYPE_ENGINE } from "../../cyanotype/src/lib/site.ts";
 import { boardLink as mistakLink } from "../../mistak/src/lib/game/board.ts";
@@ -46,7 +45,7 @@ const SITES: Site[] = [{
   name: "Hedge School", key: "hedgeschool", skip: async () => "", link: boardLink,
   format: "hedge-school-analysis",
   line: ["A10-D9", "N11-Q10", "A10-D9"],
-  before: context => keepAll(context, { [CONSENT_KEY]: { games: "denied" }, [ENGINE_KEY]: OFF }),
+  before: answeredAndOff,
 }, {
   name: "Cyanotype", key: "cyanotype", base: CYANOTYPE, skip: noReview, link: cyanotypeLink,
   format: "cyanotype-analysis",
@@ -158,8 +157,7 @@ for (const site of SITES) {
       await blockStorage(page);
       expect(await openWithVariation[site.key](page, context)).toBe("");
       await expect(page.locator("main.review:not([aria-busy])")).toBeVisible({ timeout: 60_000 });
-      const line = "This browser does not let the site keep games";
-      for (const size of COLUMNS) await expect.poll(faults(page, line, size)).toEqual([]);
+      for (const size of COLUMNS) await expect.poll(faults(page, NOT_KEPT.blocked.why, size)).toEqual([]);
     });
   });
 }
