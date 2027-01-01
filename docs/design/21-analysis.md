@@ -304,9 +304,9 @@ engine does by itself.
     - **Copy that the browser refuses says so,** on the three sites. The page selects the position in the field, and the
       line under the buttons gives the two ways to copy it by hand, as the engine measure's page does. While the field
       holds another text, the page selects nothing, and the line says to try again. The line goes at a Copy that works,
-      at another position, and at a text that does not read. It stands in the page and not in a toast, as the Export
-      menu's does: the field has the focus then, and a phone's keyboard would cover a toast at the window's foot. The
-      refusal goes in no error report, as the player can mend it.
+      at the next position that the page sets up, and at a text that does not read. The Export menu's line for a failure
+      is a toast, and this line stands in the page: the selected field has the focus, and a phone's keyboard would cover
+      a toast at the window's foot. The refusal goes in no error report, as the player can mend it.
     - **The buttons stand under the field, above what the page says of it:** first Analyze, Standard start and Remove
       all edges, then a refused Copy's line, then the reason of a text that does not read, then the engine's answer. A
       press on a button takes the focus from the field, so the page reads a typed text between the press and the

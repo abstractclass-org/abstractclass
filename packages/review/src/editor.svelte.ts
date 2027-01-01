@@ -14,7 +14,7 @@ import { takeHash } from "@abstractclass/site/takeHash.ts";
 import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
 
 /** What Copy says when the browser refuses the clipboard: text that a player follows, in strict Simplified Technical
- *  English. The second where the field holds no position for the page to select. */
+ *  English. COPY_AGAIN where the field does not hold the position, so that the page has nothing to select. */
 const COPY_REFUSED = "The browser did not let the page copy the position.";
 const COPY_BY_HAND = `${COPY_REFUSED} The page selected it in the field. Press Ctrl+C, or touch and hold the position `
   + "and select Copy.";
@@ -42,9 +42,9 @@ export class BoardEditor<A> {
    *  for each, so that a screen reader says the same reason again. */
   fieldError = $state.raw<{ reason: string } | null>(null);
   copied = $state(false);
-  /** The browser refused the clipboard to Copy, until a Copy that works, another position, or a text that does not
-   *  read. `inField`: the field holds the position, and EditorPosition selects it. A new object for each, as for
-   *  `fieldError`. No error report: the player can mend it, and the site has no part in it. */
+  /** The browser refused the clipboard to Copy, until a Copy that works, the next position that the page sets up, or a
+   *  text that does not read. `inField`: the field holds the position, and EditorPosition selects it. A new object for
+   *  each, as for `fieldError`. No error report: the player can mend it, and the site has no part in it. */
   copyRefused = $state.raw<{ line: string; inField: boolean } | null>(null);
   failed = $state(false); // the engine did not start
   /** The engine has not answered on the latest position yet: `answer` is on an earlier one, or null. */
