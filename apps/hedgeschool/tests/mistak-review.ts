@@ -70,8 +70,10 @@ export async function withStoredThreat(ply: number): Promise<string> {
   const parts = own?.moves.match(/^@(\S+) komi=(\S+)((?: \S+)*)$/);
   if (!own || !parts) throw new Error(`${MISTAK_REVIEW} has no result at ${review.visits} visits after ${ply} moves`);
   const moves = parts[3].trim().split(" ").filter(Boolean);
-  const { nodeEngine, searchToEnd } = await import("../../../packages/engine/src/node-engine.mjs");
-  const { call } = await nodeEngine(fileURLToPath(new URL("../../mistak", import.meta.url)), { network: review.network });
+  const { assertLockEngine, nodeEngine, searchToEnd } = await import("../../../packages/engine/src/node-engine.mjs");
+  const mistak = fileURLToPath(new URL("../../mistak", import.meta.url));
+  assertLockEngine(mistak);
+  const { call } = await nodeEngine(mistak, { network: review.network });
   const reply = searchToEnd(call, { position: parts[1].replace(/_/g, " "), komi: Number(parts[2]),
                                     moves: [...moves, "pass"], maxVisits: review.visits, includePVVisits: true,
                                     includeOwnership: true });

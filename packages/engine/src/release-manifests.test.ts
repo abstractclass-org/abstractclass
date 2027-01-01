@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Lock, ReleaseManifest } from "./lock-check.ts";
+import type { CheckedLock, ReleaseManifest } from "./lock-check.ts";
 import { lockManifests, type Download } from "./release-manifests.ts";
 
 const OLD = "engine-91ab0b7d", NEW = "engine-887be290";
@@ -14,7 +14,7 @@ const manifests: Record<string, ReleaseManifest> = {
   [NEW]: { tag: NEW, assets: [{ file: "blueprints-eval.wasm", sha256: "e1", bytes: 2 },
                               { file: "blueprints-bot-batched.wasm", sha256: "b2", bytes: 1 }] },
 };
-const lock: Lock = { artifacts: [
+const lock: CheckedLock = { artifacts: [
   { id: "bot-batched", kind: "practice-threaded-module", sha256: "b2", bytes: 1,
     source: { release: { tag: NEW, asset: "blueprints-bot-batched.wasm" } } },
   { id: "eval", kind: "practice-evaluator", sha256: "e1", bytes: 2,

@@ -1546,3 +1546,20 @@ is the same as before: 1,734 in Chromium and 45 in WebKit.
   the three took 34 to 65 ms more to load (medians of 11 loads).
 - **The case of a board kept at its komi** writes the board with `keepBoard`, from a static file of the site. Its own
   copy wrote it from the About page.
+
+### A script that writes a kept file refuses an engine that is not the lock's (2027-01-01)
+
+abscls-0yysk. The engine tests had this rule since 2026-12-24, and the scripts took `static/engine` as it was.
+
+- **One function gives a lock's entry as the manifest has it** (`manifestEntry`, `engineLock.ts`). It copies every field
+  but where the bytes come from and lie (`source`, `dir` and `file`). The engine step writes it and the comparison reads
+  it, so a new field of the lock is in both with no second list. For the three locks the manifest's entries are the
+  same as before, apart from the order of their fields.
+- **The comparison is in `node-engine.mjs`** (`lockFault`, and `assertLockEngine`, which throws). These call it:
+  Hedge School's `test-fixture.mjs` and `home-replay.mjs`, Cyanotype's `board-fixtures.mjs`, `selfplay.mjs` and
+  `home-replay.mjs`, Mistak's `archive-check.mjs`, and the set-up of Mistak's threat in the browser tests
+  (`mistak-review.ts`).
+- **The measuring scripts do not call it:** those in Hedge School's `scripts/measure/`, and Cyanotype's
+  `practice-forms.mjs`. They have no option for the engine, so `static/engine` is the way to give them another one.
+- **The lock has one type** (`Lock`, `engineLock.ts`). The lock's checks (`CheckedLock`) and the Notices page
+  (`PageLock`) each take the part that they read.

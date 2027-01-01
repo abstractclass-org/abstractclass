@@ -14,7 +14,9 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   `engines`, `packages/engine/src/fetch-engine.mjs`) and its SHA-256 in the lock. Then run `npm run engine` without
   `--deploy`, which refuses such a file. To run the other tests alone, set `SKIP_ENGINE_TESTS=1`: the engine tests then
   skip. A new engine test takes its `test` from `@abstractclass/engine/testing/engineTests.ts`. The packages' tests
-  need no engine files.
+  need no engine files. The scripts that write a file which the repository keeps (`test-fixture.mjs`,
+  `board-fixtures.mjs`, `selfplay.mjs` and each `home-replay.mjs`) and Mistak's `archive-check.mjs` refuse such files
+  with the same words. The measuring scripts run on the engine that is there.
 - **A check needs the worktree's own npm install.** Without it, the check stops or fails with one of two messages:
   `no finished npm install here` or `the npm install here is not package-lock.json's`. Stop this checkout's previews,
   run the `npm ci` command that the message gives, then run the check again. (On Windows, `npm ci` fails on a folder

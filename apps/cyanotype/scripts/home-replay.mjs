@@ -17,7 +17,7 @@
 // writes src/lib/home/replay.json (the scenes, loaded after the page shows) and src/lib/home/still.json (the first
 // frame, in the page itself). Run it again when a stored review is made again.
 import { readFileSync, writeFileSync } from "node:fs";
-import { nodeEngine } from "@abstractclass/engine/node-engine.mjs";
+import { assertLockEngine, nodeEngine } from "@abstractclass/engine/node-engine.mjs";
 import { LABEL_VISITS } from "@abstractclass/analysis/cache.ts";
 import { SCENE_CANDIDATES, sceneHold, sceneOf, storedGameReview, storedResults, turnSoFar }
   from "@abstractclass/analysis/homeScene.ts";
@@ -31,6 +31,7 @@ import { blueprints, moveBefore } from "../src/lib/review/blueprints.ts";
 
 const args = process.argv.slice(2);
 if (!args.length || args.length % 2) throw new Error("usage: node scripts/home-replay.mjs STORED.json RECORD.txt [STORED.json RECORD.txt ...]");
+assertLockEngine(".");
 const { call } = await nodeEngine(".");
 
 const scenes = [], games = [];

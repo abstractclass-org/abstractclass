@@ -6,7 +6,8 @@
 // after the cache took it stays as the cache has it (design 03).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { lockReleases, whyNotTheRelease, type Lock, type LockRelease, type ReleaseManifest } from "./lock-check.ts";
+import { lockReleases, whyNotTheRelease, type CheckedLock, type LockRelease,
+  type ReleaseManifest } from "./lock-check.ts";
 
 /** Downloads `asset` of release `tag` of the lock's repository. A failed download is an error that names `id`, the
  *  URL and the HTTP status or the network's error (fetch-engine.mjs, download). */
@@ -27,7 +28,7 @@ function asManifest(text: string): ReleaseManifest | null {
 
 /** The manifest of each release of the lock (lockReleases), in the lock's order: from the cache in `cacheDir` when
  *  it holds the release's manifest for this lock, else by `download`, and then into the cache. Logs which. */
-export async function lockManifests(lock: Lock, cacheDir: string, download: Download,
+export async function lockManifests(lock: CheckedLock, cacheDir: string, download: Download,
                                     log: (line: string) => void = console.log): Promise<LockRelease[]> {
   return Promise.all(lockReleases(lock).map(async tag => {
     const id = `release ${tag} manifest.json`, dir = join(cacheDir, "releases", tag);

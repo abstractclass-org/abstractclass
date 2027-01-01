@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ArtifactKind } from "../client.ts";
+import { assertLockEngine } from "../node-engine.mjs";
 import { engineTests, type EngineTest } from "./engineTests.ts";
 
 // The rule of the engine tests (engineTests.ts) on made-up sites' folders, each with its engine.lock.json and its
@@ -127,6 +128,16 @@ test("another entry for a file of the same id fails an engine test, and so do an
   }
 });
 
+test("a field that the engine step starts to copy is compared with no list of fields", () => {
+  const made = (value: string) => lockWith(2, { madeUp: value } as Partial<LockFile>);
+  // The lock changed the field, gained it, or lost it, after the fetch
+  for (const [lock, fetched] of [[made("new"), made("old")], [made("new"), LOCK], [LOCK, made("old")]]) {
+    const folder = siteWith(lock, fetched);
+    refuses(folder, `${notTheLocks(folder)}the madeUp of net is not the lock's`);
+  }
+  assert.deepEqual(one(siteWith(made("new"), made("new")), ["model"], false).fn, body);
+});
+
 test("a local engine that the lock names runs the engine tests", () => {
   const lock = lockWith(0, { source: LOCAL, sha256: "a local build" });
   const { manifest, fn } = one(siteWith(lock, lock), ["model"], false);
@@ -141,6 +152,18 @@ test("a local engine fails an engine test when the lock names the release again,
   refuses(back, notTheLocks(back) + why);
   // --deploy refuses a lock with a local file, so the command goes without it.
   refuses(rebuilt, notTheLocks(rebuilt) + why, runIn(rebuilt, "npm run engine"));
+});
+
+test("a script that needs the lock's engine refuses another in the engine tests' words, and takes the lock's", () => {
+  const old = siteWith(LOCK, lockWith(0, { sha256: "a0" })), local = lockWith(0, { source: LOCAL, sha256: "a build" });
+  const noLock = siteWith(null, LOCK), back = siteWith(local, LOCK);
+  for (const [folder, message] of [
+    [old, `${notTheLocks(old)}the sha256 of engine-new is not the lock's. ${runIn(old)} first.`],
+    [back, `${notTheLocks(back)}the sha256 of engine-new is not the lock's. ${runIn(back, "npm run engine")} first.`],
+    [empty, `There is no engine in ${join(empty, "static", "engine")}. ${runIn(empty)} first.`],
+    [noLock, `There is no engine.lock.json in ${noLock}. Get it back from Git first.`],
+  ]) assert.throws(() => assertLockEngine(folder), { message });
+  for (const folder of [site, siteWith(local, local)]) assert.doesNotThrow(() => assertLockEngine(folder));
 });
 
 test("without a lock, an engine test fails and asks for the lock", () => {

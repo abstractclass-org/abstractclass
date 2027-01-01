@@ -10,7 +10,7 @@
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { EngineError } from "@abstractclass/engine/client.ts";
-import { nodeEngine } from "@abstractclass/engine/node-engine.mjs";
+import { assertLockEngine, nodeEngine } from "@abstractclass/engine/node-engine.mjs";
 import { bringRecord } from "../src/lib/import/ways.ts";
 import { writeRecord } from "../src/lib/game/record.ts";
 import { endOf, recordChecked } from "../src/lib/review/recordCheck.ts";
@@ -59,7 +59,9 @@ const count = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
 const sorted = map => Object.fromEntries([...map].sort((a, b) => b[1] - a[1]));
 
 async function main() {
-  const { call } = await nodeEngine(fileURLToPath(new URL("..", import.meta.url)));
+  const app = fileURLToPath(new URL("..", import.meta.url));
+  assertLockEngine(app);
+  const { call } = await nodeEngine(app);
   const reply = request => {
     const r = call(request);
     if (r && typeof r === "object" && "error" in r) throw new EngineError(r);

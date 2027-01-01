@@ -36,13 +36,12 @@
 // (checkTermsNameCode). The engine repository keeps that list of names by hand, so a release can bring a new file that
 // its list lacks.
 import type { ArtifactKind } from "./client.ts";
+import type { Lock, LockFile } from "./engineLock.ts";
 import type { NetworkSizes } from "./library.ts";
 
-/** The part of an engine lock that this check reads (engine.lock.json). */
-export interface Lock {
-  sizes?: NetworkSizes;
-  artifacts: { id: string; kind: ArtifactKind; source: { release?: { tag: string; asset: string } }; sha256: string;
-               bytes: number; maxThreads?: number }[];
+/** The part of an engine lock that this check reads (engineLock.ts). */
+export interface CheckedLock extends Pick<Lock, "sizes"> {
+  artifacts: Pick<LockFile, "id" | "kind" | "source" | "sha256" | "bytes" | "maxThreads">[];
 }
 
 /** The part of a release's manifest that this check reads. */
@@ -61,20 +60,20 @@ const NETWORKS: ReadonlySet<ArtifactKind> = new Set(["model", "graph"]);
  *  this machine, which no release's manifest describes (`unchecked`, their ids). For a lock that gives sizes or a
  *  maxThreads, the files with numbers are the networks (a model or its graph) and each file with a maxThreads. A lock
  *  with neither number has none, so both lists are empty. */
-export function releasesToCheck(lock: Lock): { tags: string[]; unchecked: string[] } {
+export function releasesToCheck(lock: CheckedLock): { tags: string[]; unchecked: string[] } {
   const givesNumbers = lock.sizes !== undefined || lock.artifacts.some(a => a.maxThreads !== undefined);
   const numbered = givesNumbers ? lock.artifacts.filter(a => NETWORKS.has(a.kind) || a.maxThreads !== undefined) : [];
   return { tags: lockReleases({ artifacts: numbered }), unchecked: localFiles(numbered) };
 }
 
 /** The ids of the files from this machine (a source that is not a release). */
-const localFiles = (artifacts: Lock["artifacts"]) => artifacts.filter(a => !a.source.release).map(a => a.id);
+const localFiles = (artifacts: CheckedLock["artifacts"]) => artifacts.filter(a => !a.source.release).map(a => a.id);
 
 type Entry = NonNullable<ReleaseManifest["assets"]>[number];
 
 /** The lock's files from release `tag` (from any release when `tag` is null), each with its release's tag, its asset's
  *  name in the release and its entry in `release`'s manifest. */
-const fromRelease = (lock: Lock, tag: string | null, release: ReleaseManifest) =>
+const fromRelease = (lock: CheckedLock, tag: string | null, release: ReleaseManifest) =>
   lock.artifacts.flatMap(a => {
     const from = a.source.release;
     return from && (tag === null || from.tag === tag)
@@ -82,7 +81,7 @@ const fromRelease = (lock: Lock, tag: string | null, release: ReleaseManifest) =
   });
 const show = (value: unknown) => (value === undefined ? "none" : JSON.stringify(value));
 /** Whether the manifest's entry gives the file the lock's SHA-256 and size. */
-const sameEntry = (a: Lock["artifacts"][number], entry: Entry | undefined) =>
+const sameEntry = (a: CheckedLock["artifacts"][number], entry: Entry | undefined) =>
   entry?.sha256 === a.sha256 && entry.bytes === a.bytes;
 /** An entry's SHA-256 and size, the lock's or a manifest's, for a message. */
 const entryText = (e: { sha256?: string; bytes?: number }) =>
@@ -90,7 +89,7 @@ const entryText = (e: { sha256?: string; bytes?: number }) =>
 
 /** Why `release` is not the manifest of release `tag` for this lock: it gives another tag, or it does not list a file
  *  that the lock takes from the release with the lock's SHA-256 and size. Null when it is that manifest. */
-export function whyNotTheRelease(lock: Lock, tag: string, release: ReleaseManifest): string | null {
+export function whyNotTheRelease(lock: CheckedLock, tag: string, release: ReleaseManifest): string | null {
   if (release.tag !== tag) return `it gives the tag ${show(release.tag)}`;
   for (const { a, asset, entry } of fromRelease(lock, tag, release)) {
     if (!sameEntry(a, entry))
@@ -101,7 +100,7 @@ export function whyNotTheRelease(lock: Lock, tag: string, release: ReleaseManife
 }
 
 /** An error when `release` is not the manifest of release `tag` for this lock (whyNotTheRelease). */
-function assertTheRelease(lock: Lock, tag: string, release: ReleaseManifest): void {
+function assertTheRelease(lock: CheckedLock, tag: string, release: ReleaseManifest): void {
   const wrong = whyNotTheRelease(lock, tag, release);
   if (wrong)
     throw new Error(`The manifest.json of release ${tag} does not describe the files that engine.lock.json takes ` +
@@ -111,7 +110,7 @@ function assertTheRelease(lock: Lock, tag: string, release: ReleaseManifest): vo
 /** Compares the lock's numbers with the manifest of release `tag`: its sizes when a network comes from the release,
  *  and the maxThreads of each file from the release. The manifest must be the release's first (whyNotTheRelease). An
  *  error names the field, the lock's value and the release's, for the first difference. */
-export function checkLockAgainstRelease(lock: Lock, tag: string, release: ReleaseManifest): void {
+export function checkLockAgainstRelease(lock: CheckedLock, tag: string, release: ReleaseManifest): void {
   assertTheRelease(lock, tag, release);
   const difference = (field: string, locked: unknown, released: unknown, where: string, why: string) =>
     new Error(`engine.lock.json gives ${field} ${show(locked)}, but the manifest of release ${tag} gives ` +
@@ -134,7 +133,7 @@ export function checkLockAgainstRelease(lock: Lock, tag: string, release: Releas
 
 /** The tags of the releases that the lock's files come from, each once, in the lock's order: the releases whose
  *  manifests checkOneReleaseSet reads. */
-export const lockReleases = (lock: Lock): string[] =>
+export const lockReleases = (lock: CheckedLock): string[] =>
   [...new Set(lock.artifacts.flatMap(a => (a.source.release ? [a.source.release.tag] : [])))];
 
 /** One of the lock's releases: its tag and its manifest. */
@@ -148,7 +147,7 @@ export interface LockRelease { tag: string; manifest: ReleaseManifest }
  *  (`release`, the first in the lock's order, null when no file comes from a release) and the files from this machine
  *  (`unchecked`, their ids), which no release's manifest describes. An error names the release that names the most
  *  files with the lock's entries, and each file that it does not, with both entries. */
-export function checkOneReleaseSet(lock: Lock, releases: LockRelease[]):
+export function checkOneReleaseSet(lock: CheckedLock, releases: LockRelease[]):
   { release: string | null; unchecked: string[] } {
   // The files of the lock from a release that each of its releases does not name with the lock's entry.
   const missed = lockReleases(lock).map(tag => {
@@ -195,7 +194,7 @@ function commitOf({ id, tag }: { id: string; tag: string }): string {
  *  engine module comes from a release), with the engine modules from this machine (`unchecked`, their ids), which no
  *  tag describes. An error when a module's tag gives no commit, or when the tags give two commits or more: it names
  *  each commit with its modules. */
-export function checkOneEngineCommit(lock: Lock): { commit: string | null; unchecked: string[] } {
+export function checkOneEngineCommit(lock: CheckedLock): { commit: string | null; unchecked: string[] } {
   const modules = lock.artifacts.filter(a => KIND_ROLE[a.kind] === "module");
   const byCommit = Map.groupBy(
     modules.flatMap(a => (a.source.release ? [{ id: a.id, tag: a.source.release.tag }] : [])), commitOf);
@@ -217,7 +216,7 @@ const namesIn = (text: string) => new Set((text.match(/[\w.-]+/g) ?? []).map(nam
  *  ids), which no release's terms describe. `terms`: the file of the lock's kind "terms", or null when the lock has
  *  none. An error names each file that the terms do not name, with the path of the lock (`lockPath`) and of the terms.
  *  A lock with code files from a release and no terms is an error too. */
-export function checkTermsNameCode(lock: Lock, terms: { path: string; text: string } | null, lockPath: string):
+export function checkTermsNameCode(lock: CheckedLock, terms: { path: string; text: string } | null, lockPath: string):
   { named: number; unchecked: string[] } {
   const code = lock.artifacts.filter(a => KIND_ROLE[a.kind] !== "other");
   const assets = code.flatMap(a => (a.source.release ? [a.source.release.asset] : []));

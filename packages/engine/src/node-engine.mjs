@@ -5,20 +5,77 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import { Worker } from "node:worker_threads";
 import { fileOf, libraryOf, modelOf, moduleOf } from "./client.ts";
+import { lockedFields, manifestEntry } from "./engineLock.ts";
 import { loadLibrary, sizesOption } from "./library.ts";
 
 /** @param {string} root */
 const manifestPath = root => join(root, "static", "engine", "manifest.json");
-/** Whether a site's static/engine holds an engine (fetch-engine.mjs ran). The engine tests fail without it
- *  (testing/engineTests.ts), and a script that needs it stops.
+/** Whether a site's static/engine holds an engine (fetch-engine.mjs ran), the lock's or another: for a script that
+ *  measures the engine that is there. A script that needs the lock's calls assertLockEngine.
  *  @param {string} root */
 export const hasEngine = root => existsSync(manifestPath(root));
 /** The manifest of static/engine under `root`.
  *  @param {string} root
  *  @returns {import("./client.ts").Manifest} */
 export const readManifest = root => JSON.parse(readFileSync(manifestPath(root), "utf8"));
+
+/** The first difference between the engine that `manifest` names and the lock's, in words, or null. It compares what
+ *  the engine step wrote with the lock, in the lock's order, and reads no engine file. A local engine is the lock's
+ *  while the lock names it: its entry has the local file's SHA-256, as a release's has. The same bytes from another
+ *  place are the same engine (manifestEntry).
+ *  @param {import("./client.ts").Manifest} manifest
+ *  @param {import("./engineLock.ts").Lock} lock
+ *  @returns {string | null} */
+function differenceOf(manifest, lock) {
+  // ONNX Runtime's files come from the installed package, not from the lock.
+  const held = manifest.artifacts.filter(a => a.kind !== "ort-glue" && a.kind !== "ort-wasm");
+  const nameOf = (/** @type {import("./client.ts").Artifact} */ a) =>
+    a.released ? a.id : `${a.id} (a file on this machine)`;
+  /** The first field that differs, of those that either has. @param {object} have @param {object} want */
+  const fieldOf = (have, want) =>
+    Object.keys({ ...want, ...have }).find(f => !isDeepStrictEqual(Reflect.get(have, f), Reflect.get(want, f)));
+  for (const [i, a] of lock.artifacts.entries()) {
+    const have = held[i];
+    if (!have) return `it lacks ${a.id} (${a.file})`;
+    if (have.id !== a.id) return `it holds ${nameOf(have)} where the lock names ${a.id} (${a.file})`;
+    const field = fieldOf(lockedFields(have), manifestEntry(a));
+    if (field) return `the ${field} of ${nameOf(have)} is not the lock's`;
+  }
+  const more = held[lock.artifacts.length];
+  if (more) return `it holds ${nameOf(more)}, which the lock does not name`;
+  const field = fieldOf({ protocol: manifest.protocol, sizes: manifest.sizes },
+                        { protocol: lock.protocol, sizes: lock.sizes });
+  return field ? `the ${field} is not the lock's` : null;
+}
+
+/** Why static/engine under `root` is not the engine that the site's engine.lock.json names (`why`, null when it is),
+ *  and what brings that engine (`first`), in words.
+ *  @param {string} root
+ *  @returns {{ why: string | null, first: string }} */
+export function lockFault(root) {
+  const site = resolve(root), lockFile = join(site, "engine.lock.json"), folder = join(site, "static", "engine");
+  if (!existsSync(lockFile)) return { why: `There is no engine.lock.json in ${site}`, first: "Get it back from Git" };
+  /** @type {import("./engineLock.ts").Lock} */
+  const lock = JSON.parse(readFileSync(lockFile, "utf8"));
+  // --deploy refuses a lock that names a local file.
+  const deploy = lock.artifacts.every(a => a.source.release) ? " -- --deploy" : "";
+  const first = `Run \`npm run engine${deploy}\` in ${site}`;
+  if (!hasEngine(root)) return { why: `There is no engine in ${folder}`, first };
+  const difference = differenceOf(readManifest(root), lock);
+  return { why: difference && `${folder} is not the engine of engine.lock.json: ${difference}`, first };
+}
+
+/** Refuses an engine in static/engine under `root` that is not the one of the site's engine.lock.json, or none: for a
+ *  script whose result must come from the site's engine, such as a file that the tests keep. The engine tests have the
+ *  same rule (testing/engineTests.ts).
+ *  @param {string} root */
+export function assertLockEngine(root) {
+  const { why, first } = lockFault(root);
+  if (why) throw new Error(`${why}. ${first} first.`);
+}
 
 /** The manifest of static/engine under `root`, and `call`, which sends a request to the CPU module and parses its reply.
  *  With `network` (a network's id in the manifest), the module has that network, for analyses. The types are for the

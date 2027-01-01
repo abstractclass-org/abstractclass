@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkLockAgainstRelease, checkOneEngineCommit, checkOneReleaseSet, checkTermsNameCode, lockReleases,
-  releasesToCheck, whyNotTheRelease, type Lock, type LockRelease, type ReleaseManifest } from "./lock-check.ts";
+  releasesToCheck, whyNotTheRelease, type CheckedLock, type LockRelease, type ReleaseManifest } from "./lock-check.ts";
 
 const TAG = "engine-91ab0b7d";
 const release: ReleaseManifest = {
@@ -19,7 +19,7 @@ const release: ReleaseManifest = {
   ],
 };
 const from = (asset: string, tag = TAG) => ({ release: { tag, asset } });
-const lock = (extra: Partial<Lock> = {}, maxThreads: number | null = 128): Lock => ({
+const lock = (extra: Partial<CheckedLock> = {}, maxThreads: number | null = 128): CheckedLock => ({
   sizes: { board: 67, policyChannels: 6 },
   artifacts: [
     { id: "module", kind: "module", source: from("blueprints-engine.wasm"), sha256: "aa", bytes: 10 },
@@ -29,7 +29,7 @@ const lock = (extra: Partial<Lock> = {}, maxThreads: number | null = 128): Lock 
   ],
   ...extra,
 });
-const check = (l: Lock, r: ReleaseManifest = release) => () => checkLockAgainstRelease(l, TAG, r);
+const check = (l: CheckedLock, r: ReleaseManifest = release) => () => checkLockAgainstRelease(l, TAG, r);
 
 test("a lock with the release's sizes and maxThreads passes", () => {
   assert.doesNotThrow(check(lock()));
@@ -108,7 +108,7 @@ const setRelease = (tag: string, bot: string, evaluator = "e1"): LockRelease => 
 });
 const oldRelease = setRelease(OLD, "b1");
 const newRelease = setRelease(NEW, "b2");
-const setLock = (): Lock => ({ artifacts: [
+const setLock = (): CheckedLock => ({ artifacts: [
   { id: "bot-batched", kind: "practice-threaded-module", source: from("blueprints-bot-batched.wasm", NEW), sha256: "b2",
     bytes: 1 },
   { id: "eval", kind: "practice-evaluator", source: from("blueprints-eval.wasm", OLD), sha256: "e1", bytes: 2 },
@@ -182,16 +182,17 @@ test("a file from this machine is named, not checked", () => {
   const local = setLock();
   local.artifacts[1].source = {};
   assert.deepEqual(checkOneReleaseSet(local, [newRelease, oldRelease]), { release: NEW, unchecked: ["eval"] });
-  const allLocal: Lock = { artifacts: setLock().artifacts.map(a => ({ ...a, source: {} })) };
+  const allLocal: CheckedLock = { artifacts: setLock().artifacts.map(a => ({ ...a, source: {} })) };
   assert.deepEqual(checkOneReleaseSet(allLocal, []), { release: null, unchecked: ["bot-batched", "eval", "net"] });
 });
 
 // The engine modules of one engine commit (checkOneEngineCommit), on locks with the kinds, the releases and the assets
 // of each site's.
-type Entry = Lock["artifacts"][number];
+type Entry = CheckedLock["artifacts"][number];
 /** A lock of `entries` ([id, kind, asset, tag]), with the tag of an entry changed by its id (`tags`, null for a file
  *  from this machine). */
-const lockOf = (entries: [string, Entry["kind"], string, string][], tags: Record<string, string | null>): Lock => ({
+const lockOf = (entries: [string, Entry["kind"], string, string][], tags: Record<string, string | null>):
+    CheckedLock => ({
   artifacts: entries.map(([id, kind, asset, tag]) => {
     const t = id in tags ? tags[id] : tag;
     return { id, kind, source: t === null ? {} : from(asset, t), sha256: id, bytes: 1 };
@@ -266,7 +267,7 @@ const TERMS = `These terms cover the files of the repository and of its releases
 - gpu_engine.mjs, practice_bot.mjs, cpu_evaluator.mjs and cpu_eval_worker.mjs
 - the networks (the .model-float16.bin files) and their graphs (the .onnx files)
 `;
-const termsLock = (): Lock => ({ artifacts: [
+const termsLock = (): CheckedLock => ({ artifacts: [
   ...hedgeSchool().artifacts,
   { id: "cpulib", kind: "cpu-evaluator-library", source: from("cpu_evaluator.mjs"), sha256: "c1", bytes: 1 },
   { id: "cpuworker", kind: "cpu-evaluator-library", source: from("cpu_eval_worker.mjs"), sha256: "c2", bytes: 1 },

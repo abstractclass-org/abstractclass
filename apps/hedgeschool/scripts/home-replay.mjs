@@ -10,7 +10,7 @@
 // writes src/lib/home/replay.json (the scenes, loaded after the page shows) and src/lib/home/still.json (the first
 // frame, in the page itself).
 import { readFileSync, writeFileSync } from "node:fs";
-import { nodeEngine } from "@abstractclass/engine/node-engine.mjs";
+import { assertLockEngine, nodeEngine } from "@abstractclass/engine/node-engine.mjs";
 import { boardPosition } from "../src/lib/engine/position.ts";
 import { parseEdge } from "../src/lib/engine/notation.ts";
 import { parseRecord } from "../src/lib/game/record.ts";
@@ -21,6 +21,7 @@ import { LABEL_TEXT, enclosure, shownCandidates } from "../src/lib/review/enclos
 
 const files = process.argv.slice(2);
 if (!files.length) throw new Error("usage: node scripts/home-replay.mjs REVIEW.json [REVIEW.json ...]");
+assertLockEngine(".");
 const { call } = await nodeEngine(".");
 
 const round = x => Math.round(x * 1000) / 1000;

@@ -19,7 +19,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fileOf } from "@abstractclass/engine/client.ts";
-import { hasEngine, nodeEngine, nodePracticeBot, readManifest } from "@abstractclass/engine/node-engine.mjs";
+import { assertLockEngine, nodeEngine, nodePracticeBot, readManifest } from "@abstractclass/engine/node-engine.mjs";
 import { gtpAnswer, gtpColor, settingsCommands } from "@abstractclass/practice/practice.ts";
 import { turnFromCount } from "@abstractclass/analysis/turns.ts";
 import { writeRecord } from "@abstractclass/record/record.ts";
@@ -33,7 +33,7 @@ const OUT = resolve(option("out", join(app, "src", "lib", "review", "fixtures", 
 const OPENING = option("opening", "").split(" ").filter(Boolean), MOVES = Number(option("moves", "Infinity"));
 const HALFLIFE = 19; // the practice's (src/lib/practice/stampduty.ts)
 
-if (!hasEngine(app)) throw new Error("no engine in static/engine: run `npm run engine` first");
+assertLockEngine(app);
 const manifest = readManifest(app);
 const network = fileOf(manifest, "model");
 if (!network) throw new Error("static/engine/manifest.json has no model");

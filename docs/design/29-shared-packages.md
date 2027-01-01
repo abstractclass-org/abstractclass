@@ -778,12 +778,17 @@ edit in the same commit), so their changes still apply.
   in Node for the sites' engine tests, which answer as a rules worker does. `ownWorker.ts`: a check in a rules worker of
   its own, which ends after it on every path. `startCheck.ts`: a set-up start's check, with each site's own call of
   describe and its own words for a refusal. Each site keeps its wrapper of the rules (`rulesBy`), since the two sites
-  that have one ask different queries. `engineLock.ts`: whether a lock ships the engine on the GPU (`shipsGpu`). The
+  that have one ask different queries. `engineLock.ts`: the type of `engine.lock.json` (`Lock`),
+  and a lock's entry as the manifest has it (`manifestEntry`). The engine step writes that entry, and the comparison of
+  an engine with the lock reads it. It also says whether a lock ships the engine on the GPU (`shipsGpu`). The
   engine step stores ONNX Runtime's files by it, and the Notices page of the site package names ONNX Runtime by it, so
   the module imports nothing of Node.
   `testing/engineTests.ts`: the one rule of the engine tests of every site. `engineTests` gives a test file
   its `test`. Each such test fails where the engine's files are missing, or are not the ones that the site's
   `engine.lock.json` names. Its message gives the command that fetches them. With `SKIP_ENGINE_TESTS=1`, it skips.
+  The comparison is in `node-engine.mjs` (`lockFault`). A script whose result must come from the site's own engine calls
+  `assertLockEngine` there, which refuses another engine with the same words. A measuring script does not call it, so it
+  can run on another engine.
   `protocol.ts`: the words for a start that no game reaches (`unreached`), and the protocol that each site's code is
   written for (Hedge School 0.6.x, Cyanotype 0.8.x with the root's views and the position check), from the site's
   `engine.lock.json` and its manifest.

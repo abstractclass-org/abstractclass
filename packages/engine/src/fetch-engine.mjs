@@ -37,7 +37,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from "node
 import { findPackageJSON } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { downloadRetrying } from "./download.ts";
-import { shipsGpu } from "./engineLock.ts";
+import { manifestEntry, shipsGpu } from "./engineLock.ts";
 import { PROTOCOL, speaksProtocol } from "./protocol.ts";
 import { enginesCheckout, nodeEngine } from "./node-engine.mjs";
 import { checkPracticeModules, checkThreadedBot } from "./practice-check.ts";
@@ -149,15 +149,7 @@ export async function fetchEngine({ maxKomi, words }) {
     // A file that imports another by a relative path (the engine's JavaScript libraries) shares its folder (`dir`).
     const stored = store(artifact.dir ?? artifact.id, artifact.file, bytes, artifact.kind === "graph");
     if (stored.parts) console.log(`  stored as ${stored.parts.length} gzip part(s) of ${bytes.length} bytes`);
-    manifest.artifacts.push({
-      id: artifact.id, kind: artifact.kind, interface: artifact.interface ?? null, ...stored,
-      sha256: artifact.sha256, bytes: artifact.bytes, released: Boolean(artifact.source.release),
-      ...(artifact.displayName ? { displayName: artifact.displayName } : {}),
-      ...(artifact.graphOf ? { graphOf: artifact.graphOf } : {}),
-      ...(artifact.search ? { search: artifact.search } : {}),
-      ...(artifact.sameSearchAs ? { sameSearchAs: artifact.sameSearchAs } : {}),
-      ...(artifact.maxThreads ? { maxThreads: artifact.maxThreads } : {}),
-    });
+    manifest.artifacts.push({ ...manifestEntry(artifact), ...stored, released: Boolean(artifact.source.release) });
   }
 
   // The names of the code files in the lock's terms (lock-check.ts, checkTermsNameCode). A stop here leaves no

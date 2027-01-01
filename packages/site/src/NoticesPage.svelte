@@ -18,7 +18,7 @@
   import PageMeta from "./PageMeta.svelte";
   import LibraryNotices from "./LibraryNotices.svelte";
   import { PROSE } from "./prose.ts";
-  import { shipsGpu, type Lock } from "@abstractclass/engine/engineLock.ts";
+  import { shipsGpu, type PageLock } from "@abstractclass/engine/engineLock.ts";
 
   let { site, copyright, engine, lock, draws = false, sounds, libraries }: {
     /** The site's name. */
@@ -29,7 +29,7 @@
     engine: string;
     /** The site's engine.lock.json: its release's terms and notices, and its repository. None while the site ships no
      *  engine. */
-    lock?: Lock;
+    lock?: PageLock;
     /** Whether the game has draws: then the engine's outputs hold draw chances, as its release's LICENSE.txt lists them
      *  (Tak's). */
     draws?: boolean;
@@ -41,7 +41,7 @@
 
   /** The address of the lock's file of this kind, which the site serves beside the modules, by fetch-engine.mjs's rule.
    *  A lock with no such file stops the build: the site would ship the engine without its terms or its notices. */
-  const shipped = (lock: Lock, kind: "terms" | "notices") => {
+  const shipped = (lock: PageLock, kind: "terms" | "notices") => {
     const a = lock.artifacts.find(x => x.kind === kind);
     if (!a) throw new Error(`engine.lock.json names no "${kind}" artifact: the site must ship the engine's ${kind}`);
     return `/engine/${a.dir ?? a.id}/${a.file}`;

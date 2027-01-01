@@ -7,16 +7,16 @@
 //   npm run engine && node scripts/board-fixtures.mjs     writes src/lib/board/fixtures.json
 //
 // The build is the one that the site's engine.lock.json pins, which `npm run engine` puts in static/engine with its
-// SHA-256 checked (@abstractclass/engine's fetch-engine.mjs). Its files are not in this repository: the build and the
-// tests read the stored data file, and the test that runs the engine again and compares
-// (src/lib/board/fixtures.engine.test.ts) fails without them.
+// SHA-256 checked (@abstractclass/engine's fetch-engine.mjs): the script refuses another. Its files are
+// not in this repository: the build and the tests read the stored data file, and the test that runs the engine again
+// and compares (src/lib/board/fixtures.engine.test.ts) fails without them.
 //
 // The module runs on the CPU in Node, through the engine's own library, as both sites' checks run their modules
 // (@abstractclass/engine/node-engine.mjs). describe and describe_game need no network.
 import { writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { hasEngine, nodeEngine } from "@abstractclass/engine/node-engine.mjs";
+import { assertLockEngine, nodeEngine } from "@abstractclass/engine/node-engine.mjs";
 
 /** The site's folder. */
 export const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -121,7 +121,7 @@ export function dataText(engine, fixtures) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (!hasEngine(app)) throw new Error("no engine in static/engine: run `npm run engine` first");
+  assertLockEngine(app);
   const { engine, call } = await blueprintsEngine();
   const fixtures = describeGames(call);
   writeFileSync(DATA_FILE, dataText(engine, fixtures));

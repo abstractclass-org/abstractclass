@@ -6,7 +6,7 @@
 // (a mistake's quality label, and two digits of loss in the lead): an even game's cells, with losses of 0 or 1, were narrower, and
 // the layout test missed a move list cut by 6 pixels. The analysis module analyzes each position, and the positions that
 // confirm a Great (GameAnalysis.data), on several threads. It reads the engine from static/engine (`npm run engine`
-// first).
+// first), and refuses one that is not engine.lock.json's.
 //
 // The book's games (design 32, item 4) come the same way, with options: the game's first edges are given, then the bot
 // plays on, and the game stops after a number of edges. Each meets the test book (tests/fixtures/test-book) in its own
@@ -51,7 +51,7 @@ if (!isMainThread) {
     parentPort.postMessage({ moves, reply });
   }
 } else {
-  const { nodeEngine, nodePracticeBot } = await import("@abstractclass/engine/node-engine.mjs");
+  const { assertLockEngine, nodeEngine, nodePracticeBot } = await import("@abstractclass/engine/node-engine.mjs");
   const { gtpText } = await import("@abstractclass/engine/gtp.ts");
   const { toAnalysis: analysisOf } = await import("@abstractclass/analysis/reply.ts");
   const { analysisKey } = await import("@abstractclass/analysis/cache.ts");
@@ -60,6 +60,7 @@ if (!isMainThread) {
   const toAnalysis = reply => analysisOf(enclosure, reply);
   const first = process.argv[2], threads = first && !first.startsWith("--") ? Number(first)
     : Math.max(1, Math.min(12, availableParallelism() - 2));
+  assertLockEngine(root);
   const { manifest, module, call } = await nodeEngine(root);
   const version = call({ id: "v", action: "query_version" });
   const model = manifest.artifacts.find(a => a.kind === "model" && a.id === NETWORK);
