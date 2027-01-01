@@ -162,6 +162,13 @@ for (const { name, at, skip, engine } of ENGINE_SITES) {
       await field.press("Enter");
       await expect.poll(() => page.evaluate(() => Object.values(localStorage))).toContain(start);
       await expect(line, "the line after the next change").toBeVisible();
+      // The line is on the engine, so it stays also beside the reason of a text that does not read
+      await field.fill("not a position");
+      await field.press("Enter");
+      await expect(page.getByText("This is not a position that the editor can set up")).toBeVisible();
+      await expect(line, "the line beside the reason").toBeVisible();
+      await field.fill(start);
+      await field.press("Enter");
       // The way out: the page loaded again has the position, and its engine reads it
       await page.reload();
       await expect(reached).toBeVisible({ timeout: 120_000 });

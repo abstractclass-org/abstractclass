@@ -18130,6 +18130,9 @@ item 10.
 - **The line about a click on the board** (such as "Click a cell in a hand first.") stands above the buttons. A text
   that read took it away, so in a press the buttons moved up. Now the line goes with the first letter that the player
   types or pastes in the panel, before any press. The field then moves up once, while the player types.
+- **The reason stands alone.** The page now stays, so the player read two lines together: the reason, and under it "A
+  game can reach this position.", which was about the position before. Now the engine's answer goes while the text does
+  not read. The lines on the engine itself stay.
 - **The reason is a whole sentence on each site.** Hedge School and Cyanotype showed the reader's words as they are: "a
   position has five fields: …", with a small first letter and no full stop. Now they have Mistak's sentence, "This is
   not a position that the editor can set up: ….". The readers' words did not change, as the Import dialog shows them
@@ -18152,6 +18155,10 @@ item 10.
   - In Chromium 153 a right click ends with no click, and a finger that moves off ends with `pointercancel`. So the room
     also goes half a second after the pointer's up. It does not go at the up itself: a finger's click is an event of its
     own, which comes after the up.
+  - Hedge School keeps the engine's lines until the next answer. After a finger's press the answer came 14 ms after the
+    click, so a new position moved nothing in time. A text that does not read takes the lines away at once: with the
+    room let go at the up, Analyze moved 60 px down before the click, and the press was lost. So Hedge School's case
+    for a finger types such a text.
   - Cyanotype builds its board again for a new position, and the browser scrolled the page to follow the board's hexes
     (scroll anchoring). Analyze moved 57 px in a window of 1280 by 720 px. Now the board takes no part in it.
   - On a phone 390 px wide, "1 move left in the turn" stood beside Cyanotype's count, and "2 moves left in the turn"

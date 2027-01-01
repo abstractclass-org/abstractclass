@@ -108,8 +108,8 @@ test.describe("Cyanotype", () => {
     const reason = page.getByRole("alert");
     await expect(reason).toHaveText(/: a position has seven fields/, { timeout: 120_000 });
     // The engine loads after the page has read the text, and reads the position that the address brought: the text
-    // and its reason stay
-    await expect(status(page)).toHaveText("A game can reach this position.", { timeout: 120_000 });
+    // and its reason stay. The engine's line goes at its answer, and nothing stands there for the other position
+    await expect(status(page)).toHaveCount(0, { timeout: 120_000 });
     await expect(page.getByLabel("Moves played")).toHaveValue("10");
     await expect(positionField(page)).toHaveValue("not a position");
     await expect(reason).toHaveText(/: a position has seven fields/);
@@ -132,11 +132,16 @@ test.describe("Mistak", () => {
     await field(page).fill(text);
     await field(page).press("Enter");
     release();
-    // The engine has read the board's position by then: its arrival leaves the field as it is
-    await expect(status(page)).toHaveText("A game can reach this position.", { timeout: 120_000 });
+    // The engine has read the board's position by then: its arrival leaves the field as it is. Beside a reason, its
+    // line goes at its answer, and nothing stands there for the board's position
+    const problem = page.locator("main").getByRole("alert");
+    if (reason) {
+      await expect(problem).toBeVisible({ timeout: 120_000 });
+      await expect(status(page)).toHaveCount(0, { timeout: 120_000 });
+    } else await expect(status(page)).toHaveText("A game can reach this position.", { timeout: 120_000 });
     await expect(field(page)).toHaveValue(shows);
     expect(await selectedText(page), "the text selected after the typing").toBe("");
-    await expect(page.locator("main").getByRole("alert")).toHaveCount(reason);
+    await expect(problem).toHaveCount(reason);
     expect(await page.evaluate(k => localStorage.getItem(k), MISTAK_EDITOR_KEY)).toBe(keeps);
   });
 

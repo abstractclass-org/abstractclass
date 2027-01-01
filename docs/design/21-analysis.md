@@ -310,6 +310,10 @@ engine does by itself.
       have the same order (`packages/review/src/EditorPosition.svelte`).
     - **The reason is one sentence on the three sites:** "This is not a position that the editor can set up: …." Each
       site's reader gives the words after the colon. The sentence is in `packages/review/src/editor.svelte.ts`.
+    - **While the field's text does not read, the page does not judge a position.** The engine's answer is for the
+      position that read before. Under the reason, "A game can reach this position." would seem to be about the text.
+      So the engine's answer goes, be it good or bad. It comes back when the text reads again or the position changes.
+      A line on the engine itself stays ("The engine reads the position…", or that the engine failed).
     - **The line that says why a click on the board did nothing** stands above the buttons, under the tools. It goes
       when the player types in a field of the panel. So it does not go in a press on a button, where it would move the
       buttons up from under the pointer. The editors of Cyanotype and Mistak do the same.

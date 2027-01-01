@@ -5,9 +5,10 @@
 // text again gives a new line, and so does a second text in the board editor's field that fails for the same reason.
 // That line is the field's description, and it moves no button of the editor, so the first click on a button counts.
 // Analyze with such a text keeps the player on the editor, in the field. A press on Analyze before the engine has
-// judged the position opens the board at its answer. A line about a click on the board, above the buttons, goes as the
-// player types: no press meets it. The Import dialog's line is in import-dialog-problem.spec.ts. Cyanotype's cases skip
-// when CYANOTYPE_BASE_URL gives no preview, and Mistak's when MISTAK_BASE_URL gives none. Run:
+// judged the position opens the board at its answer. While a text does not read, no line judges the position before
+// it. A line about a click on the board, above the buttons, goes as the player types: no press meets it. The Import
+// dialog's line is in import-dialog-problem.spec.ts. Cyanotype's cases skip when CYANOTYPE_BASE_URL gives no preview,
+// and Mistak's when MISTAK_BASE_URL gives none. Run:
 // npx playwright test tests/review-error-lines.spec.ts --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and
 // MISTAK_BASE_URL.
 import { readFileSync } from "node:fs";
@@ -45,6 +46,10 @@ const REASON: Record<(typeof SITES)[number]["name"], string> = {
   "Cyanotype": "a position has seven fields: Blue's cells, Red's cells, Blue's hand, Red's hand, the mover, the scores and the moves played",
   "Mistak": "a position must look like x5/x5/x5/x5/x5 1 1",
 };
+/** What the engine says of a position: a game reaches it, no game does, or the engine refuses it. */
+const verdict = (page: Page) =>
+  page.getByRole("status").filter({ hasText: /A game can reach|No game reaches|cannot read this position/ });
+
 /** Clicks on each site's board that do nothing, and leave a line under the tools that says why. */
 const HINT: Record<(typeof SITES)[number]["name"], (page: Page, field: Locator) => Promise<void>> = {
   "Hedge School": async (page, field) => {
@@ -205,6 +210,49 @@ for (const site of SITES) {
         .toHaveText(`This is not a position that the editor can set up: ${REASON[site.name]}.`);
     });
 
+    // The engine's verdict is of the position that read before. Under the reason, it would seem to be of the text.
+    test("the board editor: while a text does not read, no line judges the position before it", async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 720 }); // the page's end is in view: a shorter page moves it
+      const field = await openEditorPage(page, site.at("/editor")), line = page.locator("p[role=alert]");
+      const read = async (text: string) => { await field.fill(text); await field.press("Enter"); };
+      await read(TURNED_DOWN[site.name]);
+      await expect(turnedDown(page)).toBeVisible({ timeout: 60_000 });
+      await toEnd(page);
+      const { before, after } = await pressAfter(page, field, "not a position", button(page, "Analyze"), line);
+      expect(after).toEqual(before);
+      await expect(verdict(page), "in the press").toHaveCount(0);
+      await page.mouse.up();
+      await expect(field).toBeFocused();
+      await expect(verdict(page), "after it").toHaveCount(0);
+      await read(TURNED_DOWN[site.name]); // the same position, so the engine has nothing new to say
+      await expect(turnedDown(page), "the text reads again").toBeVisible();
+      await expect(line).toHaveCount(0);
+      await read("nor a position");
+      await expect(line).toBeVisible();
+      await expect(verdict(page)).toHaveCount(0);
+      await button(page, "Standard start").click();
+      await expect(verdict(page), "another position").toBeVisible({ timeout: 60_000 });
+      await expect(line).toHaveCount(0);
+    });
+
+    test("the board editor: a text that does not read leaves the line that the engine reads the position", async ({ page }) => {
+      test.skip(site.name === "Hedge School", "Hedge School's editor has no such line");
+      await canHold(page);
+      const field = await openEditorPage(page, site.at("/editor")), reading = page.getByText("The engine reads the position…");
+      await expect(verdict(page)).toBeVisible({ timeout: 60_000 });
+      await hold(page);
+      await field.fill(OTHER[site.name]);
+      await field.press("Enter");
+      await expect(reading).toBeVisible();
+      await field.fill("not a position");
+      await field.press("Enter");
+      await expect(page.locator("p[role=alert]")).toBeVisible();
+      await expect(reading, "beside the reason").toBeVisible();
+      await letGo(page, 1);
+      await expect(reading).toHaveCount(0);
+      await expect(verdict(page)).toHaveCount(0);
+    });
+
     test("the board editor: a wrong text, then Analyze by the keyboard leads to the field", async ({ page }) => {
       const field = await openEditorPage(page, site.at("/editor")), analyze = button(page, "Analyze");
       await expect(analyze).toBeEnabled({ timeout: 60_000 });
@@ -244,9 +292,13 @@ for (const site of SITES) {
       await Promise.all([opensWith(page, OTHER[site.name]), page.mouse.up()]);
     });
 
-    // Chromium sends the finger's click after the up, as an event of its own: a page that lets its lines go at the up
-    // moves the button before the click
-    test("the board editor: a position turned down, then a finger's press on Analyze for a new one opens it", async ({ page }) => {
+    // Chromium sends the finger's click after the up, as an event of its own, and the page reads the text between the
+    // two: a page that lets its lines go at the up moves the button before the click. Cyanotype and Mistak take the
+    // engine's lines away for each new text. Hedge School keeps them until the engine's answer, which came 14 ms after
+    // the click (Chromium 153), so a new position moves nothing there in time. A text that does not read does.
+    const wrong = site.name === "Hedge School", next = wrong ? "not a position" : OTHER[site.name];
+    test(`the board editor: a position turned down, then a finger's press on Analyze for a ${
+      wrong ? "wrong one leads to the field" : "new one opens it"}`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 720 });
       const finger = await page.context().newCDPSession(page);
       await finger.send("Emulation.setTouchEmulationEnabled", { enabled: true }); // before the page: it changes the layout
@@ -255,12 +307,16 @@ for (const site of SITES) {
       await field.press("Enter");
       await expect(turnedDown(page)).toBeVisible({ timeout: 60_000 });
       await toEnd(page);
-      await field.fill(OTHER[site.name]);
+      await field.fill(next);
       await analyze.hover(); // in view, and under no other box
       const { x, y, width, height } = (await analyze.boundingBox())!;
       await finger.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x + width / 2, y: y + height / 2 }] });
       await page.waitForTimeout(100); // a player's press
-      await Promise.all([opensWith(page, OTHER[site.name]), finger.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })]);
+      const up = () => finger.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      if (!wrong) return void await Promise.all([opensWith(page, next), up()]);
+      await up();
+      await expect(page.locator("p[role=alert]")).toBeVisible();
+      await expect(field, "the finger's click").toBeFocused();
     });
 
     test("the board editor: a press that ends with no click leaves no empty room under the buttons", async ({ page }) => {

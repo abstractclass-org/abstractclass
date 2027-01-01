@@ -74,5 +74,8 @@
     {/if}
   {/key}
 
-  <PositionCheckStatus {...status} failure={editor.broken ? engineLine("error", engine) : ""} children={reached} />
+  <!-- While a text does not read, no line judges the position that read before it: the player would take the words for
+       the text's. The lines on the engine itself stay. -->
+  <PositionCheckStatus {...status} {...(editor.fieldError ? { refused: "", check: null } : {})}
+    failure={editor.broken ? engineLine("error", engine) : ""} children={reached} />
 </div>
