@@ -196,11 +196,28 @@ test("no game that the page can give: the bookmarklet says why, and opens nothin
     assert.match(alerts[0], message);
   };
   says({ data: null, rows: null }, /^Mistak: this page shows no game that Mistak can read\..* https:\/\/mistak\.example\/tools\.$/);
-  says({ data: null, rows: null, path: "/games/123" }, /^Mistak: this page is a game from the history of playtak\.com\./);
+  // A number in the address that is none of playtak's: a page with no game.
+  for (const path of ["/games", "/games/", "/games/0", "/games/0123/view", "/games/12345678901", "/games/abc/view", "/games/12a", "/game/123"])
+    says({ data: null, rows: null, path }, /^Mistak: this page shows no game that Mistak can read\./);
   says({ data: FINISHED.data, rows: [] }, /^Mistak: this game has no moves yet\./);
   // A game from a set-up start: the page keeps no position, only the cell "load", or the first move's number.
-  says({ data: FINISHED.data, rows: [["1.", "--", "load"], ["2.", "a1", ""]] }, /^Mistak: this game starts from a set-up position\./);
-  says({ data: { ...FINISHED.data, move_start: 3 }, rows: FINISHED.rows }, /set-up position.*https:\/\/mistak\.example\/review\.$/);
+  says({ data: FINISHED.data, rows: [["1.", "--", "load"], ["2.", "a1", ""]] }, /^Mistak: this game has a set-up start\. The page does not keep the position of that start, /);
+  says({ data: { ...FINISHED.data, move_start: 3 }, rows: FINISHED.rows }, /set-up start.*https:\/\/mistak\.example\/review\.$/);
+});
+
+test("a game's own address in playtak's history: the tool sends its number alone, and the page's board goes before it", () => {
+  for (const path of ["/games/123", "/games/123/", "/games/123/view", "/games/123/playtakviewer"]) {
+    const read = sent({ data: null, rows: null, path });
+    assert.deepEqual([read.tool, read.version, read.site, read.id, read.record, read.at, read.link],
+                     ["bookmarklet", "1", "playtak.com", "123", "", null, false], path);
+  }
+  for (const id of ["1", "1234567890"]) {
+    assert.ok(GAME_ID.test(id));
+    assert.equal(sent({ data: null, rows: null, path: `/games/${id}/view` }).id, id);
+  }
+  // No page of playtak's has both. The board is what the player sees.
+  const board = sent({ ...FINISHED, path: "/games/123" });
+  assert.deepEqual([board.id, parseRecord(board.record).moves.length], [null, 11]);
 });
 
 // playtak's list of past games: its columns, in the page's order, and a row's texts. The game and its players are made
@@ -257,8 +274,9 @@ test("a list with hidden columns: the Review cell takes the button without the I
 });
 
 test("another page, or a table with other columns, gets no button", () => {
-  assert.equal(listed([{}], { path: "/games" }).length, 1);
-  for (const path of ["/", "/games/123", "/games/123/playtakviewer", "/ratings"]) assert.deepEqual(listed([{}], { path }), [], path);
+  // The list shows under a game's own address too: with the game's PTN over it (/view), or beside its download.
+  for (const path of ["/games", "/games/123", "/games/123/", "/games/123/view", "/games/123/view/"]) assert.equal(listed([{}], { path }).length, 1, path);
+  for (const path of ["/", "/games/0/view", "/games/12345678901", "/games/abc", "/games/123/playtakviewer", "/games/123/ninjaviewer", "/ratings", "/games/view"]) assert.deepEqual(listed([{}], { path }), [], path);
   assert.deepEqual(listed([{}], { heads: ["Game", "Players"] }), []);
   // A head with another text, such as a sort's arrow or another language, is no hidden column: the row of a game that
   // Mistak refuses would get a button.

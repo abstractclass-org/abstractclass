@@ -18,6 +18,9 @@
 // A row's cells are in the order of the head's cells, and a column that the player hides leaves both. The next page and
 // a filter write other games into the same rows and cells. The ID cell stays at the left end of the box when the table
 // scrolls sideways. The Review cell links to /games/<number>/playtakviewer.
+// Two addresses of one past game show that list too: /games/<number>, which downloads the game's PTN, and
+// /games/<number>/view, with the PTN in a dialog over the list. A filter and another page of the list keep the number in
+// the address. /games/<number>/playtakviewer and /ninjaviewer leave at once for the viewer.
 import type { HistoryRow } from "@abstractclass/import/pageCode.ts";
 
 /** A game on playtak's page, as the tools read it. Each value is text, as the record writes it: "" for none. */
@@ -32,9 +35,8 @@ export interface PlaytakGame {
 }
 
 /** Why the page gives no game: "none", the page holds no game of playtak's board; "empty", the game has no move yet;
- *  "start", the game has a set-up start, whose position the page does not keep; "history", the page is a game of
- *  playtak's history, which Mistak takes by its address. */
-export type PlaytakMissing = "none" | "empty" | "start" | "history";
+ *  "start", the game has a set-up start, whose position the page does not keep. */
+export type PlaytakMissing = "none" | "empty" | "start";
 
 // The page's own game, a `let` of its scripts (above).
 declare const gameData: unknown;
@@ -46,7 +48,7 @@ export function findPlaytakGame(): PlaytakGame | PlaytakMissing {
   const RESULTS = ["R-0", "0-R", "F-0", "0-F", "1-0", "0-1", "1/2-1/2", "0-0"];
   const data = (typeof gameData === "object" && gameData !== null ? gameData : null) as Data | null;
   const list = document.querySelector("#moveslist");
-  if (!data || !list) return /^\/games\/\d+/.test(location.pathname) ? "history" : "none";
+  if (!data || !list) return "none";
   if (Number(data.move_start) > 0) return "start";
   const moves: string[] = [];
   for (const row of Array.from(list.querySelectorAll("tr"))) {
@@ -76,6 +78,12 @@ export function findPlaytakGame(): PlaytakGame | PlaytakMissing {
   };
 }
 
+/** The number of the past game that the page's address names, or "". These are the addresses that the Review tab takes
+ *  as a link (ways.ts), which this code cannot import: tools.test.ts holds the number's form and GAME_ID together. */
+export function addressGame(): string {
+  return /^\/games\/([1-9]\d{0,9})(\/|$)/.exec(location.pathname)?.[1] ?? "";
+}
+
 /** The game's record in PTN: the tags in playtak's order, a line for each number, and the result after the last move,
  *  as Mistak writes a record (src/lib/game/record.ts, writeRecord). A tag's value holds no `"`: PTN has no escapes, so
  *  it is written as two `'`, as ptn.ninja writes it. The record has no Opening tag for the swap opening, as playtak's
@@ -100,8 +108,7 @@ export function explain(why: PlaytakMissing, click: string, origin: string): str
   return "Mistak: " + (why === "none"
     ? `this page shows no game that Mistak can read. Open a game on playtak.com: a game that you play or watch, or a game that you load. Then click ${click} again. If a game shows and you see this message again, playtak.com possibly changed its page. The newest bookmarklet and userscript are on ${origin}/tools.`
     : why === "empty" ? `this game has no moves yet. Wait for the first move. Then click ${click} again.`
-    : why === "start" ? `this game starts from a set-up position. The page does not keep that position, so Mistak cannot read the game from the page. Paste the PTN or the link that loaded the game in the Review tab: ${origin}/review.`
-    : `this page is a game from the history of playtak.com. Copy the address of this page. Paste it in the Review tab: ${origin}/review.`);
+    : `this game has a set-up start. The page does not keep the position of that start, so Mistak cannot read the game from the page. Paste the PTN or the link that loaded the game in the Review tab: ${origin}/review.`);
 }
 
 /** The games of playtak's list of past games that the page shows, for a button in the ID cell of each, or in the Review
@@ -117,7 +124,7 @@ export function explain(why: PlaytakMissing, click: string, origin: string): str
 export function playtakRows(): HistoryRow[] {
   const SIZES = ["5x5", "6x6"], RESULTS = ["R-0", "0-R", "F-0", "0-F", "1-0", "0-1", "1/2-1/2"];
   const COLUMNS = ["ID", "Size", "Rules", "Clock", "White", "Black", "Result", "Time UTC", "Type", "Notation", "Review"];
-  const table = /^\/games\/?$/.test(location.pathname) ? document.querySelector("table.q-table") : null;
+  const table = /^\/games(\/[1-9]\d{0,9}(\/view)?)?\/?$/.test(location.pathname) ? document.querySelector("table.q-table") : null;
   const text = (el: Element | null | undefined) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
   const heads = Array.from(table?.querySelector("thead tr")?.children ?? []).map(text);
   const rows: HistoryRow[] = [];

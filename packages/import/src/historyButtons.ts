@@ -87,7 +87,7 @@ export function waitForGame(d: HistoryData, page: AnyPageCode, by: GameTool, id:
     let now: Found | null = null;
     const left = where() !== here; // on to another view or game
     try { if (!left) now = page.read(page, by.tool, d.click, by.origin); } catch { /* as a page with no game */ }
-    const come = now && !("say" in now) && !now.empty && now.id === id ? now : null;
+    const come = now && "record" in now && !now.empty && now.id === id ? now : null;
     const last = now && "say" in now && now.last ? now.say : "";
     if (!left && !come && !last && Date.now() <= until) return;
     clearInterval(wait);

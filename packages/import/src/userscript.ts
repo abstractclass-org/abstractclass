@@ -127,6 +127,7 @@ function main(d: Data, page: AnyPageCode, talk: typeof notes, opener: typeof gam
   const open = opener(d.name, "userscript", d.origin, d.code, show, url => GM_openInTab(url, { active: true }));
   function review() {
     const found = page.read(page, "userscript", d.click, d.origin);
+    if ("fetch" in found) { open(found.fetch, ""); return; }
     if (!("say" in found)) { open(found.record, found.at); return; }
     const reload = found.reload;
     if (reload) sessionStorage.setItem(PENDING, `${reload.id} ${Date.now()}`);
@@ -155,7 +156,7 @@ function main(d: Data, page: AnyPageCode, talk: typeof notes, opener: typeof gam
       return;
     }
     const found = page.read(page, "userscript", d.click, d.origin);
-    if (!("say" in found) && !found.empty && found.id === id) {
+    if ("record" in found && !found.empty && found.id === id) {
       sessionStorage.removeItem(PENDING);
       open(found.record, "");
     }

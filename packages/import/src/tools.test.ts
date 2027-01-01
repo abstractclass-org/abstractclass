@@ -12,8 +12,9 @@ import { hostTag, userscriptHeader, userscriptSource, type UserscriptSite } from
 
 const ORIGIN = "https://words.example";
 
-/** The test site's game, as its page holds it: the moves, an id, and whether the page lacks them. */
-type WordGame = { id: string; moves: string[]; partial?: boolean };
+/** The test site's game, as its page holds it: the moves, an id, whether the page lacks them, and whether the page
+ *  names a game by its id alone, which the import page fetches. */
+type WordGame = { id: string; moves: string[]; partial?: boolean; fetched?: boolean };
 
 function findWords(): WordGame | null {
   const el = document.querySelector("[data-moves]") as (Element & { game?: WordGame }) | null;
@@ -28,6 +29,7 @@ const PAGE = { findWords, wordsRecord };
 function read(page: typeof PAGE, tool: Tool, click: string, origin: string): Found {
   const game = page.findWords();
   if (!game) return { say: `Words: no game here. Click ${click} on a game. The tools are on ${origin}/tools.` };
+  if (game.fetched) return { fetch: { word: game.id } };
   if (game.partial) return { say: `Words (${tool}): the page reloads.`, reload: { url: location.href + "?full", id: game.id } };
   return { id: game.id, record: () => page.wordsRecord(game), at: String(game.moves.length) };
 }
@@ -114,6 +116,28 @@ test("the bookmarklet opens the import page with the tool, its version, the site
   assert.deepEqual(Object.fromEntries(sent), { tool: "bookmarklet", v: String(BOOKMARK_VERSION), site: "play.example", at: "3", record: "ab cd ef" });
   // When the browser refuses the tab, this tab goes to the import page.
   assert.deepEqual(click({ id: "7", moves: ["ab"] }, false).loaded, [opened[0].replace("at=3&record=ab+cd+ef", "at=1&record=ab")]);
+});
+
+test("a game that the page names by its id alone: both tools open the import page with the id, and with no record", () => {
+  const game = { id: "7", moves: [], fetched: true };
+  const sentBy = (url: string) => (assert.ok(url.startsWith(`${ORIGIN}/import#`), url), Object.fromEntries(new URLSearchParams(new URL(url).hash.slice(1))));
+  const { alerts, opened, loaded } = click(game);
+  assert.deepEqual([alerts, loaded, opened.length], [[], [], 1]);
+  assert.deepEqual(sentBy(opened[0]), { tool: "bookmarklet", v: String(BOOKMARK_VERSION), site: "play.example", word: "7" });
+  assert.deepEqual(click(game, false).loaded, opened, "when the browser refuses the tab, this tab goes there");
+  // The userscript, from its entry in Tampermonkey's menu.
+  const tabs: string[] = [], menu: (() => void)[] = [];
+  const node = () => ({ style: {}, addEventListener() {}, append() {} });
+  const document = {
+    createElement: () => ({ ...node(), attachShadow() { return Object.assign(this, { shadowRoot: { querySelector: node } }).shadowRoot; } }),
+    querySelector: (selector: string) => (selector === "[data-moves]" ? { game } : null), body: node(),
+  };
+  new Function("document", "location", "sessionStorage", "GM_registerMenuCommand", "GM_openInTab", "setInterval",
+               userscriptSource(SITE, ORIGIN, "1", "abc"))(
+    document, { hostname: "play.example" }, { getItem: () => null }, (_name: string, run: () => void) => menu.push(run), (url: string) => tabs.push(url), () => 0);
+  assert.deepEqual([menu.length, tabs], [1, []]);
+  menu[0]();
+  assert.deepEqual(tabs.map(sentBy), [{ tool: "userscript", v: "abc", site: "play.example", word: "7" }]);
 });
 
 test("the bookmarklet says what the page code says, loads the address that it names, and says why a record fails", () => {

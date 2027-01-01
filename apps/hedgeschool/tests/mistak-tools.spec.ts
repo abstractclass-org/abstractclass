@@ -117,13 +117,8 @@ const MESSAGES: { name: string; change: (page: Page) => Promise<unknown>; messag
     change: page => page.evaluate(() => document.querySelector("#moveslist")!.remove()) },
   { name: "a game with no move yet", message: /^Mistak: this game has no moves yet\./,
     change: page => page.evaluate(() => document.querySelector("#moveslist")!.replaceChildren()) },
-  { name: "a game from a set-up position", message: /^Mistak: this game starts from a set-up position\./,
+  { name: "a game from a set-up start", message: /^Mistak: this game has a set-up start\. The page does not keep the position of that start, /,
     change: page => page.evaluate(() => (0, eval)("gameData.move_start = 3")) },
-  { name: "a game of playtak's history", message: /^Mistak: this page is a game from the history of playtak\.com\./,
-    change: page => page.evaluate(() => {
-      history.replaceState(null, "", "/games/123");
-      document.querySelector("#moveslist")!.remove();
-    }) },
   { name: "a reading's error", message: /^Mistak: a fault that the test makes$/,
     change: page => page.evaluate(() => {
       String.prototype.replaceAll = () => { throw new Error("a fault that the test makes"); };

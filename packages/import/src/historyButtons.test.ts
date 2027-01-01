@@ -4,6 +4,7 @@
 // keyboard are the browser's: apps/hedgeschool/tests/history-buttons.spec.ts. Run: npm test.
 import { beforeEach, mock, test } from "node:test";
 import assert from "node:assert/strict";
+import { bookmarkletScript } from "./bookmarklet.ts";
 import { historyText, type HistoryPart, type HistoryTool } from "./historyButtons.ts";
 import type { AnyPageCode, Found, HistoryRow } from "./pageCode.ts";
 import type { Tool } from "./importHash.ts";
@@ -163,7 +164,7 @@ function start(tool: Tool = "userscript", site = SITE) {
   const by: HistoryTool = {
     tool, origin: "https://words.example", v: "7",
     talk: `{ tell: text => did.push("the tab says " + text), waiting: () => { did.push("the tab waits"); return () => did.push("the tab ends"); } }`,
-    open: (record, at) => state.did.push(`opens ${record()} at "${at}"`),
+    open: (game, at) => state.did.push(`opens ${(game as () => string)()} at "${at}"`),
     tell: text => state.did.push(`says ${text}`),
     waiting: () => { state.did.push("waits"); return () => state.did.push("ends"); },
   };
@@ -552,4 +553,34 @@ test("a row that is no table's cell hears of neither: its button stands after it
 
 test("a site whose page code finds no rows carries none of this code", () => {
   assert.equal(historyText({ ...SITE, page: { read: code.read } }, "the Words button"), "null");
+});
+
+test("the bookmarklet on a list whose address names a game: the buttons come first, then the game in one new tab", () => {
+  const page = {
+    read: function (): Found { return state.game ? { fetch: { game: state.game.id } } : { say: "No game." }; },
+    rows: function (): HistoryRow[] {
+      return (state.list.children as unknown as HTMLElement[]).filter(el => el.localName === "a")
+        .map(el => ({ row: el, players: [el.title], fetch: { game: el.title } }));
+    },
+  };
+  /** One click of the bookmark: the new tabs, each with the list as it was when the tab opened. */
+  const click = () => {
+    const tabs: string[] = [];
+    Object.assign(globalThis.document, { currentScript: { src: "https://words.example/bookmarklet.js?bookmark=7" } });
+    Object.assign(globalThis.window, { open: (url: string) => (tabs.push(`${shown().join(" ")}: ${url}`), {}) });
+    new Function(bookmarkletScript({ ...SITE, page }))();
+    rest();
+    return tabs;
+  };
+  // No game in the address: the click is for the buttons, and the page code's message does not show.
+  assert.deepEqual([click(), shown()], [[], ["alder", "+", "cedar", "+"]]);
+  state.game = { id: "9", moves: 0 };
+  const opened = "alder + cedar +: https://words.example/import#tool=bookmarklet&v=7&site=play.example&game=9";
+  assert.deepEqual(click(), [opened], "a click while the buttons show");
+  state.list.children.filter(el => el.localName !== "a").forEach(el => el.remove());
+  state.root.attributes.clear();
+  Watch.all.clear();
+  assert.deepEqual([click(), shown()], [[opened], ["alder", "+", "cedar", "+"]], "the first click");
+  state.list.children.slice().forEach(el => el.remove());
+  assert.deepEqual(click(), [opened.replace("alder + cedar +", "")], "a list with no row yet");
 });

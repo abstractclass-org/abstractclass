@@ -9,7 +9,8 @@
 //    never sends to a server, and says which tool sent it and from which site (importHash.ts), so that the page can
 //    tell a player whose bookmark is an old one.
 // On a site's history list, a click puts a button beside each game instead, until the player leaves the page
-// (historyButtons.ts), when the page code finds the list's rows.
+// (historyButtons.ts), when the page code finds the list's rows. Where the page's address also names one game of the list
+// (pageCode.ts, `fetch`), the click does both.
 // It depends on the game sites' pages: a change there can break the page code, and then it says that it found no game.
 // The loader also depends on each game site sending no content security policy that blocks other sites' scripts.
 //
@@ -70,11 +71,14 @@ function grab(name: string, click: string, page: AnyPageCode, tell: typeof say, 
   const origin = src.origin, version = src.searchParams.get("bookmark") ?? "";
   // A slow load can end the click's right to open a tab: then this tab goes to the import page.
   const open = opener(name, "bookmarklet", origin, version, tell, url => { if (!window.open(url, "_blank")) location.assign(url); });
-  // On a history list, the click is for the buttons. A wait says nothing: the browser's own box would stop the page.
+  // On a history list, the click is for the buttons. They come before a game that the address names: its tab then takes
+  // the player away, or this tab goes to the import page. A wait says nothing: the browser's own box would stop the page.
   const waiting = () => () => {};
-  if (list?.run(list.data, page, { tool: "bookmarklet", origin, v: version, open, tell, waiting,
-                                   talk: `{ tell: ${tell}, waiting: ${waiting} }` })) return;
+  const listed = list?.run(list.data, page, { tool: "bookmarklet", origin, v: version, open, tell, waiting,
+                                   talk: `{ tell: ${tell}, waiting: ${waiting} }` });
   const found = page.read(page, "bookmarklet", click, origin);
+  if ("fetch" in found) { open(found.fetch, ""); return; }
+  if (listed) return;
   if ("say" in found) {
     tell(found.say);
     if (found.reload) location.assign(found.reload.url);

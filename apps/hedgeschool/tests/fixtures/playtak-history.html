@@ -7,7 +7,9 @@
      - the ID cell stays at the box's left end, over the cells that scroll under it;
      - the cells of a row are in the order of the head's, and a hidden column leaves both;
      - another page of the list, or a filter, writes its games into the same rows, cells and texts;
-     - a click on a row marks it.
+     - a click on a row marks it;
+     - at the address /games/<number>/view, a dialog with that game's PTN lies over the list until the player closes it.
+       Its PTN is made up, and it is the same for each number.
      It draws 15 games a page, where the real page draws 50 at first. -->
 <html lang="en">
 <head>
@@ -32,6 +34,11 @@
   .id-row { position: sticky !important; left: 0; z-index: 1; background-color: #fafafa !important; }
   tr.selected td { background: #e1f5fe; }
   .q-btn { width: 56px; height: 36px; border: 0; background: none; color: #03a9f4; font-size: 16px; }
+  .q-dialog { position: fixed; inset: 0; z-index: 6000; display: grid; place-items: center; }
+  .q-dialog__backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.4); }
+  .q-card { position: relative; width: 300px; background: #fff; border-radius: 4px; box-shadow: 0 2px 8px #0006; }
+  .q-card > div { display: flex; justify-content: space-between; padding: 16px; border-bottom: 1px solid #ddd; }
+  .q-card pre { max-height: 50vh; margin: 0; padding: 16px; overflow: auto; border-bottom: 1px solid #ddd; white-space: pre-line; font-family: monospace; }
 </style>
 </head>
 <body class="body--light">
@@ -147,6 +154,15 @@
     document.querySelector("#columns").append(el("label", {}, box, ` ${name} `));
   }
   draw();
+  const viewed = /^\/games\/([1-9]\d*)\/view$/.exec(location.pathname)?.[1];
+  if (viewed) {
+    const close = el("button", { type: "button", className: "q-btn", ariaLabel: "Close" }, "✕"), back = el("div", { className: "q-dialog__backdrop" });
+    const ptn = `[Site "PlayTak.com"]\n[Player1 "alder_test"]\n[Player2 "birch_test"]\n[Size "5"]\n[Result "R-0"]\n\n1. a5 e1\n2. c3 c4\n3. b3 R-0`;
+    const dialog = el("div", { className: "q-dialog" }, back, el("div", { className: "q-card" },
+      el("div", {}, `PTN ${viewed}`, close), el("pre", {}, ptn), el("div", {}, "COPY", el("span", {}, "DOWNLOAD"))));
+    for (const part of [close, back]) part.addEventListener("click", () => dialog.remove());
+    document.body.append(dialog);
+  }
 </script>
 </body>
 </html>

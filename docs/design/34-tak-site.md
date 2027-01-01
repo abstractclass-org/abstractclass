@@ -621,9 +621,8 @@ shared ones (`packages/import`). The site's own part is the reader of playtak's 
   - **The players** are the names in the page's first `.player1-name` and `.player2-name`.
   - **The record has no date.** The page knows only the day of the click, as its own export writes it.
 - **What the tool refuses,** with a message that tells the player what to do: a page with no game, a game with no move
-  yet, a game from a set-up start (the page keeps no TPS, only the word "load" in its move list: the player pastes
-  the PTN or the link that loaded the game in the Review tab), and a game of playtak's history (`/games/<number>`,
-  a page that the Review tab takes by its address).
+  yet, and a game from a set-up start (the page keeps no TPS, only the word "load" in its move list: the player pastes
+  the PTN or the link that loaded the game in the Review tab).
 - **The list of past games** (`https://playtak.com/games`) is another client, `playtak-games`. Its code is public and
   states no licence, so the work read it for the page's shape only. The tools put a button beside each finished game
   that Mistak takes (design 11, "Buttons in the history lists"). The userscript does so by itself, and the bookmarklet
@@ -648,6 +647,19 @@ shared ones (`packages/import`). The site's own part is the reader of playtak's 
     11 column heads. A head with another text can be a renamed column, which would look hidden, and a game that
     Mistak refuses would get a button. A click of the bookmarklet then gives the message of a page with no game. It
     gives the same message on a list that has not loaded its rows, and on one where no game gets a button.
+- **A past game's own address** shows the same list, in two forms. `/games/<number>/view` lays a dialog with the game's
+  PTN over the list, and `/games/<number>` downloads the PTN. (`/playtakviewer` and `/ninjaviewer` after the number
+  leave at once for the viewer.) On these two:
+  - **The list has its buttons,** as at `/games`. The dialog covers them until the player closes it.
+  - **A click of the bookmarklet also opens the address's game,** in a new tab, by its number, as a button of the list
+    does. The entry in Tampermonkey's menu opens it too. The userscript has no button of its own for it: the page has no
+    board, and its list already has the buttons.
+  - **The buttons come first,** then the tab. The new tab takes the player away from the list, and when the browser
+    blocks it, the list's own tab goes to the import page. The game opens also when no row of the list gets a button.
+  - **The address keeps its number** when the player filters the list or goes to another page of it. A click of the
+    bookmarklet then still opens the address's game.
+  - **A number that is none of playtak's** (0, more than 10 digits, or letters) is no game: the tools draw no button,
+    and a click gives the message of a page with no game.
 - **The bookmarklet's messages** show in the browser's own box, from a new frame's `alert`. playtak's page declares
   its own global `alert(type, msg)`, which takes the place of the browser's and shows a banner of the page: a message
   given to it is lost (design 11, "The bookmarklet's messages show in the browser's own box"). The userscript shows its

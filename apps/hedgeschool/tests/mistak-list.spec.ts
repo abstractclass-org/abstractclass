@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
-import { TOOLS, menuNames, servePage, toolCode, watchLogin, type ToolName } from "./userscript-page.ts";
+import { TOOLS, menuNames, openedTabs, servePage, toolCode, watchLogin, type ToolName } from "./userscript-page.ts";
 
 // The consent card of a build that stores practice games would cover the page (mistak-consent.ts).
 test.beforeEach(({ context }) => declineMistakGames(context));
@@ -28,14 +28,14 @@ const GAMES = JSON.parse(/<script type="application\/json" id="games">([^]*?)<\/
 const REFUSED = [999928, 999926, 999925, 999924, 999923];
 const label = (game: Game) => `Open in Mistak: ${game.white} vs ${game.black}`;
 
-/** Shows the list, and runs the tool there. Gives the addresses that the browser asked for, and `start`, which runs the
+/** Shows the list at its own address or at a past game's, and runs the tool there. Gives the addresses that the browser asked for, and `start`, which runs the
  *  tool again. */
-async function openList(page: Page, tool: ToolName) {
+async function openList(page: Page, tool: ToolName, address = LIST) {
   const run = await toolCode(page, SITE, tool, new URL(LIST).origin);
-  const asked = await servePage(page, OUTSIDE, LIST, html);
+  const asked = await servePage(page, OUTSIDE, address, html);
   await page.context().route("**/api/playtak/ptn/*", route => route.fulfill({ contentType: "text/plain",
     body: `[Site "PlayTak.com"]\n[Player1 "alder_test"]\n[Player2 "birch_test"]\n[Size "5"]\n[Komi "0"]\n[Result "R-0"]\n\n1. a5 e1\n2. c3 c4\n3. b3 R-0\n` }));
-  await page.goto(LIST);
+  await page.goto(address);
   const start = () => page.addScriptTag({ content: run });
   await start();
   return { asked, start };
@@ -196,6 +196,51 @@ test("playtak's list: on a phone's width the button moves with its row, and goes
   await page.locator(".q-table__middle").evaluate(box => { box.scrollTop = 50; });
   expect(await place(), "the head covers the button that scrolled under it").toEqual({ below: before.below, hit: "th" });
 });
+
+// The list under the address of one past game, which stands in no row of the list here. playtak shows the game's PTN over
+// the list at /view, and downloads it at the other address (the stand-in does not). The userscript has no button of its
+// own there, and its entry in Tampermonkey's menu does what the bookmarklet's click does.
+const PAST = 123456;
+const pressMenu = (page: Page) => page.evaluate(() => (window as unknown as { menu: [string, () => void][] }).menu[0][1]());
+for (const tool of TOOLS) for (const path of [`/games/${PAST}/view`, `/games/${PAST}`]) {
+  test(`playtak's list at ${path}, ${tool}: the list has its buttons, and a click of the tool opens the address's game in one tab`, async ({ page }) => {
+    const address = new URL(path, LIST).href, tabs: Page[] = [];
+    page.on("popup", tab => tabs.push(tab));
+    const { asked } = await openList(page, tool, address); // the bookmarklet's start is its click
+    await expect.poll(() => rows(page), "the buttons").toEqual(wanted(await shownGames(page)));
+    if (tool === "userscript") {
+      expect(await openedTabs(page), "no tab before a click").toEqual([]);
+      await expect(page.getByRole("button", { name: "Open this game in Mistak" }), "no button for the page's own game").toHaveCount(0);
+      await pressMenu(page);
+      const opened = await openedTabs(page);
+      expect(opened, "the menu entry's one tab").toHaveLength(1);
+      tabs.push(await page.context().newPage());
+      await tabs[0].goto(opened[0]);
+    }
+    await expect.poll(() => tabs.length, "one tab").toBe(1);
+    await showsGame(tabs[0], PAST, asked);
+    await expect(tabs[0].getByText("did not tell")).toHaveCount(0);
+    expect(asked.filter(url => OUTSIDE.test(url)), "the page alone").toEqual([address]);
+    // The dialog lies over the buttons. Once it is closed, each opens the game of its own row.
+    if (path.endsWith("/view")) await page.getByRole("button", { name: "Close" }).click();
+    await showsGame(await press(page, GAMES[1]), GAMES[1].id, asked);
+  });
+}
+
+for (const tool of TOOLS)
+  test(`playtak's list at an address whose number is none, ${tool}: the message of a page with no game, and no button`, async ({ page }) => {
+    const NONE = /^Mistak: this page shows no game that Mistak can read\./, said: string[] = [], tabs: Page[] = [];
+    page.on("popup", tab => tabs.push(tab));
+    page.on("dialog", dialog => { said.push(dialog.message()); void dialog.dismiss(); });
+    await openList(page, tool, "https://playtak.com/games/0/view");
+    if (tool === "userscript") {
+      await pressMenu(page);
+      await expect(page.getByRole("status")).toHaveText(NONE);
+      expect(await openedTabs(page)).toEqual([]);
+    } else await expect.poll(() => said, "the browser's own box").toEqual([expect.stringMatching(NONE)]);
+    expect(tabs).toEqual([]);
+    await expect(page.locator("mistak-history")).toHaveCount(0);
+  });
 
 test("playtak.com outside the list: the userscript adds no button, and its menu keeps the entry", async ({ page }) => {
   const run = await toolCode(page, SITE, "userscript", new URL(LIST).origin), address = "https://playtak.com/games/999930/playtakviewer";

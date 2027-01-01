@@ -6,20 +6,23 @@
 // which the tool's own code takes as its argument.
 import type { Tool } from "./importHash.ts";
 
-/** Opens a game on the import page: its record (Found), and the position that the page shows. */
-export type OpenGame = (record: () => string, at: string) => void;
+/** Opens a game on the import page: its record (Found) with the position that the page shows, or the id by which the
+ *  import page fetches it (RowFetch), which has no position. */
+export type OpenGame = (game: (() => string) | RowFetch["fetch"], at: string) => void;
 
 /** What a site's page code finds on a click:
  *  - a game: an `id` that names it, its record (`record`, which throws an Error whose message tells the player what is
  *    wrong), and the position that the page shows (`at`), as the game's moves before it, or "" when the page does not
  *    say. `empty`: the page holds no move of the game, because it has none, or because they have not come yet and the
  *    page does not say so. A tool that waits for a game that has moves then waits on;
+ *  - a game that the page names by its id alone, and that the import page fetches (RowFetch): playtak.com's address of a
+ *    past game;
  *  - else what to tell the player (`say`). When the page lacks the game's moves and another address of the game has
  *    them (`reload`: Hedge School's meaf.us watcher's view), the tool then loads that address, and the userscript opens
  *    the game once its moves come. `last`: the page will not get the game by itself, so a tool that waits for it stops
  *    and shows the message (strategyjam.org's page for a player who is not logged in). */
 export type Found = { id: string; record: () => string; at: string; empty?: boolean }
-  | { say: string; reload?: { url: string; id: string }; last?: boolean };
+  | RowFetch | { say: string; reload?: { url: string; id: string }; last?: boolean };
 
 /** A game in a site's history list, for a button beside it (historyButtons.ts), with the way to the game. */
 export type HistoryRow = RowParts & (RowPress | RowLink | RowFetch);
@@ -84,10 +87,10 @@ export const pageCodeText = <P extends PageCode<P>>(code: P) =>
  *  and `go` opens the import page's address. Self-contained: the tools carry its source. */
 export function gameOpener(name: string, tool: Tool, origin: string, v: string, tell: (text: string) => void,
                            go: (url: string) => void): OpenGame {
-  return (record, at) => {
-    let text: string;
-    try { text = record(); } catch (e) { tell(`${name}: ` + (e as Error).message); return; }
-    go(origin + "/import#" + new URLSearchParams({ tool, v, site: location.hostname, at, record: text }));
+  return (game, at) => {
+    let sent: Record<string, string>;
+    try { sent = typeof game === "function" ? { at, record: game() } : game; } catch (e) { tell(`${name}: ` + (e as Error).message); return; }
+    go(origin + "/import#" + new URLSearchParams({ tool, v, site: location.hostname, ...sent }));
   };
 }
 
