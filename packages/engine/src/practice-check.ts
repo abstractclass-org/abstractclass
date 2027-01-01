@@ -41,8 +41,6 @@ import type { Batch, CpuEvaluator, NetworkSizes, Outputs, PracticeLibrary } from
 import { nodeCpuEvaluator, nodePracticeBot } from "./node-engine.mjs";
 import { positionQuery } from "./protocol.ts";
 
-export type { Batch, Outputs };
-
 const MIN_PLAYOUTS_PER_THREAD = 8;
 
 /** What a game's bot and rules say in words of their own. A game gives only what differs from the defaults. */

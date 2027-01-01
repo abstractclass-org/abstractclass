@@ -2,7 +2,7 @@
 // sent GTP commands one at a time. botForms.ts chooses the form and gives the worker module (botFormsWorker.ts), which
 // calls serveBot.
 import { Stopped, WorkerChannel, WorkerFailed } from "@abstractclass/engine/channel.ts";
-import { checked, compile, modelOf, type ArtifactKind, type Manifest } from "@abstractclass/engine/client.ts";
+import { checked, compile, fileOf, modelOf, type Manifest } from "@abstractclass/engine/client.ts";
 import { sizesOption } from "@abstractclass/engine/library.ts";
 import { gtpAnswer } from "./practice.ts";
 import type { BotMode, BotRequest, ThreadedFiles } from "./botMessages.ts";
@@ -53,9 +53,8 @@ export class PracticeBot {
   /** Starts the bot with the network `network` and the seed `seed`. A threaded form takes its files (`threaded`). */
   async start(manifest: Manifest, network: string, seed: number, threaded?: ThreadedFiles): Promise<void> {
     const { mode, channel } = this.live();
-    const file = (kind: ArtifactKind) => manifest.artifacts.find(a => a.kind === kind);
-    const library = file("practice-library"), model = modelOf(manifest, network);
-    const module = file(mode === "single" ? "practice-module" : "practice-threaded-module");
+    const library = fileOf(manifest, "practice-library"), model = modelOf(manifest, network);
+    const module = fileOf(manifest, mode === "single" ? "practice-module" : "practice-threaded-module");
     if (!library || !model || !module) throw new Error("the manifest lacks the practice bot's files");
     if (mode !== "single" && !threaded) throw new Error(`the bot's ${mode} form lacks its files`);
     const [compiled, checkedModel] = await Promise.all([compile(module.url), checked(model)]);

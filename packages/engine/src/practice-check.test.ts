@@ -5,7 +5,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkBotsAgree, checkingRows, checkKomiCap, checkMinPlayoutsPerThread, checkPracticeModules, checkThreadedBot,
-  noEvaluator, rowsDiffer, THREADS, type Batch, type BotPair, type Described } from "./practice-check.ts";
+  noEvaluator, rowsDiffer, THREADS, type BotPair, type Described } from "./practice-check.ts";
+import type { Batch } from "./library.ts";
 
 // Replies of kata-get-params as the practice modules give them (release engine-d6786eba: `= {"...":...}`).
 const reply = (minPlayoutsPerThread: unknown) =>
