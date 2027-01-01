@@ -3,7 +3,7 @@
 // security policy), so that it reads the page's game as the bookmarklet does, with the site's page code (pageCode.ts).
 // It shows a button with the site's picture near the page's lower right corner while a game shows (ButtonPlace), and
 // adds an entry to Tampermonkey's menu. Either opens the game in the site's import page, in a new tab, with the record
-// and the position that the page shows after the `#`.
+// and the position that the page shows after the `#`, or with the id of a game that the page names by its id alone.
 // On a site's history list, it puts a button beside each game (historyButtons.ts), when the page code finds the rows.
 // Tampermonkey opens the tab (GM_openInTab), so no popup blocker stops it: when the page lacks the game's moves and the
 // page code names an address that has them (Hedge School's meaf.us watcher's view), the page reloads there, and the
@@ -82,7 +82,7 @@ function notes(name: string, tag: string) {
     const r = button?.getBoundingClientRect(), view = document.documentElement;
     note.textContent = text;
     note.hidden = false; // it has its size now
-    // Above the button, to its right edge, and 8 pixels inside the window at each side
+    // Above the button, to its right edge, and 8 pixels inside the window at each side: over the button near the top
     const inside = (gap: number, size: number, room: number) => `${Math.max(8, Math.min(gap, room - size - 8))}px`;
     note.style.right = inside(r ? view.clientWidth - r.right : 16, note.offsetWidth, view.clientWidth);
     note.style.bottom = inside(r ? view.clientHeight - r.top + 10 : 16, note.offsetHeight, view.clientHeight);

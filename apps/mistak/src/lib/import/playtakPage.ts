@@ -108,7 +108,7 @@ export function explain(why: PlaytakMissing, click: string, origin: string): str
   return "Mistak: " + (why === "none"
     ? `this page shows no game that Mistak can read. Open a game on playtak.com: a game that you play or watch, or a game that you load. Then click ${click} again. If a game shows and you see this message again, playtak.com possibly changed its page. The newest bookmarklet and userscript are on ${origin}/tools.`
     : why === "empty" ? `this game has no moves yet. Wait for the first move. Then click ${click} again.`
-    : `this game has a set-up start. The page does not keep the position of that start, so Mistak cannot read the game from the page. Paste the PTN or the link that loaded the game in the Review tab: ${origin}/review.`);
+    : `this game has a set-up start. The page does not keep the position of that start, so Mistak cannot read the game from the page. Open the Review tab: ${origin}/review. Then paste the PTN or the link that loaded the game.`);
 }
 
 /** The games of playtak's list of past games that the page shows, for a button in the ID cell of each, or in the Review

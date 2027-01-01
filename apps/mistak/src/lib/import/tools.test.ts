@@ -202,7 +202,7 @@ test("no game that the page can give: the bookmarklet says why, and opens nothin
   says({ data: FINISHED.data, rows: [] }, /^Mistak: this game has no moves yet\./);
   // A game from a set-up start: the page keeps no position, only the cell "load", or the first move's number.
   says({ data: FINISHED.data, rows: [["1.", "--", "load"], ["2.", "a1", ""]] }, /^Mistak: this game has a set-up start\. The page does not keep the position of that start, /);
-  says({ data: { ...FINISHED.data, move_start: 3 }, rows: FINISHED.rows }, /set-up start.*https:\/\/mistak\.example\/review\.$/);
+  says({ data: { ...FINISHED.data, move_start: 3 }, rows: FINISHED.rows }, /set-up start.* https:\/\/mistak\.example\/review\. Then paste the PTN or the link that loaded the game\.$/);
 });
 
 test("a game's own address in playtak's history: the tool sends its number alone, and the page's board goes before it", () => {
