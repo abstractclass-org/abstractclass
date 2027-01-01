@@ -111,17 +111,18 @@ const EARLIER_SEARCH = "earlier-search";
 /** The review file at `path` as a review by an earlier engine: its review names a CPU module that no site ships,
  *  and its results are of the search EARLIER_SEARCH. The import then keeps the file's review as an earlier engine's
  *  (src/lib/game/reviewFile.ts, importReview), and the review opens as a review snapshot (design 20). `named`: the
- *  review names that search, else it names none, as an older file's does. `keep`: the results that stay, by the
- *  number of edges of their position (all by default). `maps`: the results keep their maps (true by default). */
+ *  review names that search, else it names none, not its own either, as an older file's does. `keep`: the results that
+ *  stay, by the number of edges of their position (all by default). `maps`: the results keep their maps (true by
+ *  default). */
 export function earlierReview(path: string, { named = true, keep = () => true, maps = true }:
                                 { named?: boolean; keep?: (edges: number) => boolean; maps?: boolean } = {}): ReviewFileInput {
   const file = JSON.parse(readFileSync(path, "utf8"));
-  file.review = { ...file.review, module: "0".repeat(64), ...(named ? { search: EARLIER_SEARCH } : {}) };
+  // JSON leaves out undefined, here and in the results
+  file.review = { ...file.review, module: "0".repeat(64), search: named ? EARLIER_SEARCH : undefined };
   file.analyses = file.analyses.flatMap(([key, value]: [string, Record<string, unknown>]) => {
     const result = readAnalysisKey(key), moves = result.moves ? result.moves.split(" ") : [];
     if (!keep(moves.length)) return [];
     const earlier = analysisKey(EARLIER_SEARCH, result.model, moves, result.visits, result.shape);
-    // JSON leaves out undefined
     return [[(result.map ? MAP_PREFIX : "") + earlier, maps ? value : { ...value, ownership: undefined }]];
   });
   return asFile("earlier-review.json", JSON.stringify(file));

@@ -38,7 +38,7 @@ import { ptnNinjaLink, readWay } from "../../mistak/src/lib/import/ways.ts";
 import { MAX_LINK } from "../../mistak/src/lib/review/ptnNinja.ts";
 import { reviewLink, type ReviewRun } from "../../mistak/src/lib/game/share.ts";
 import { HOW_IT_WORKS, KEPT, choose, clipboard, intro, literal, savedExport } from "./exports.ts";
-import { EARLIER_REVIEWED, asFile, earlierReview, fileInput, loadReviewFile, type ReviewFileInput } from "./review-file.ts";
+import { EARLIER_REVIEWED, asFile, earlierReview, fileInput, loadReviewFile } from "./review-file.ts";
 import { blockStorage, expectFaultReview, expectNothingKept, expectReported, expectTabReview, faultWrites,
          fillStorage } from "./not-kept.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor } from "./posthog.ts";
@@ -58,14 +58,6 @@ const leftOut = (page: Page) => page.getByText(/the PTN Ninja link leaves out th
 const toPlaytak = (page: Page) => page.getByRole("link", { name: "View this game on playtak.com" });
 const afterTheEnd = (page: Page) =>
   page.getByText("The playtak.com link shows the moves only after the game ends.", { exact: true });
-/** The stored review as a review by an earlier engine with an older mark, which names no search. earlierReview leaves
- *  a file's own search when it names none, and the stored review names Mistak's: so it goes here. */
-function olderReview() {
-  const file = earlierReview(MISTAK_REVIEW, { named: false }) as Exclude<ReviewFileInput, string>;
-  const review = JSON.parse(file.buffer.toString("utf8"));
-  delete review.review.search;
-  return { ...file, buffer: Buffer.from(JSON.stringify(review)) };
-}
 /** The stored review with the record `record`, as a file. */
 const withRecord = (record: string) => asFile("changed-review.json", JSON.stringify({ ...readMistakReview(), record }));
 /** The page's notice for withRecord's illegal move: the rules' reason, as for a pasted record. */
@@ -239,7 +231,7 @@ test.describe("Mistak's review", () => {
       await openMistakReview(reviewed);
       const expected = await moveList(reviewed);
       await reviewed.close();
-      await openMistakReview(page, named ? earlierReview(MISTAK_REVIEW) : olderReview());
+      await openMistakReview(page, earlierReview(MISTAK_REVIEW, { named }));
       await expect(page.getByText(EARLIER_REVIEWED)).toBeVisible();
       expect.soft(await moveList(page), "the snapshot as the file opens it").toEqual(expected);
       await expect(page.getByRole("button", { name: "Review again" })).toBeVisible();
