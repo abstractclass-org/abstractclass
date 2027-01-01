@@ -13,6 +13,13 @@ import { assignPage, openLinked } from "@abstractclass/site/tabPage.svelte.ts";
 import { takeHash } from "@abstractclass/site/takeHash.ts";
 import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
 
+/** What Copy says when the browser refuses the clipboard: text that a player follows, in strict Simplified Technical
+ *  English. The second where the field holds no position for the page to select. */
+const COPY_REFUSED = "The browser did not let the page copy the position.";
+const COPY_BY_HAND = `${COPY_REFUSED} The page selected it in the field. Press Ctrl+C, or touch and hold the position `
+  + "and select Copy.";
+const COPY_AGAIN = `${COPY_REFUSED} Try again.`;
+
 /** What a site gives its board editor. `A` is the engine's answer on a position. */
 export interface EditorSite<A> {
   key: string; // the position's key in this browser
@@ -35,6 +42,10 @@ export class BoardEditor<A> {
    *  for each, so that a screen reader says the same reason again. */
   fieldError = $state.raw<{ reason: string } | null>(null);
   copied = $state(false);
+  /** The browser refused the clipboard to Copy, until a Copy that works, another position, or a text that does not
+   *  read. `inField`: the field holds the position, and EditorPosition selects it. A new object for each, as for
+   *  `fieldError`. No error report: the player can mend it, and the site has no part in it. */
+  copyRefused = $state.raw<{ line: string; inField: boolean } | null>(null);
   failed = $state(false); // the engine did not start
   /** The engine has not answered on the latest position yet: `answer` is on an earlier one, or null. */
   reading = $state(true);
@@ -117,14 +128,14 @@ export class BoardEditor<A> {
     this.stay();
   }
 
-  /** The field shows the position, with no reason, and the browser keeps it. */
+  /** The field shows the position, with no reason and no word of Copy, and the browser keeps it. */
   private showPosition() {
     const n = this.site.notation();
     if (n === null) return;
     // Untracked: a reason that comes must not run the effect that calls this, which would take the reason away
     if (n !== this.position && untrack(() => this.fieldError)) this.outdated = true;
     this.position = this.field = this.taken = n;
-    this.fieldError = null;
+    this.fieldError = this.copyRefused = null;
     writeLocal(this.site.key, n);
   }
 
@@ -165,8 +176,10 @@ export class BoardEditor<A> {
   readField = () => {
     const reason = this.site.read(this.field, "typed");
     this.taken = this.field;
-    if (reason) this.fieldError = { reason: `This is not a position that the editor can set up: ${errorSentence(reason)}` };
-    else this.newPosition();
+    if (reason) {
+      this.fieldError = { reason: `This is not a position that the editor can set up: ${errorSentence(reason)}` };
+      this.copyRefused = null;
+    } else this.newPosition();
   };
 
   /** A button that sets up a position by `set`. The field shows that position, also when the board holds it already:
@@ -190,7 +203,17 @@ export class BoardEditor<A> {
   }
 
   copy = async () => {
-    await navigator.clipboard.writeText(this.position);
+    const text = this.position;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch { // no permission, a page without the focus, or no Clipboard API
+      if (this.position !== text) return;
+      const inField = this.field === text;
+      this.copied = false;
+      this.copyRefused = { line: inField ? COPY_BY_HAND : COPY_AGAIN, inField };
+      return;
+    }
+    this.copyRefused = null;
     this.copied = true;
     setTimeout(() => (this.copied = false), 2000);
   };

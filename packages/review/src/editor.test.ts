@@ -2,10 +2,11 @@
 // it opens with, that the position leaves the address before the analytics start, that a link opened over the page
 // loads it again, that only the engine's latest answer counts, that the engine's arrival leaves a refused text's reason
 // in the field, that a button's position takes both away, what a press on Analyze does before the engine has answered on
-// the position and with a text that does not read, that an engine that does not start, or that fails after its
-// start, makes one report, and that a page left ends its worker and reports nothing. The pages in the browser: Hedge
-// School's tests/editor-refused.spec.ts, engine-failure.spec.ts, back-address.spec.ts, editor-panel.spec.ts,
-// editor-typed-early.spec.ts, cyanotype-editor.spec.ts and mistak-editor.spec.ts. Run: npm test.
+// the position and with a text that does not read, what Copy says when the browser refuses the clipboard, that an engine that
+// does not start, or that fails after its start, makes one report, and that a page left ends its worker and reports
+// nothing. The pages in the browser: Hedge School's tests/editor-refused.spec.ts, engine-failure.spec.ts,
+// back-address.spec.ts, editor-panel.spec.ts, editor-typed-early.spec.ts, review-error-lines.spec.ts,
+// cyanotype-editor.spec.ts and mistak-editor.spec.ts. Run: npm test.
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import "@abstractclass/analysis/testing/svelteModules.ts";
@@ -161,6 +162,54 @@ test("Copy and Analyze take the position, not the field's text", async t => {
   t.mock.timers.tick(2000);
   assert.equal(editor.copied, false);
   assert.deepEqual(page.log, ["copy start"]);
+});
+
+/** What the page says when the browser refuses the clipboard, with the position in the field and without it. */
+const IN_FIELD = "The browser did not let the page copy the position. The page selected it in the field. Press Ctrl+C, "
+  + "or touch and hold the position and select Copy.";
+const NOT_IN_FIELD = "The browser did not let the page copy the position. Try again.";
+
+test("Copy that the browser refuses says so, until a Copy that works or another position", async t => {
+  const page = open(t), { editor } = page;
+  page.refuses = true;
+  await editor.copy();
+  const first = editor.copyRefused;
+  assert.deepEqual([first, editor.copied], [{ line: IN_FIELD, inField: true }, false]);
+  await editor.copy();
+  assert.deepEqual(editor.copyRefused, first);
+  assert.notEqual(editor.copyRefused, first, "a new line, which a screen reader says again");
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  page.refuses = false;
+  await editor.copy();
+  assert.deepEqual([editor.copyRefused, editor.copied], [null, true]);
+  page.refuses = true;
+  await editor.copy();
+  assert.deepEqual([editor.copyRefused?.line, editor.copied], [IN_FIELD, false], "no Copied beside it");
+  t.mock.timers.reset();
+  await page.set("one"); // an edit of the board
+  assert.equal(editor.copyRefused, null);
+  await editor.copy();
+  await page.type("two");
+  assert.equal(editor.copyRefused, null);
+});
+
+test("Copy that the browser refuses beside a text that does not read: the field holds no position", async t => {
+  const page = open(t), { editor } = page;
+  await page.type("no word");
+  page.refuses = true;
+  await editor.copy();
+  assert.deepEqual(editor.copyRefused, { line: NOT_IN_FIELD, inField: false });
+  await page.type("nor this 1");
+  assert.equal(editor.copyRefused, null, "the new reason stands alone");
+});
+
+test("a refusal that comes after the position has changed says nothing of the new one", async t => {
+  const page = open(t), { editor } = page;
+  page.refuses = true;
+  const copied = editor.copy();
+  editor.press(() => { page.word = "one"; });
+  await copied;
+  assert.equal(editor.copyRefused, null);
 });
 
 /** The boards that a page opened, each by its position. */

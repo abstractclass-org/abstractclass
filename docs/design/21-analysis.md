@@ -301,13 +301,19 @@ engine does by itself.
       pasted there replaces it. The field starts at no width and fills its row beside the button (`w-0 flex-1`). A
       field's default width is 20 characters: as its least width, it made the panel wider than a 320-pixel window in
       DejaVu Sans and in Segoe UI. The editors of Cyanotype and Mistak have the same rule.
+    - **Copy that the browser refuses says so,** on the three sites. The page selects the position in the field, and the
+      line under the buttons gives the two ways to copy it by hand, as the engine measure's page does. While the field
+      holds another text, the page selects nothing, and the line says to try again. The line goes at a Copy that works,
+      at another position, and at a text that does not read. It stands in the page and not in a toast, as the Export
+      menu's does: the field has the focus then, and a phone's keyboard would cover a toast at the window's foot. The
+      refusal goes in no error report, as the player can mend it.
     - **The buttons stand under the field, above what the page says of it:** first Analyze, Standard start and Remove
-      all edges, then the reason of a text that does not read, then the engine's answer. A press on a button takes the
-      focus from the field, so the page reads a typed text between the press and the release. A line that came in above
-      a button moved it from under the pointer, and the browser sent no click. The reason can take seven lines on a
-      phone, as it quotes up to 100 characters of the text, so no empty room waits for it. For a screen reader the
-      reason is also the field's description, as the buttons stand between the two. The editors of Cyanotype and Mistak
-      have the same order (`packages/review/src/EditorPosition.svelte`).
+      all edges, then a refused Copy's line, then the reason of a text that does not read, then the engine's answer. A
+      press on a button takes the focus from the field, so the page reads a typed text between the press and the
+      release. A line that came in above a button moved it from under the pointer, and the browser sent no click. The
+      reason can take seven lines on a phone, as it quotes up to 100 characters of the text, so no empty room waits for
+      it. For a screen reader the reason is also the field's description, as the buttons stand between the two. The
+      editors of Cyanotype and Mistak have the same order (`packages/review/src/EditorPosition.svelte`).
     - **The reason is one sentence on the three sites:** "This is not a position that the editor can set up: …." Each
       site's reader gives the words after the colon. The sentence is in `packages/review/src/editor.svelte.ts`.
     - **While the field's text does not read, the page does not judge a position.** The engine's answer is for the
@@ -432,11 +438,11 @@ engine does by itself.
 
 - **Practice** (request 15) can end on the board too: a practice game is a played game, so it opens in the review.
 - **Analytics** (design 17): `editor_open` when the editor opens, and `editor_analyze` for its Analyze.
-  `analysis_open` when the board opens. A game brought to it is an import, as one brought
-  to the review: `import_game` with `import_to` = analysis, and a tool's game chosen for the board keeps its tool as
-  its `import_source`. A shared analysis or an analysis file is a load:
-  `load_saved` with `load_source`. The board's features, settings' changes and exports are
-  the review's events: the page's address tells them apart in the reports.
+  `analysis_open` when the board opens. A game
+  brought to it is an import, as one brought to the review: `import_game` with `import_to` = analysis, and a tool's game
+  chosen for the board keeps its tool as its `import_source`. A shared analysis or an analysis file is a load:
+  `load_saved` with `load_source`. The board's features, settings' changes and exports are the review's events: the
+  page's address tells them apart in the reports.
 - **An unfinished line's end is searched,** on the board and in a review of an unfinished game: the review reads a
   line's last position as the result only when the game is over there (`review` in `packages/analysis/src/model.ts`).
 - **The early access shows the board** (design 11).

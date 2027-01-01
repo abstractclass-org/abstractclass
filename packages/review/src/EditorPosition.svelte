@@ -5,10 +5,11 @@
 
 <script lang="ts">
   // The end of a board editor's panel (Hedge School's design 21, item 10), on every site: the position's field with
-  // Copy, Analyze with the site's other buttons, why the field's text does not read, and what the engine says of the
-  // position (PositionCheckStatus). The two texts stand under the buttons. A press on a button takes the focus from the
-  // field, which reads its text then. A line that came in above the button would move it away before the release, and
-  // the browser would send no click. The reason stands apart from the field, so it is also the field's description.
+  // Copy, Analyze with the site's other buttons, that the browser refused Copy, why the field's text does not read, and
+  // what the engine says of the position (PositionCheckStatus). The texts stand under the buttons. A press on a button
+  // takes the focus from the field, which reads its text then. A line that came in above the button would move it away
+  // before the release, and the browser would send no click. The reason stands apart from the field, so it is also the
+  // field's description.
   // `children` is the field's label. `over`: the game is over at the position, and `reached` follows the line for a
   // position that a game reaches. `engine` is the site's name for its engine, as engineLine takes it. `ontype`: the
   // player types in the field. The page then takes away its line about a click on the board, which stands above the
@@ -27,7 +28,7 @@
   // under the caret, and a paste would land behind it. So the field's text is selected once, as the page opens, and a
   // paste takes its place. No later write selects it: the caret stays after Enter.
   let input: HTMLInputElement, analyze: HTMLButtonElement, said: HTMLDivElement;
-  // The height that the two texts keep from the start of a press to its click. The press takes in the field's text, and
+  // The height that the texts keep from the start of a press to its click. The press takes in the field's text, and
   // the engine's reasons for the position before then go. On a page scrolled to its end, a shorter page would move the
   // buttons down, away from the pointer, and the browser would send no click.
   let room = $state(0);
@@ -35,6 +36,13 @@
   // pointer's up, and not at once: a finger's click is an event of its own, which comes after the up.
   let up: ReturnType<typeof setTimeout> | undefined;
   const free = () => { room = 0; };
+  /** Copy. Where the browser refuses the clipboard, the position in the field is selected for the player to copy. */
+  async function copy() {
+    await editor.copy();
+    if (!editor.copyRefused?.inField) return;
+    input.focus();
+    input.select();
+  }
   onMount(() => {
     if (input.value) return; // the player typed a text before this code ran (BoardEditor.open reads it)
     void tick().then(() => { if (document.activeElement === input) input.select(); });
@@ -55,7 +63,7 @@
     <input id="position-text" bind:this={input} bind:value={editor.field} spellcheck="false" autocomplete="off" class={[FIELD, "flex-1 w-0 font-mono text-sm aria-invalid:border-(--error)"]}
            aria-invalid={!!editor.fieldError} aria-describedby={editor.fieldError ? "position-problem" : undefined}
            oninput={ontype} onchange={editor.readField} />
-    <button type="button" class="text-sm" onclick={editor.copy}>{editor.copied ? "Copied" : "Copy"}</button>
+    <button type="button" class="text-sm" onclick={copy}>{editor.copied ? "Copied" : "Copy"}</button>
   </span>
   <p class="text-xs text-muted">Paste a position here to set it up.</p>
 </div>
@@ -70,6 +78,12 @@
 </div>
 
 <div class="grid content-start gap-4" bind:this={said} style:min-height="{room}px">
+  <!-- A new line for each refusal. It stands first, where the press on Copy was: a reason can take seven lines -->
+  {#key editor.copyRefused}
+    {#if editor.copyRefused}
+      <p class="text-xs error-quote" role="alert"><AlertText line={editor.copyRefused.line} /></p>
+    {/if}
+  {/key}
   <!-- A new line for each text that does not read, also for the same reason: a screen reader says it again -->
   {#key editor.fieldError}
     {#if editor.fieldError}

@@ -7,6 +7,7 @@
 // Analyze with such a text keeps the player on the editor, in the field. A press on Analyze before the engine has
 // judged the position opens the board at its answer. While a text does not read, no line judges the position before
 // it. A line about a click on the board, above the buttons, goes as the player types in the field: no press meets it.
+// Copy says so when the browser refuses the clipboard, and selects the position in the field.
 // The Import dialog's line is in import-dialog-problem.spec.ts. Cyanotype's cases skip when CYANOTYPE_BASE_URL gives no
 // preview, and Mistak's when MISTAK_BASE_URL gives none. Run:
 // npx playwright test tests/review-error-lines.spec.ts --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and
@@ -196,7 +197,7 @@ for (const site of SITES) {
     };
 
     /** Scrolls to the end of the page, where a player reads the reasons. */
-    const toEnd = (page: Page) => turnedDown(page).evaluate(async line => {
+    const toEnd = (page: Page, last = turnedDown(page)) => last.evaluate(async line => {
       for (let box: Element | null = line; box; box = box.parentElement) box.scrollTop = box.scrollHeight;
       await new Promise(requestAnimationFrame);
     });
@@ -395,6 +396,41 @@ for (const site of SITES) {
       await button(page, "Analyze").click({ button: "right" });
       await expect(turnedDown(page)).toHaveCount(0, { timeout: 60_000 });
       await expect.poll(under).toBe(before);
+    });
+
+    test("the board editor: Copy that the browser refuses says so and selects the position", async ({ page }) => {
+      const thrown: string[] = [];
+      page.on("pageerror", e => thrown.push(e.message));
+      await page.context().grantPermissions([]); // the browser then refuses every permission, the clipboard's too
+      await page.setViewportSize({ width: 390, height: 720 }); // the page's end is in view: a shorter page moves it
+      const field = await openEditorPage(page, site.at("/editor")), position = await field.inputValue();
+      const note = page.getByRole("alert").filter({ hasText: "The browser did not let the page copy the position." });
+      const copy = button(page, "Copy"), start = button(page, "Standard start");
+      const selected = () => field.evaluate((input: HTMLInputElement) =>
+        document.activeElement === input ? input.value.slice(input.selectionStart!, input.selectionEnd!) : null);
+      await expect(verdict(page)).toBeVisible({ timeout: 60_000 }); // no later line of the engine
+      await copy.hover();
+      const place = () => start.evaluate(b => b.getBoundingClientRect().y), before = await place();
+      await copy.click();
+      await expect(note).toContainText("The page selected it in the field.");
+      await expect.poll(selected).toBe(position);
+      expect(await place(), "the note stands under the buttons").toBe(before);
+      // Another position takes the note away in the press on a button, which stays under the pointer
+      await toEnd(page, note);
+      const places = await pressAfter(page, field, OTHER[site.name], start, note, 0);
+      expect(places.after).toEqual(places.before);
+      await page.mouse.up();
+      await expect(field).toHaveValue(position);
+      // The field does not hold the position: the page selects nothing
+      await field.fill("not a position");
+      await copy.click();
+      await expect(note).toContainText("Try again.");
+      await expect(copy).toBeFocused();
+      await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+      await copy.click();
+      await expect(note).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Copied", exact: true })).toBeVisible();
+      expect(thrown).toEqual([]);
     });
 
     // The widths are many, as the width at which the words take a line of their own depends on the font. Mistak's move
