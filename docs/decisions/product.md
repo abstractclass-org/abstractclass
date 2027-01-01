@@ -18064,7 +18064,7 @@ part in [design 11](../design/11-early-access.md), "Buttons in the history lists
 - **A text alone on a page** (a board that did not open, "Reading the game with the engine's rules…") keeps its narrower
   column: no board stands under it to line up with.
 
-## Mistak's tools at a past game's own address (2027-01-01)
+### Mistak's tools at a past game's own address (2027-01-01)
 
 The list's buttons show at `/games/<number>` and `/games/<number>/view` too, and a click of the bookmarklet there also
 opens the address's game by its number ([design 34](../design/34-tak-site.md), "The tools for playtak's pages").
