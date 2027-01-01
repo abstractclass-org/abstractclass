@@ -79,8 +79,9 @@ for (const { site, practice, keepChoices } of SITES) {
       });
   }
 
-  // The widths are many, as the width at which a text takes one more line depends on the font. The number is typed and
-  // then ended by Enter, which reads it as a press on a button does.
+  // The widths are many, as the width at which a text takes one more line depends on the font: on Mistak it is 385 to 420
+  // pixels in Segoe UI, and 430 to 475 in DejaVu Sans. The number is typed and then ended by Enter, which reads it as a
+  // press on a button does.
   test(`${site}: a new komi moves no button under it`, async ({ page }) => {
     test.skip(!practice, `${site.toUpperCase()}_BASE_URL gives no ${site} preview`);
     await keepChoices(page);
@@ -89,7 +90,7 @@ for (const { site, practice, keepChoices } of SITES) {
     await expect(random).toBeEnabled({ timeout: 60_000 }); // the rules are loaded
     const largest = Number(await field.getAttribute("max")), step = Number(await field.getAttribute("step"));
     const slider = page.getByRole("slider", { name: "Komi" }), moved: string[] = [];
-    for (let width = 320; width <= 400; width += 10) {
+    for (let width = 320; width <= 480; width += 10) {
       await page.setViewportSize({ width, height: 900 });
       const places = new Set<number>();
       for (const komi of [step, -step, largest, -largest, 0]) {

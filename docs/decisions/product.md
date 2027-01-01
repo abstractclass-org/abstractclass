@@ -18151,5 +18151,6 @@ item 10.
     took a line of its own. This moved Analyze 28 px, and the scroll another 40 px. Now the words keep the room of the
     longest ones, also on Hedge School.
 - **Practice's komi help** changed its number of lines with the komi, so a press on a side button that ended the number
-  moved the button by 16 px. In Segoe UI that was at 320 px on Hedge School and on Cyanotype, and at 390 px on Mistak.
-  In DejaVu Sans it was at 320 px on Cyanotype. Now the help keeps the room of its longest text.
+  moved the button by 16 px. In Segoe UI that was at 320 px on Hedge School and on Cyanotype, and from 385 to 420 px on
+  Mistak. In DejaVu Sans it was at 320 px on Cyanotype, and from 430 to 475 px on Mistak. Now the help keeps the room of
+  its longest text.
