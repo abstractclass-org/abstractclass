@@ -1,7 +1,7 @@
 // The Review tab's "Load a review file", for the browser tests that open a game from its file, and a review file as an
 // earlier engine's review, which opens as a review snapshot. And a finished review with a kept variation on each site
 // (openWithVariation), and a kept line on Openings (keepOpenings), for the cases of kept variations: unread-line.spec.ts,
-// not-kept-note.spec.ts and kept-lines-failure.spec.ts.
+// not-kept-note.spec.ts, kept-later.spec.ts and kept-lines-failure.spec.ts.
 import { readFileSync } from "node:fs";
 import { expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { MAP_PREFIX, analysisKey, readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
@@ -13,7 +13,7 @@ import { CONSENT_KEY, DISPLAY_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
 import { declineGames } from "./cyanotype-consent.ts";
 import { STORED, noReview, reviewStoredFile } from "./cyanotype-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
-import { MISTAK, NO_MISTAK, openMistakReview } from "./mistak-review.ts";
+import { MISTAK, MISTAK_REVIEW, NO_MISTAK, openMistakReview } from "./mistak-review.ts";
 
 /** The Review tab's file input. */
 export const fileInput = (page: Page) => page.locator('input[type="file"][accept*="json"]');
@@ -86,6 +86,13 @@ export const openWithVariation = {
     await openMistakReview(page);
     return "";
   },
+};
+
+/** The review file that openWithVariation opens on each site, for a case that brings its game again. */
+export const VARIATION_FILES: Record<keyof typeof openWithVariation, () => ReviewFileInput> = {
+  hedgeschool: () => withVariation("tests/fixtures/hedgefund-review.json", "D10-F13"),
+  cyanotype: () => withVariation(STORED, "1@-13,-1"),
+  mistak: () => MISTAK_REVIEW,
 };
 
 /** The three sites, each with its key in openWithVariation and in PLAYS (start-moves.ts). */

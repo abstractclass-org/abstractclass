@@ -17954,6 +17954,25 @@ and the store could take those with no game there (abscls-7bon6).
   and an import of the same game finds them again. Such a write takes the import's waiting variations along.
 - **The engine's results still go to the store too.** They belong to positions, and not to a game.
 
+### The notes of an open review go when the store keeps the game (2027-01-01)
+
+abscls-ryvse, after the entry above. The designs are in [design 04](../design/04-product-shape.md), item 1, and
+[design 07](../design/07-lines-and-variations.md), item 7. Each case was seen to fail on the old code in a unit test.
+
+- **A false note.** A full store refused an import's variations and then the player's move. With space again, the
+  review's mark took both to the store, but the note "did not keep your latest changes" stayed until the next move.
+- **A line that stayed.** The line of a game that the tab alone holds stayed over the open review after the mark had
+  saved the game. The line of a refused result did the same. The page read the tab's memory only when the game loaded.
+- **One signal cures both:** `onKept` in `db.ts`. It tells when the store has kept a write of this tab, and the memory
+  holds no change of that record any more. What waits beside a game is told before the game, so the page never shows a
+  note for a moment between its line and the end. A delete and another tab's write give no signal. The note and the
+  line are in the packages, so no site has a rule of its own.
+- **A refused move that waits alone keeps its note.** The mark does not take it along, as before: only the next move
+  does. The note asks for that move, so it is true.
+- **A variation that came back.** A full store refused the first variation of a kept game, another tab deleted the
+  game, and its record was brought again here. The variation then showed again. The memory now notes the owner of each
+  refused change, and not only of an import's, so that the change goes with its game (`dropBeside`).
+
 ### The Move header opens for a mark that is gone, and a title that went stale (2027-01-01)
 
 abscls-7bblh, after the entry above. The designs are in [design 06](../design/06-review-layout.md), item 12, and

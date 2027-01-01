@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { STORES, dbRead, dbUpdate, dbDelete, dbDeleteWhere, dbEntries, dbEntriesWhere, dbGet, dbGetMany, dbKeep, dbKeys, dbPutMany,
-         dbReadThenDelete, holdsTabOnly, onRefusal, refusedAtOpen, tabChange, tabOnly } from "./db.ts";
+         dbReadThenDelete, holdsTabOnly, onKept, onRefusal, refusedAtOpen, tabChange, tabOnly } from "./db.ts";
 import { memoryDb } from "./memoryDb.ts";
 
 const db = memoryDb(); // before the first read or write: db.ts opens the store once
@@ -559,3 +559,71 @@ test("a removal of several keys that the browser fails leaves the store's values
   assert.equal(await dbDeleteWhere(STORES.games, k => k === "w"), true);
   assert.deepEqual([rowsOf().has("w"), tabChange(STORES.games, "w")], [false, null]);
 });
+
+/** What a page hears of the records that the store has kept (onKept) while `job` runs, and after it up to the end of
+ *  two reads that are asked for then: a write that fails reads the store once more before it ends. */
+async function heardIn(job: () => Promise<unknown>) {
+  const heard: string[] = [], stop = onKept((store, key, lost) => heard.push(`${store} ${key}${lost ? " lost" : ""}`));
+  try { await job(); for (let k = 0; k < 2; k++) await dbGet(STORES.branches, "k"); } finally { stop(); }
+  return heard;
+}
+
+test("a page hears what the store keeps of the memory: first what waits beside a game, then the game", async () => {
+  const add = (n: number) => dbUpdate<number[]>(STORES.branches, "k", v => [...(v ?? []), n], STORES.games);
+  const save = () => dbUpdate<Row>(STORES.games, "k", r => ({ ...r, b: 2 }));
+  await refuse("k", "full");
+  db.full();
+  assert.deepEqual(await heardIn(async () => { await addBeside("k", 1); await add(2); }), []); // both refused
+  db.full(false);
+  assert.deepEqual(await heardIn(save), ["branches k", "games k"]);
+  assert.deepEqual(branchesOf("k"), [1, 2]);
+  assert.deepEqual(await heardIn(async () => { await save(); await add(3); }), []);
+  // The game goes to the store, and a full store refuses what waits beside it: that is not kept
+  await drop("k");
+  await refuse("k", "full");
+  await addBeside("k", 1);
+  db.fail(1, "readwrite", STORES.branches);
+  assert.deepEqual(await heardIn(() => dbKeep(STORES.games, "k", { a: 2 })), ["games k"]);
+  assert.ok(tabOnly(STORES.branches, "k"));
+  await drop("k");
+});
+
+test("a page hears nothing of a delete or of another tab's write, and that a deleted record is lost", async () => {
+  const add = (n: number) => dbUpdate<number[]>(STORES.branches, "k", v => [...(v ?? []), n], STORES.games);
+  const refused = async (n: number) => { db.full(); await add(n); db.full(false); };
+  rowsOf().set("k", { a: 1 });
+  await refused(1);
+  const otherTab = async () => { rowsOf().set("k", { a: 2 }); db.rows(STORES.branches).set("k", [9]); };
+  assert.deepEqual(await heardIn(otherTab), []);
+  assert.deepEqual(await heardIn(() => dbDelete(STORES.branches, "k")), []);
+  rowsOf().set("k", { a: 1 });
+  db.rows(STORES.branches).set("k", [1]);
+  await refused(2);
+  db.rows(STORES.branches).delete("k"); // in another tab, which then brings the game again
+  assert.deepEqual(await heardIn(() => add(3)), ["branches k lost"]);
+  assert.deepEqual(branchesOf("k"), [3]);
+  await refused(4);
+  let heard = 0;
+  onKept(() => heard++)();
+  await add(5);
+  assert.deepEqual([heard, branchesOf("k")], [0, [3, 4, 5]]);
+  await drop("k");
+});
+
+for (const why of ["full", "fault"] as const) {
+  test(`a player's own refused change (${why}) goes with a game that another tab deletes`, async () => {
+    const add = (n: number) => dbUpdate<number[]>(STORES.branches, "k", v => [...(v ?? []), n], STORES.games);
+    rowsOf().set("k", { a: 1 });
+    if (why === "full") db.full(); else db.fail(1, "readwrite", STORES.branches);
+    await add(1);
+    db.full(false);
+    await dbUpdate<Row>(STORES.games, "k", r => ({ ...r, b: 1 })); // the game's write leaves it in the memory
+    assert.deepEqual([await dbGet(STORES.branches, "k"), branchesOf("k")], [[1], undefined]);
+    rowsOf().delete("k");
+    await dbUpdate<Row>(STORES.games, "k", r => r ?? { a: 1 }); // brought again
+    assert.deepEqual([await dbGet(STORES.branches, "k"), tabOnly(STORES.branches, "k")], [undefined, null]);
+    await add(2);
+    assert.deepEqual(branchesOf("k"), [2]);
+    await drop("k");
+  });
+}

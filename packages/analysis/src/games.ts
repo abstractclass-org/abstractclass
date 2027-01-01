@@ -12,7 +12,8 @@
 // does not keep for another reason, a fault, throws why (NotKept), in the same words on each site, so that its page can
 // show the line that helps (keepHelp) and report the failure. The tab's memory holds that game too (NotKept's `held`),
 // and its page then opens its review.
-import { STORES, asFirstSeen, dbDelete, dbEntries, dbGet, dbUpdate, refusedAtOpen, tabChange, tabOnly,
+import { createSubscriber } from "svelte/reactivity";
+import { STORES, asFirstSeen, dbDelete, dbEntries, dbGet, dbUpdate, onKept, refusedAtOpen, tabChange, tabOnly,
          type StoreFailure, type TabOnly } from "@abstractclass/storage/db.ts";
 import { keepStorage } from "@abstractclass/storage/persist.ts";
 import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
@@ -67,13 +68,19 @@ const KEEP_GAMES: Record<StoreFailure, string> = {
  *  else null. */
 export const gameTabOnly = (id: string): TabOnly | null => tabOnly(STORES.games, id);
 
+/** Called in an effect, runs the effect again at each game that the store has kept since. It listens while a page shows
+ *  one. */
+const gamesKept = createSubscriber(update => onKept(store => { if (store === STORES.games) update(); }));
 /** Why this tab alone holds a game, or a change of a game that the browser keeps (`change`), such as the result that it
  *  was brought again with. */
 export interface HeldOfGame extends TabOnly { change?: boolean }
 /** What this tab alone holds of the game `id`, for the review's line over it (TabOnlyLine.svelte), else null: the game
  *  (gameTabOnly), or any change of a kept game that the browser refused because its store is full. Another failure has
- *  no line: the words of a browser that blocks its storage are not true of one that keeps the game. */
+ *  no line: the words of a browser that blocks its storage are not true of one that keeps the game. A page that reads
+ *  it in a `$derived` value or a template reads it again once the store has kept a game that this tab alone held, such
+ *  as with the review's mark (db.ts, onKept). */
 export function heldOfGame(id: string): HeldOfGame | null {
+  gamesKept();
   const change = tabChange(STORES.games, id);
   if (!change) return gameTabOnly(id);
   return change.why === "full" ? { ...change, change: true } : null;

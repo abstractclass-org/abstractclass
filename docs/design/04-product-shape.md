@@ -53,7 +53,8 @@ come first, and the look. The site is static, and the engine runs in the visitor
      While the tab alone holds the game, they wait in the tab beside it (`addBranches`), also when the store would take
      them. They follow the tab's next write of the game that the store keeps. When the tab finds that another tab
      deleted the game, they go with it. The player's own variations of such a game go to the store as soon as it takes
-     them, because no file has them. They take the waiting ones along.
+     them, because no file has them. They take the waiting ones along. When a full store refused them, and the tab then
+     finds that another tab deleted the game, they go with the game too.
    - **A change that the browser refuses waits in the tab's memory as a change,** not as a whole old game. The tab's
      next write of that game makes the change again, on the game as the store has it then. So an old value never goes
      over a newer one of another tab: the settings, the partner site, and a review's mark of another engine or network
@@ -62,7 +63,8 @@ come first, and the look. The site is static, and the engine runs in the visitor
      the game with its result. The line over the review says why the browser did not keep it and how to keep games
      (`heldOfGame`, `TabOnlyLine.svelte`). The line gives no time until which the player can review the game, because
      the game itself stays. When the tab loads again, the old record is back, and the player can bring the game again.
-     The line shows for every change of a kept game that a full store refused, such as its review's mark.
+     The line shows for every change of a kept game that a full store refused, such as its review's mark. It goes from
+     the open review when the store keeps the game, and so does the line of a game that the tab alone holds.
      After another failure of that write the review says nothing: the site's words for blocked storage are not true of
      a browser that keeps the game.
    - **A read that fails is not a missing record** (`db.ts`, `dbRead`). Nothing is written over kept variations, or
