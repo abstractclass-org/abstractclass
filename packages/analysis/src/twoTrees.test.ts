@@ -164,14 +164,14 @@ test("a move evaluated in one tab stays evaluated after the other's change", asy
   assert.deepEqual(keysOf(lines()), ["a n", "a x!", "a y!"]);
 });
 
-test("a game deleted in one tab, then brought again: the other tab's change brings its own line alone", async () => {
+test("a game deleted in one tab, then brought again: the other tab's change brings the lines added since", async () => {
   const a = await A.review();
   await B.deleteGame();
   await a.addLine(["a", "m"]);
   assert.equal(lines(), undefined);
   games.set(ID, {});
   await a.addLine(["a", "x", "n"]);
-  assert.deepEqual(keysOf(lines()), ["a x", "a x n"]);
+  assert.deepEqual(keysOf(lines()), ["a m", "a x", "a x n"]); // and not "a y", which the store had before
 });
 
 test("a change that a full store refused is made later, to the tree as another tab has left it", async () => {
@@ -213,7 +213,7 @@ test("a refused promotion, main line or network gives way to another tab's later
   }
 });
 
-test("a refused change of a game that another tab deletes goes with the game", async () => {
+test("a refused change of a game that another tab deletes and brings again comes with the next change", async () => {
   const a = await A.review();
   db.full();
   await a.addLine(["a", "m"]);
@@ -221,7 +221,7 @@ test("a refused change of a game that another tab deletes goes with the game", a
   await B.deleteGame();
   games.set(ID, {}); // brought again
   await a.addLine(["a", "o"]);
-  assert.deepEqual(keysOf(lines()), ["a o"]);
+  assert.deepEqual(keysOf(lines()), ["a m", "a o"]);
 });
 
 // The board's main line

@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import "./testing/svelteModules.ts";
 import { STORES, dbDelete, dbGet, dbPut, dbUpdate, tabOnly } from "@abstractclass/storage/db.ts";
 import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
-import { addBranches, branchNodes, type KeptBranches } from "./kept.ts";
+import { addBranches, branchNodes, type KeptBranches, type KeptNode } from "./kept.ts";
 import type { StoredGame } from "./games.ts";
 import { words } from "./testing/game.ts";
 import { rulesPool } from "./testing/pool.ts";
@@ -45,6 +45,7 @@ async function openReview() {
   await game.start();
   return game;
 }
+type OpenReview = Awaited<ReturnType<typeof openReview>>;
 
 beforeEach(async () => {
   for (const store of [STORES.games, STORES.branches]) await dbDelete(store, "g", "drop");
@@ -161,3 +162,115 @@ for (const [name, move] of [
     assert.deepEqual([Object.keys(again.branches), again.whyNotKept], [["a m"], null]);
   });
 }
+
+/** The game "g" as the other tab, which deleted it, brings it again. `nodes`: its new variations. */
+function bringElsewhere(nodes: KeptNode[] = []) {
+  db.rows(STORES.games).set("g", GAME);
+  if (nodes.length) db.rows(STORES.branches).set("g", { version: 2, nodes });
+}
+/** Another tab deletes the game "g" with its stored variations. */
+const deleteWhole = () => { deleteElsewhere(); db.rows(STORES.branches).delete("g"); };
+/** An open review of the game "g", which the store has with the variation "a m", and its note. */
+async function reviewWithVariation() {
+  await dbPut(STORES.games, "g", GAME);
+  await addBranches("g", { version: 2, nodes: [["a m", 0]] });
+  const game = await openReview();
+  return { game, note: shown(() => game.whyNotKept) };
+}
+
+// A move of a game that another tab deleted is on the screen alone. Once the game is there again, the next move that
+// the store keeps takes it along, and only then does the note go
+const lost: [string, (game: OpenReview) => Promise<unknown>, string[]][] = [
+  ["added after the deletion", async game => { deleteWhole(); await game.addLine(["a", "n"]); }, []],
+  ["refused before the deletion, which the review's mark finds", async game => {
+    await whileFull(() => game.addLine(["a", "n"]));
+    deleteWhole();
+    await reviewEnds();
+  }, []],
+  ["refused before the deletion, which the next move finds", async game => {
+    await whileFull(() => game.addLine(["a", "n"]));
+    deleteWhole();
+    await game.addLine(["a", "p"]);
+  }, ["a p"]],
+  ["of a deleted game, then one that a full store refuses", async game => {
+    deleteWhole();
+    await game.addLine(["a", "n"]);
+    bringElsewhere();
+    await whileFull(() => game.addLine(["a", "p"]));
+  }, ["a p"]],
+];
+for (const [name, lose, others] of lost) {
+  for (const theirs of [[], [["a q", 0]]] as KeptNode[][]) {
+    const again = theirs.length ? "brought again with a variation" : "brought again";
+    test(`a move ${name}, and the game ${again}: the next move takes it along, and the note goes then`, async () => {
+      const { game, note } = await reviewWithVariation();
+      await lose(game);
+      assert.ok(note.now());
+      bringElsewhere(theirs);
+      await written();
+      assert.ok(note.now()); // nothing has taken the move yet
+      await game.addLine(["a", "o"]);
+      assert.deepEqual([inStore(), note.now()], [["a n", "a o", ...others, ...theirs.map(n => n[0])].sort(), null]);
+      note.leave();
+    });
+  }
+}
+
+test("a refused move, and the game deleted and brought again before a write: the next move takes it", async () => {
+  const { game, note } = await reviewWithVariation();
+  await whileFull(() => game.addLine(["a", "n"]));
+  deleteWhole();
+  bringElsewhere();
+  await game.addLine(["a", "o"]);
+  assert.deepEqual([inStore(), note.now()], [["a n", "a o"], null]);
+  note.leave();
+});
+
+test("a move of a deleted game: its note stays while no store has the move", async () => {
+  const { game, note } = await reviewWithVariation();
+  deleteWhole();
+  await game.addLine(["a", "n"]);
+  await game.addLine(["a", "o"]);
+  assert.deepEqual([note.now(), inStore()], ["deleted", []]);
+  bringElsewhere();
+  await reviewEnds(); // a write of the game, which has no move of the page's
+  assert.deepEqual([note.now(), inStore()], ["deleted", []]);
+  note.leave();
+});
+
+test("a move that the store keeps, begun before an earlier one is lost: the note stays until that one is kept", async () => {
+  const { game, note } = await reviewWithVariation();
+  deleteWhole();
+  // The other tab brings the game again between the two writes, each of which reads the game
+  const games = db.rows(STORES.games), get = games.get.bind(games);
+  let reads = 0;
+  games.get = key => { if (key === "g" && ++reads === 2) bringElsewhere(); return get(key); };
+  try { await Promise.all([game.addLine(["a", "n"]), game.addLine(["a", "o"])]); } finally { games.get = get; }
+  assert.deepEqual([inStore(), note.now()], [["a o"], "deleted"]);
+  await game.addLine(["a", "p"]);
+  assert.deepEqual([inStore(), note.now()], [["a n", "a o", "a p"], null]);
+  note.leave();
+});
+
+test("a move of a deleted game that the player deletes too does not come to the game brought again", async () => {
+  const { game, note } = await reviewWithVariation();
+  deleteWhole();
+  await game.addLine(["a", "n"]);
+  await game.deleteFrom(["a", "n"]);
+  bringElsewhere();
+  await game.addLine(["a", "o"]);
+  assert.deepEqual([inStore(), note.now()], [["a o"], null]);
+  note.leave();
+});
+
+test("moves that the store had before another tab deleted the game do not come back with the next move", async () => {
+  const { game, note } = await reviewWithVariation();
+  await whileFull(() => game.addLine(["a", "n"]));
+  await game.addLine(["a", "p"]); // takes the refused one along
+  assert.deepEqual([inStore(), note.now()], [["a m", "a n", "a p"], null]);
+  deleteWhole();
+  bringElsewhere();
+  await game.addLine(["a", "o"]);
+  assert.deepEqual([inStore(), note.now()], [["a o"], null]);
+  note.leave();
+});

@@ -18175,3 +18175,20 @@ item 10.
   moved the button by 16 px. In Segoe UI that was at 320 px on Hedge School and on Cyanotype, and from 385 to 420 px on
   Mistak. In DejaVu Sans it was at 320 px on Cyanotype, and from 430 to 475 px on Mistak. Now the help keeps the room of
   its longest text.
+
+### The note of a lost change stays until a store has the change (2027-01-01)
+
+abscls-6drqi, after abscls-ryvse's entry above. The designs are in [design 07](../design/07-lines-and-variations.md),
+item 7, and [design 04](../design/04-product-shape.md), item 1. Each cure's case was seen to fail on the old code in a
+unit test.
+
+- **A note that went too early.** Another tab deleted the game of an open review, and a move of that review was then on
+  the screen alone. The other tab brought the game again. The next move was kept and the note went, but no store had
+  the first move. The same happened to a move that a full store had refused before the deletion.
+- **The next kept change now takes the lost ones along.** The note holds the changes that the store lacks
+  (`NotKeptChange`, `changes`). When the game is there again, the write makes them first, in their order. The other
+  choice was a note that stays while a change is lost. That note is true too, but the player's move stays lost.
+- **The lost changes are made again only when the tab's memory has let them go.** Else the memory makes them, as before.
+  So a first variation that waited still gives way to another tab's later choice.
+- **The note stays in one case after a kept change:** the store keeps a move whose write began before an earlier move
+  was found lost. The next move takes the lost one along.

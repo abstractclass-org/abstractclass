@@ -612,9 +612,9 @@ test("a game deleted in another tab, and reads that work: the next change says s
   assert.equal(game.whyNotKept, null); // nothing of the player's is lost yet
   await game.addLine(["a", "m"]);
   assert.deepEqual([game.whyNotKept, db.rows(STORES.branches).has("g"), tabOnly(STORES.branches, "g")], ["deleted", false, null]);
-  await dbPut(STORES.games, "g", {}); // the game imported again: the browser keeps the next change
+  await dbPut(STORES.games, "g", {}); // the game imported again: the browser keeps the next change, and the lost one
   await game.addLine(["a", "o"]);
-  assert.deepEqual([game.whyNotKept, inStore()], [null, ["a o"]]);
+  assert.deepEqual([game.whyNotKept, inStore()], [null, ["a m", "a o"]]);
 });
 
 test("a first change that reads the kept variations again: the line never shows", async () => {
