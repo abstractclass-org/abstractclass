@@ -39,6 +39,12 @@ const OTHER: Record<(typeof SITES)[number]["name"], string> = {
 const turnedDown = (page: Page) =>
   page.getByRole("status").filter({ hasText: /No game reaches|cannot read this position/ });
 
+/** Why each site's reader does not read "not a position", as the player sees it. */
+const REASON: Record<(typeof SITES)[number]["name"], string> = {
+  "Hedge School": "a position has five fields: Blue's edges, Red's edges, the mover, the scores and the edge count",
+  "Cyanotype": "a position has seven fields: Blue's cells, Red's cells, Blue's hand, Red's hand, the mover, the scores and the moves played",
+  "Mistak": "a position must look like x5/x5/x5/x5/x5 1 1",
+};
 /** Clicks on each site's board that do nothing, and leave a line under the tools that says why. */
 const HINT: Record<(typeof SITES)[number]["name"], (page: Page, field: Locator) => Promise<void>> = {
   "Hedge School": async (page, field) => {
@@ -190,6 +196,14 @@ for (const site of SITES) {
         await Promise.all([opensWith(page, position), analyze.click()]);
       });
     }
+
+    test("the board editor: the reason for a wrong text is a whole sentence", async ({ page }) => {
+      const field = await openEditorPage(page, site.at("/editor"));
+      await field.fill("not a position");
+      await field.press("Enter");
+      await expect(page.locator("p[role=alert]"))
+        .toHaveText(`This is not a position that the editor can set up: ${REASON[site.name]}.`);
+    });
 
     test("the board editor: a wrong text, then Analyze by the keyboard leads to the field", async ({ page }) => {
       const field = await openEditorPage(page, site.at("/editor")), analyze = button(page, "Analyze");

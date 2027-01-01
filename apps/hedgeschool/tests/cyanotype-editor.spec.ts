@@ -416,5 +416,5 @@ test("the Import, a link and an analysis file with a komi: the board opens at it
   const field = page.getByLabel("Position, in the notation");
   await field.fill(`[Komi "300"] ${MIDDLE}`);
   await field.press("Enter");
-  await expect(page.getByRole("alert")).toHaveText(/^a position has seven fields/);
+  await expect(page.getByRole("alert")).toHaveText(/: a position has seven fields/);
 });

@@ -106,13 +106,13 @@ test.describe("Cyanotype", () => {
   test("the editor keeps a text typed before its code ran that is no position, and says why", async ({ page }) => {
     await typeEarly(page, `/editor#${new URLSearchParams({ position: CAPTURE })}`, "not a position");
     const reason = page.getByRole("alert");
-    await expect(reason).toHaveText(/^a position has seven fields/, { timeout: 120_000 });
+    await expect(reason).toHaveText(/: a position has seven fields/, { timeout: 120_000 });
     // The engine loads after the page has read the text, and reads the position that the address brought: the text
     // and its reason stay
     await expect(status(page)).toHaveText("A game can reach this position.", { timeout: 120_000 });
     await expect(page.getByLabel("Moves played")).toHaveValue("10");
     await expect(positionField(page)).toHaveValue("not a position");
-    await expect(reason).toHaveText(/^a position has seven fields/);
+    await expect(reason).toHaveText(/: a position has seven fields/);
   });
 });
 

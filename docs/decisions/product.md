@@ -18130,6 +18130,10 @@ item 10.
 - **The line about a click on the board** (such as "Click a cell in a hand first.") stands above the buttons. A text
   that read took it away, so in a press the buttons moved up. Now the line goes with the first letter that the player
   types or pastes in the panel, before any press. The field then moves up once, while the player types.
+- **The reason is a whole sentence on each site.** Hedge School and Cyanotype showed the reader's words as they are: "a
+  position has five fields: …", with a small first letter and no full stop. Now they have Mistak's sentence, "This is
+  not a position that the editor can set up: ….". The readers' words did not change, as the Import dialog shows them
+  too. At 390 pixels the reason now takes up to six lines on Hedge School, and up to seven on Cyanotype in DejaVu Sans.
 - **A press on Analyze right after a new position** could do nothing: the button was off until the engine's answer (on
   Cyanotype and Mistak after each change, on Hedge School after a position that was turned down). On Hedge School after
   a good position, the press opened the board before the engine had judged the new one. Now the press waits for the

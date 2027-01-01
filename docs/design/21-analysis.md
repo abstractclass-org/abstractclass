@@ -304,10 +304,12 @@ engine does by itself.
     - **The buttons stand under the field, above what the page says of it:** first Analyze, Standard start and Remove
       all edges, then the reason of a text that does not read, then the engine's answer. A press on a button takes the
       focus from the field, so the page reads a typed text between the press and the release. A line that came in above
-      a button moved it from under the pointer, and the browser sent no click. The reason can take six lines on a
+      a button moved it from under the pointer, and the browser sent no click. The reason can take seven lines on a
       phone, as it quotes up to 100 characters of the text, so no empty room waits for it. For a screen reader the
       reason is also the field's description, as the buttons stand between the two. The editors of Cyanotype and Mistak
       have the same order (`packages/review/src/EditorPosition.svelte`).
+    - **The reason is one sentence on the three sites:** "This is not a position that the editor can set up: …." Each
+      site's reader gives the words after the colon. The sentence is in `packages/review/src/editor.svelte.ts`.
     - **The line that says why a click on the board did nothing** stands above the buttons, under the tools. It goes
       when the player types in a field of the panel. So it does not go in a press on a button, where it would move the
       buttons up from under the pointer. The editors of Cyanotype and Mistak do the same.

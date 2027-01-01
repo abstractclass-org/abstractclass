@@ -16,8 +16,8 @@ import { readLocal, writeLocal } from "@abstractclass/storage/local.ts";
 export interface EditorSite<A> {
   key: string; // the position's key in this browser
   notation(): string | null; // the position being made, or null while a drag changes it: the change counts at its end
-  /** Sets up the position of a text, or says why it does not read. `from`: the page's address, the browser, or the
-   *  player, in the field. */
+  /** Sets up the position of a text, or says why it does not read, in words that can follow a colon. `from`: the
+   *  page's address, the browser, or the player, in the field. */
   read(text: string, from: "address" | "kept" | "typed"): string | null;
   /** The engine's answer on a position. Its refusal is an answer too. A failure of the engine throws
    *  (@abstractclass/engine's startCheck.ts, answered). */
@@ -156,7 +156,7 @@ export class BoardEditor<A> {
   readField = () => {
     const before = this.site.notation(), reason = this.site.read(this.field, "typed");
     this.taken = this.field;
-    if (reason) this.fieldError = { reason };
+    if (reason) this.fieldError = { reason: `This is not a position that the editor can set up: ${reason}.` };
     else this.newPosition(before);
   };
 

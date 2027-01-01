@@ -44,7 +44,7 @@
     notation: () => tps,
     read(text) {
       const p = editablePosition(text.trim());
-      if (typeof p === "string") return `This is not a position that the editor can set up: ${p}.`;
+      if (typeof p === "string") return p;
       load(p);
       return null;
     },
