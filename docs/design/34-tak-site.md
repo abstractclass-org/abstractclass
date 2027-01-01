@@ -645,8 +645,9 @@ shared ones (`packages/import`). The site's own part is the reader of playtak's 
     none had a move. A game in progress was not seen in the list.
   - **When playtak changes the shape of the list,** the tools draw nothing. They know the list by the texts of its
     11 column heads. A head with another text can be a renamed column, which would look hidden, and a game that
-    Mistak refuses would get a button. A click of the bookmarklet then gives the message of a page with no game. It
-    gives the same message on a list that has not loaded its rows, and on one where no game gets a button.
+    Mistak refuses would get a button. At `/games`, a click of the bookmarklet then gives the message of a page with no
+    game. It gives the same message there on a list that has not loaded its rows, and on one where no game gets a
+    button.
 - **A past game's own address** shows the same list, in two forms. `/games/<number>/view` lays a dialog with the game's
   PTN over the list, and `/games/<number>` downloads the PTN. (`/playtakviewer` and `/ninjaviewer` after the number
   leave at once for the viewer.) On these two:
