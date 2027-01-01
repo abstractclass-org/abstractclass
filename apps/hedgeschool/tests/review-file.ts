@@ -64,20 +64,28 @@ function withVariation(path: string, move: string): ReviewFileInput {
   return asFile("review.json", JSON.stringify(file));
 }
 
+/** The review file that openWithVariation opens on each site, also for a case that brings its game again. `move`: the
+ *  variation, a single move from the start. */
+export const VARIATION_FILES = {
+  hedgeschool: (move = "D10-F13") => withVariation("tests/fixtures/hedgefund-review.json", move),
+  cyanotype: (move = "1@-13,-1") => withVariation(STORED, move),
+  mistak: () => MISTAK_REVIEW,
+};
+
 /** Opens a finished review with a kept variation on each site, whose results are in the store, with the engine off and
- *  the consent answered. `move`: the variation, a single move from the start. Mistak's stored review has variations of
- *  its own. Answers why the case cannot run, or "". */
+ *  the consent answered. `move`: the variation (VARIATION_FILES). Mistak's stored review has variations of its own.
+ *  Answers why the case cannot run, or "". */
 export const openWithVariation = {
-  async hedgeschool(page: Page, _: BrowserContext, move = "D10-F13") {
-    await openReviewFile(page, withVariation("tests/fixtures/hedgefund-review.json", move),
+  async hedgeschool(page: Page, _: BrowserContext, move?: string) {
+    await openReviewFile(page, VARIATION_FILES.hedgeschool(move),
                          { engine: { on: false, gpu: "off" }, consent: { games: "denied" } });
     return "";
   },
-  async cyanotype(page: Page, context: BrowserContext, move = "1@-13,-1") {
+  async cyanotype(page: Page, context: BrowserContext, move?: string) {
     const skip = await noReview(page);
     if (skip) return skip;
     await declineGames(context);
-    await reviewStoredFile(page, withVariation(STORED, move));
+    await reviewStoredFile(page, VARIATION_FILES.cyanotype(move));
     return "";
   },
   async mistak(page: Page, context: BrowserContext) {
@@ -86,13 +94,6 @@ export const openWithVariation = {
     await openMistakReview(page);
     return "";
   },
-};
-
-/** The review file that openWithVariation opens on each site, for a case that brings its game again. */
-export const VARIATION_FILES: Record<keyof typeof openWithVariation, () => ReviewFileInput> = {
-  hedgeschool: () => withVariation("tests/fixtures/hedgefund-review.json", "D10-F13"),
-  cyanotype: () => withVariation(STORED, "1@-13,-1"),
-  mistak: () => MISTAK_REVIEW,
 };
 
 /** The three sites, each with its key in openWithVariation and in PLAYS (start-moves.ts). */

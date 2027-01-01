@@ -560,6 +560,8 @@ test("a removal of several keys that the browser fails leaves the store's values
   assert.deepEqual([rowsOf().has("w"), tabChange(STORES.games, "w")], [false, null]);
 });
 
+/** A player's own change, which does not wait beside its owner. */
+const add = (n: number) => dbUpdate<number[]>(STORES.branches, "k", v => [...(v ?? []), n], STORES.games);
 /** What a page hears of the records that the store has kept (onKept) while `job` runs, and after it up to the end of
  *  two reads that are asked for then: a write that fails reads the store once more before it ends. */
 async function heardIn(job: () => Promise<unknown>) {
@@ -569,7 +571,6 @@ async function heardIn(job: () => Promise<unknown>) {
 }
 
 test("a page hears what the store keeps of the memory: first what waits beside a game, then the game", async () => {
-  const add = (n: number) => dbUpdate<number[]>(STORES.branches, "k", v => [...(v ?? []), n], STORES.games);
   const save = () => dbUpdate<Row>(STORES.games, "k", r => ({ ...r, b: 2 }));
   await refuse("k", "full");
   db.full();
@@ -585,11 +586,13 @@ test("a page hears what the store keeps of the memory: first what waits beside a
   db.fail(1, "readwrite", STORES.branches);
   assert.deepEqual(await heardIn(() => dbKeep(STORES.games, "k", { a: 2 })), ["games k"]);
   assert.ok(tabOnly(STORES.branches, "k"));
+  // A put of several values brings it too
+  assert.deepEqual(await heardIn(() => dbPutMany(STORES.games, [["k", { a: 3 }]])), ["branches k"]);
+  assert.deepEqual([branchesOf("k"), tabOnly(STORES.branches, "k")], [[1], null]);
   await drop("k");
 });
 
 test("a page hears nothing of a delete or of another tab's write, and that a deleted record is lost", async () => {
-  const add = (n: number) => dbUpdate<number[]>(STORES.branches, "k", v => [...(v ?? []), n], STORES.games);
   const refused = async (n: number) => { db.full(); await add(n); db.full(false); };
   rowsOf().set("k", { a: 1 });
   await refused(1);
@@ -615,7 +618,6 @@ test("a page hears nothing of a delete or of another tab's write, and that a del
 
 for (const why of ["full", "fault"] as const) {
   test(`a player's own refused change (${why}) goes with a game that another tab deletes`, async () => {
-    const add = (n: number) => dbUpdate<number[]>(STORES.branches, "k", v => [...(v ?? []), n], STORES.games);
     rowsOf().set("k", { a: 1 });
     if (why === "full") db.full(); else db.fail(1, "readwrite", STORES.branches);
     await add(1);

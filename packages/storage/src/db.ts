@@ -446,8 +446,7 @@ const dropBeside = (owner: string, key: string) => {
 /** Takes the record `key` of `store` out of the memory, whose changes the store has kept or `lost` (KeptListener). Then
  *  come the records that wait beside it, and then the listeners hear it (onKept). */
 function letGo(store: string, key: string, lost = false) {
-  const held = tab.get(store)?.has(key);
-  forget(store, [key]);
+  const held = tab.get(store)?.delete(key);
   const brought = bringBeside(store, key);
   if (held) void brought.then(() => tell(store, key, lost));
 }
@@ -632,16 +631,14 @@ export async function dbReadThenDelete(store: string, read: string[],
 }
 /** Puts several values in one transaction. Answers how many the browser kept: all, or none when storage fails. After a
  *  refusal or a fault the tab's memory holds them all, and the answer counts them, unless the browser cannot copy one
- *  of them. It writes the store of the analyses alone, which own no other record. A put of a store of owners (the
- *  games) has to call bringBeside too, as dbKeep and dbUpdate do (letGo): else what waits beside a game stays in the
- *  memory. */
+ *  of them. What waits beside a kept one follows it (letGo). */
 export async function dbPutMany(store: string, entries: [string, unknown][]): Promise<number> {
   if (!entries.length) return 0;
   const outcome = await attempt(store, "readwrite", s => {
     for (const [key, value] of entries) s.put(value, key);
     return () => entries.length;
   });
-  if ("value" in outcome) { forget(store, entries.map(([key]) => key)); return outcome.value; }
+  if ("value" in outcome) { for (const [key] of entries) letGo(store, key); return outcome.value; }
   if (outcome.uncopyable) return 0;
   // Always over the store's value, with no read of it: a result's key names its position, its search and its depth, so
   // that two values of one key are as good
