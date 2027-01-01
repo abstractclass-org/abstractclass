@@ -24,7 +24,8 @@ export interface PlaytakDeps extends ProxyDeps {
 
 const cloudflare: PlaytakDeps = {
   fetch: request => fetch(request),
-  // Cloudflare's Cache API. It caches nothing on a *.pages.dev address.
+  // Cloudflare's Cache API. It works in a Pages Function on a custom domain and on a *.pages.dev address alike
+  // (https://developers.cloudflare.com/workers/runtime-apis/cache/).
   cache: () => (globalThis as { caches?: { default?: Cache } }).caches?.default,
   wait: ms => new Promise(done => setTimeout(done, ms)),
   timeout: 8000,

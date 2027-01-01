@@ -36,7 +36,8 @@ export interface ProxyContext { request: Request; waitUntil(promise: Promise<unk
 
 const cloudflare: ProxyDeps = {
   fetch: request => fetch(request),
-  // Cloudflare's Cache API, as the guide's Worker uses it. It caches nothing on a *.pages.dev address.
+  // Cloudflare's Cache API, as the guide's Worker uses it. It works in a Pages Function on a custom domain and on a
+  // *.pages.dev address alike (https://developers.cloudflare.com/workers/runtime-apis/cache/).
   cache: () => (globalThis as { caches?: { default?: Cache } }).caches?.default,
 };
 
