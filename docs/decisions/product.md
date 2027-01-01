@@ -18145,6 +18145,9 @@ item 10.
   - The reasons for a position that was turned down went in the press. In a window of 390 by 720 px, scrolled to its
     end, the page got shorter and Analyze moved 104 px on Hedge School, 20 px on Cyanotype and 211 px on Mistak. Now the
     lines under the buttons keep their room until the click.
+  - In Chromium 153 a right click ends with no click, and a finger that moves off ends with `pointercancel`. So the room
+    also goes half a second after the pointer's up. It does not go at the up itself: a finger's click is an event of its
+    own, which comes after the up.
   - Cyanotype builds its board again for a new position, and the browser scrolled the page to follow the board's hexes
     (scroll anchoring). Analyze moved 57 px in a window of 1280 by 720 px. Now the board takes no part in it.
   - On a phone 390 px wide, "1 move left in the turn" stood beside Cyanotype's count, and "2 moves left in the turn"

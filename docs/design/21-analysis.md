@@ -346,7 +346,9 @@ engine does by itself.
       pointer gets no click. Three things keep it in its place:
       - The lines under the buttons keep their height from the start of a press to its click, on each site (`room` in
         `packages/review/src/EditorPosition.svelte`). The engine's reasons for the position before go in the press,
-        and on a page scrolled to its end, a shorter page would move the buttons down.
+        and on a page scrolled to its end, a shorter page would move the buttons down. A press can also end with no
+        click, such as a right click. The lines then let their height go half a second after the pointer's up. They do
+        not do it at once, because a finger's click is an event of its own that comes after the up.
       - The words beside the count ("1 edge left in the turn") keep the room of the longest ones, on Hedge School and
         on Cyanotype. Longer words can take a line of their own on a phone.
       - Cyanotype builds its board again for each new position. The browser does not scroll the page to follow the

@@ -160,6 +160,12 @@ for (const site of SITES) {
       return { before, after: await places() };
     };
 
+    /** Scrolls to the end of the page, where a player reads the reasons. */
+    const toEnd = (page: Page) => turnedDown(page).evaluate(async line => {
+      for (let box: Element | null = line; box; box = box.parentElement) box.scrollTop = box.scrollHeight;
+      await new Promise(requestAnimationFrame);
+    });
+
     /** The board opens with `position`, which the address gives until the page's code takes it. */
     const opensWith = (page: Page, position: string) => page.waitForURL(url =>
       url.pathname === "/analysis" && new URLSearchParams(url.hash.slice(1)).get("position") === position,
@@ -218,13 +224,45 @@ for (const site of SITES) {
       await field.fill(TURNED_DOWN[site.name]);
       await field.press("Enter");
       await expect(turnedDown(page)).toBeVisible({ timeout: 60_000 });
-      await turnedDown(page).evaluate(async line => { // to the end of the page, where a player reads the reasons
-        for (let box: Element | null = line; box; box = box.parentElement) box.scrollTop = box.scrollHeight;
-        await new Promise(requestAnimationFrame);
-      });
+      await toEnd(page);
       const { before, after } = await pressAfter(page, field, OTHER[site.name], analyze, turnedDown(page), 0);
       expect(after).toEqual(before);
       await Promise.all([opensWith(page, OTHER[site.name]), page.mouse.up()]);
+    });
+
+    // Chromium sends the finger's click after the up, as an event of its own: a page that lets its lines go at the up
+    // moves the button before the click
+    test("the board editor: a position turned down, then a finger's press on Analyze for a new one opens it", async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 720 });
+      const finger = await page.context().newCDPSession(page);
+      await finger.send("Emulation.setTouchEmulationEnabled", { enabled: true }); // before the page: it changes the layout
+      const field = await openEditorPage(page, site.at("/editor")), analyze = button(page, "Analyze");
+      await field.fill(TURNED_DOWN[site.name]);
+      await field.press("Enter");
+      await expect(turnedDown(page)).toBeVisible({ timeout: 60_000 });
+      await toEnd(page);
+      await field.fill(OTHER[site.name]);
+      await analyze.hover(); // in view, and under no other box
+      const { x, y, width, height } = (await analyze.boundingBox())!;
+      await finger.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x + width / 2, y: y + height / 2 }] });
+      await page.waitForTimeout(100); // a player's press
+      await Promise.all([opensWith(page, OTHER[site.name]), finger.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })]);
+    });
+
+    test("the board editor: a press that ends with no click leaves no empty room under the buttons", async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 720 }); // beside the board, the panel can be taller than its lines
+      const field = await openEditorPage(page, site.at("/editor"));
+      await field.fill(TURNED_DOWN[site.name]);
+      await field.press("Enter");
+      await expect(turnedDown(page)).toBeVisible({ timeout: 60_000 });
+      const under = () => page.locator("section").filter({ has: field }).evaluate(panel => // from the last line to the panel's end
+        Math.round(panel.getBoundingClientRect().bottom
+                   - [...panel.querySelectorAll("[role=status]")].at(-1)!.lastElementChild!.getBoundingClientRect().bottom));
+      const before = await under();
+      await field.fill(OTHER[site.name]);
+      await button(page, "Analyze").click({ button: "right" });
+      await expect(turnedDown(page)).toHaveCount(0, { timeout: 60_000 });
+      await expect.poll(under).toBe(before);
     });
 
     // The widths are many, as the width at which the words take a line of their own depends on the font

@@ -29,6 +29,10 @@
   // the engine's reasons for the position before then go. On a page scrolled to its end, a shorter page would move the
   // buttons down, away from the pointer, and the browser would send no click.
   let room = $state(0);
+  // A press can end with no click: a right click, or a finger that moves off. So the room also goes some time after the
+  // pointer's up, and not at once: a finger's click is an event of its own, which comes after the up.
+  let up: ReturnType<typeof setTimeout> | undefined;
+  const free = () => { room = 0; };
   onMount(() => {
     if (input.value) return; // the player typed a text before this code ran (BoardEditor.open reads it)
     void tick().then(() => { if (document.activeElement === input) input.select(); });
@@ -36,8 +40,9 @@
 </script>
 
 <!-- A click or a letter anywhere else ends the wait of a press on Analyze -->
-<svelte:window onclick={e => { room = 0; if (!analyze.contains(e.target as Node)) editor.stay(); }} oninput={editor.stay}
-               onpointerdown={() => { room = said.getBoundingClientRect().height; }} onpointercancel={() => { room = 0; }} />
+<svelte:window onclick={e => { free(); if (!analyze.contains(e.target as Node)) editor.stay(); }} oninput={editor.stay}
+               onpointerdown={() => { clearTimeout(up); room = said.getBoundingClientRect().height; }}
+               onpointerup={() => { up = setTimeout(free, 500); }} onpointercancel={free} />
 
 <div class="grid gap-1">
   <label for="position-text" class="text-sm">{@render children()}</label>
