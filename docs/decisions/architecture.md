@@ -1585,3 +1585,13 @@ and so are the lists: 1,775 cases in Chromium and 45 in WebKit.
   and a whole browser context. `cyanotype-import.spec.ts` counts workers across a load, which no other spec does.
 - **A review with an older mark** (abscls-tihq): `earlierReview` with `named: false` now removes the file's own search
   too, so Mistak's spec uses it as it is. The files that it makes are the same as before, byte for byte.
+
+### The early specs read the room's box, and the last copied helpers have one copy (2027-01-01)
+
+abscls-k8a20. Test files alone. The cases are the same: 1,775 in Chromium and 45 in WebKit.
+
+- **No room for a last review** was checked with `toBeHidden()`, in `cyanotype-review-early.spec.ts` and
+  `mistak-review-early.spec.ts`. The row of the room is `invisible` where the room is kept too, and Playwright takes
+  that for hidden, so the check passed on a page that keeps the room for nobody. It now reads the row's box, which is
+  null with no room. The row itself is in every prerendered Review tab, so a count of it would say nothing. The case
+  of a kept last review reads the box after the check that nothing shows, as that check also passes with no room.

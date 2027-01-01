@@ -37,7 +37,8 @@ test("before the page's code runs, an address that names a game shows the line, 
     await openHeldReview(page, hold, atCyanotype(address));
     await expect(heading(page), address).toBeVisible();
     await expect(reading(page), address).toBeHidden();
-    await expect(lastRoom(page), address).toBeHidden(); // no last review kept: no room
+    // No last review kept: no room, not an invisible one either. Its row is in the page and has no box
+    expect(await lastRoom(page).boundingBox(), address).toBeNull();
   }
 });
 
@@ -46,11 +47,12 @@ test("before the page's code runs, a last review kept in this browser keeps the 
   await keepBefore(page, LAST_REVIEW_KEY, { id: "g1" }); // the head's script reads only whether the key holds a value
   await openHeldReview(page, await holdScripts(page), atCyanotype("/review"));
   await expect(heading(page)).toBeVisible();
-  // The row keeps its height and shows nothing (`invisible`): its text has a box, above the heading
+  // The row keeps its height and shows nothing (`invisible`): its text has a box, above the heading. A row with no room
+  // is not visible either, so the box is read after that check, when the page has its styles
+  await expect(lastRoom(page)).not.toBeVisible();
   const room = await lastRoom(page).boundingBox(), top = await heading(page).boundingBox();
   expect(room?.height).toBeGreaterThan(0);
   expect(room!.y).toBeLessThan(top!.y);
-  await expect(lastRoom(page)).not.toBeVisible();
 });
 
 test("an address with an empty game id gets the Review tab once the page's code runs, as on Hedge School",
