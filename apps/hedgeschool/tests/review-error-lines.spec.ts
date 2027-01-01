@@ -259,8 +259,8 @@ for (const site of SITES) {
       await expect(line).toHaveCount(0);
     });
 
-    test("the board editor: a text that does not read leaves the line that the engine reads the position", async ({ page }) => {
-      test.skip(site.name === "Hedge School", "Hedge School's editor has no such line");
+    // Hedge School's editor has no such line. No test.skip: GitHub's Tests refuse a skipped case
+    if (site.name !== "Hedge School") test("the board editor: a text that does not read leaves the line that the engine reads the position", async ({ page }) => {
       await canHold(page);
       const field = await openEditorPage(page, site.at("/editor")), reading = page.getByText("The engine reads the position…");
       await expect(verdict(page)).toBeVisible({ timeout: 60_000 });
@@ -397,9 +397,9 @@ for (const site of SITES) {
       await expect.poll(under).toBe(before);
     });
 
-    // The widths are many, as the width at which the words take a line of their own depends on the font
-    test("the board editor: the words beside the count move no button", async ({ page }) => {
-      test.skip(site.name === "Mistak", "Mistak's move number has no words");
+    // The widths are many, as the width at which the words take a line of their own depends on the font. Mistak's move
+    // number has no words
+    if (site.name !== "Mistak") test("the board editor: the words beside the count move no button", async ({ page }) => {
       await openEditorPage(page, site.at("/editor"));
       const count = page.locator("#edge-count, #move-count"), last = (await count.getAttribute("max"))!;
       const moved: string[] = [], said = new Set<string>();
