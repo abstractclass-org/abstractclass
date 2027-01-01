@@ -53,10 +53,9 @@ export class EditorTestPage {
     const location = { hash, pathname: "/editor", href: "https://site.test/editor", origin: "https://site.test",
                        assign: (url: string) => { this.log.push(`open ${url}`); },
                        reload: () => { this.log.push(`load ${location.hash}`); } };
-    const hears = new Set<[string, () => void]>();
-    const send = (event: string) => { for (const [type, hear] of hears) if (type === event) hear(); };
-    this.link = hash => { location.hash = hash; send("hashchange"); };
-    this.hide = () => send("pagehide");
+    const events = new EventTarget();
+    this.link = hash => { location.hash = hash; events.dispatchEvent(new Event("hashchange")); };
+    this.hide = () => { events.dispatchEvent(new Event("pagehide")); };
     const globals = {
       location,
       history: { state: null, replaceState: (_: unknown, __: string, url: string) => {
@@ -68,10 +67,8 @@ export class EditorTestPage {
         if (this.refuses) throw new DOMException("Write permission denied.", "NotAllowedError");
         this.log.push(`copy ${text}`);
       } } },
-      addEventListener: (type: string, hear: () => void) => { hears.add([type, hear]); },
-      removeEventListener: (type: string, hear: () => void) => {
-        for (const heard of hears) if (heard[0] === type && heard[1] === hear) hears.delete(heard);
-      },
+      addEventListener: events.addEventListener.bind(events),
+      removeEventListener: events.removeEventListener.bind(events),
       Worker: FakeWorker,
       fetch: async (url: string) => (url === "/engine/manifest.json" ? new Response(await manifest ? MANIFEST : null, { status: await manifest ? 200 : 404 }) : new Response("")),
     };
