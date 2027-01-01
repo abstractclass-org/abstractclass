@@ -28,8 +28,8 @@ const GAMES = JSON.parse(/<script type="application\/json" id="games">([^]*?)<\/
 const REFUSED = [999928, 999926, 999925, 999924, 999923];
 const label = (game: Game) => `Open in Mistak: ${game.white} vs ${game.black}`;
 
-/** Shows the list at its own address or at a past game's, and runs the tool there. Gives the addresses that the browser asked for, and `start`, which runs the
- *  tool again. */
+/** Shows the list at its own address or at a past game's, and runs the tool there. Gives the addresses that the browser
+ *  asked for, and `start`, which runs the tool again. */
 async function openList(page: Page, tool: ToolName, address = LIST) {
   const run = await toolCode(page, SITE, tool, new URL(LIST).origin);
   const asked = await servePage(page, OUTSIDE, address, html);

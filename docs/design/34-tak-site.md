@@ -685,7 +685,8 @@ shared ones (`packages/import`). The site's own part is the reader of playtak's 
   board needs WebGL). The client's move list, names and row of buttons were as the saved pages hold them, and it
   showed that the button does not fit at the end of the row.
 - **The tests of the list** (`mistak-list.spec.ts`) read a stand-in, `playtak-history.html`, written by hand with
-  made-up players and numbers in the shape that the real list showed. **What no test covers:** a change of the real
+  made-up players and numbers in the shape that the real list showed. At `/games/<number>/view`, it lays a dialog with
+  a made-up PTN over the list. At `/games/<number>`, it downloads nothing. **What no test covers:** a change of the real
   list, its dark colours, its other page sizes, the real Function's answer to a button's game (the tests answer in its
   place), Tampermonkey itself, and the tools of two sites in one cell. No other tool of ours runs on playtak.
 

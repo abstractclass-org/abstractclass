@@ -18063,3 +18063,24 @@ part in [design 11](../design/11-early-access.md), "Buttons in the history lists
   before, at the view's own margin.
 - **A text alone on a page** (a board that did not open, "Reading the game with the engine's rules…") keeps its narrower
   column: no board stands under it to line up with.
+
+## Mistak's tools at a past game's own address (2027-01-01)
+
+The list's buttons show at `/games/<number>` and `/games/<number>/view` too, and a click of the bookmarklet there also
+opens the address's game by its number ([design 34](../design/34-tak-site.md), "The tools for playtak's pages").
+
+- **The real page,** three loads in headless Chromium 153, with no login and with the tools' new code. Tampermonkey's
+  functions were stubs, and the script answered the import page itself. Both addresses stayed, and the list came with
+  its 50 rows. 35 had a button, in the ID cell.
+- **At `/view`,** playtak's dialog is 300 by 554 pixels at the middle of an 800-pixel-high window, and its dark layer
+  covers the whole window. At 1,280 pixels, the dialog lies beside the buttons, and the layer takes their clicks. At
+  390, the dialog lies over each button in view. With the dialog closed, a button opened the import page in a new tab.
+  The userscript's menu entry gave the import address with the number while the dialog was open.
+- **At `/games/<number>`,** the page started one download. A click of the bookmarklet drew the buttons and opened one
+  new tab at the import page. It sent no request to playtak.
+- **At `/games/0`,** the list shows too. The bookmarklet drew no button, and gave the message of a page with no game.
+- **The address kept its number** on the next page of the list. So a later click of the bookmarklet opens the same game.
+- **The buttons come before the game's tab.** The new tab takes the player away, and a browser that blocks it sends the
+  list's own tab to the import page. In the other order, the player would come back to a list with no buttons.
+- **The message for a game from another start** says "set-up start", the glossary's term. The message that told the
+  player to copy a past game's address is gone: no page shows it any more.
