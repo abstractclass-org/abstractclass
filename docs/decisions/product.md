@@ -18034,7 +18034,9 @@ part in [design 11](../design/11-early-access.md), "Buttons in the history lists
   - The view takes its height from the window's, and did not count a line over it. The view moved down by the line's
     room: 54 pixels for one line, 76 for two. Where the width limits Hedge School's square board, the board had 118
     pixels to spare, so only the side column's own measure mattered. That measure did not run again when the view moved
-    and kept its size: after a refused file on an open board, the step buttons ended at 925 pixels of 900.
+    and kept its size: after a file that the page could not read, over an open board, the step buttons ended at 925
+    pixels of 900. The lines' room now runs that measure at each change. A file whose moves the rules refuse does not
+    show this fault, because the page loads again with its notice.
 - **Measured with a refused link,** in Chromium with Segoe UI, in pixels (the notice's left edge less the board's, then
   the lowest edge of the step buttons):
 
@@ -18052,6 +18054,9 @@ part in [design 11](../design/11-early-access.md), "Buttons in the history lists
   one line, Hedge School's board goes from 767 to 732 pixels wide and moves 17 pixels to the right. The boards of the
   other two keep their width and lose 35 pixels of height. A click on the board plays the right move with the line and
   after it.
+- **One window has one layout.** In 234 windows from 804 to 1,500 pixels wide, at 900 and at 560 pixels high, with
+  notices of one to five lines, each width gave the same places from a wider window as from a narrower one, on the
+  three sites. The lines' room was not measured again after the page settled, nor during a search.
 - **With no line nothing changes:** the pictures before and after are the same, byte for byte, at 390, 800, 1,100, 1,440
   and 1,920 pixels, on the Analysis boards, a review of each site and Openings.
 - **In one column** the lines push the board down and the step bar stays fixed. The lines stand 16 pixels higher than
