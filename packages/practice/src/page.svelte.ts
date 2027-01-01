@@ -19,7 +19,7 @@ import { PracticeBot } from "./bot.ts";
 import { startBot } from "./botForms.ts";
 import type { BotMode } from "./botMessages.ts";
 import { NotKept, gameTabOnly } from "@abstractclass/analysis/games.ts";
-import type { TabOnly } from "@abstractclass/storage/db.ts";
+import { STORES, onKept, type TabOnly } from "@abstractclass/storage/db.ts";
 import { holdRun, whenLeft } from "./gameLock.ts";
 import { keptOrTold, type PracticeGame, type PracticeStatus, type PracticeStop } from "./game.svelte.ts";
 import { WARNS_OF_LOSS, isCopyOf, komiRule, newPractice, nextStart, practiceFrom, practiceOutcome, replaceCopy, runOf,
@@ -119,6 +119,7 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   // fault), until the next game: at the game's end (GameEnd) and on the settings card (PracticeNotice). The game's
   // review works in this tab.
   tabOnly = $state.raw<TabOnly | null>(null);
+  private tabOnlyId: string | null = null; // the game that it is about, by its id in Your games
   // The next game's start, from the Analysis board's Play: a set-up start (null: the standard start), and a record's
   // moves from it.
   brought = $state.raw<Brought | null>(null);
@@ -191,7 +192,8 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
         this.trackEnd(g, practiceOutcome(scores, g.human, g.resigned, result));
       });
     });
-    onDestroy(() => { this.left = true; this.game?.end(); this.rules?.terminate(); this.free?.(); });
+    const stop = onKept(this.keptSince);
+    onDestroy(() => { stop(); this.left = true; this.game?.end(); this.rules?.terminate(); this.free?.(); });
   }
 
   /** The page's start, as it mounts: the game in progress or the settings card, then the engine's rules, which check
@@ -518,7 +520,17 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
   private tellNotKept = (why: NotKept) => { this.notKept = why; };
   /** The last game's id in Your games, or null: the page says when this tab alone holds it (tabOnly). A game set aside
    *  that the browser keeps leaves what the page says of the last game, whose save can end during that wait. */
-  private tellKept = (id: string | null) => { if (id) this.tabOnly = gameTabOnly(id) ?? this.tabOnly; };
+  private tellKept = (id: string | null) => {
+    const why = id && gameTabOnly(id);
+    if (why) [this.tabOnly, this.tabOnlyId] = [why, id];
+  };
+  /** The browser has kept since the game that this tab alone held, so the page's lines on it go. A save of a side copy
+   *  (saveLeft) can do that: Your games has one game for the same moves from the same start, whoever played them. */
+  private keptSince = (store: string, id: string, lost: boolean) => {
+    if (lost || store !== STORES.games || id !== this.tabOnlyId) return;
+    this.tabOnly = this.tabOnlyId = null;
+    if (this.notKept?.held === id) this.notKept = null;
+  };
 
   /** A takeback, from the latest position: the board shows it after. */
   takeback() {

@@ -601,12 +601,13 @@ How strong each setting plays against people is not measured yet.
   which both show above the tab's line. Each site's game keeps its end in Your games through the practice's game
   (`save`, with the site's `keepGame`), which tells the page the game's id (`onKept`: the page reads whether this
   tab alone holds it, `tabOnly`) or why the browser did not keep it (`NotKept`). The page keeps either until the next
-  game (`tabOnly`, `notKept`), and a game set aside tells it too. The links of the game's end load the next page in a
-  browser that keeps the site's data. In a tab that holds games alone, the router opens them, so that the tab keeps them
-  (`@abstractclass/site/tabPage.svelte.ts`). Practice's own end (`onDestroy`) ends its rules worker and its bot, as a
-  load of the page did. The frame and the move list go to one column by the review's query (`ONE_COLUMN`, the
-  `one-column-layout` variant in `packages/review/src/review.css`). `ReplaceGame.svelte`: the question when a start
-  comes while a game is in progress, with each site's words.
+  game (`tabOnly`, `notKept`), and a game set aside tells it too. Both go earlier when the browser keeps the game after
+  all: a side copy of another game with the same moves is the same game in Your games. The links of the game's end load
+  the next page in a browser that keeps the site's data. In a tab that holds games alone, the router opens them, so
+  that the tab keeps them (`@abstractclass/site/tabPage.svelte.ts`). Practice's own end (`onDestroy`) ends its rules
+  worker and its bot, as a load of the page did. The frame and the move list go to one column by the review's query
+  (`ONE_COLUMN`, the `one-column-layout` variant in `packages/review/src/review.css`). `ReplaceGame.svelte`: the
+  question when a start comes while a game is in progress, with each site's words.
 - **What a game of another kind gives,** each an option whose default is Hedge School's behavior. A game with several
   board sizes or its own komi gives one object, `PracticeRules` (`practice.ts`): its sizes, and the komi's rule at a
   start (`KomiRule`: the largest komi, its grain and its step, whose points it is, and its words). The site gives it to

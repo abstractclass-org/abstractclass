@@ -18197,3 +18197,8 @@ unit test.
   show. Now `onKept` also tells that a record is lost when this tab deletes it (`dbDelete`), and the reason goes with
   it. No second signal was needed. The Review tab's delete of one game is the only way in which a tab deletes a game,
   on the three sites. No page deletes all games.
+- **The practice page's line of a game that this tab alone holds** could stay after the browser had kept the game. Your
+  games has one game for the same start, moves and komi. So the save of a side copy of another game with the same moves
+  keeps the held game too. The page waits up to 10 seconds for the other tab to close, and the save can thus come while
+  the card shows the line. The page now hears `onKept`, and the line goes, with the error line of a fault. This case is
+  rare: it needs the same moves in two games, and space in the store again within those seconds.
