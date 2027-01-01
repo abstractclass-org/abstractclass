@@ -39,8 +39,9 @@ import { moduleOf } from "@abstractclass/engine/client.ts";
 import config from "../playwright.config.ts";
 import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
 import { DISPLAY_KEY, ENGINE_KEY } from "../../cyanotype/src/lib/site.ts";
-import { CYANOTYPE, LITE, OTHER_STORED, SPREAD_BOARD, STORED, TEST_GAME, TURNS, keptResults, pasteRecord, putResults,
-         readStored, testRecord } from "../tests/cyanotype-review.ts";
+import { CYANOTYPE, LITE, OTHER_STORED, SPREAD_BOARD, STORED, TEST_GAME, TURNS, pasteRecord, readStored,
+         testRecord } from "../tests/cyanotype-review.ts";
+import { keptResults, putResults } from "../tests/site-store.ts";
 
 if (!CYANOTYPE) throw new Error("CYANOTYPE_BASE_URL gives no Cyanotype preview");
 const named = process.argv.slice(2).map(f => f.replaceAll("\\", "/")); // a path of cmd.exe's too

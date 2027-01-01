@@ -15,16 +15,17 @@
 // cases skip, with a message, when MISTAK_BASE_URL gives no preview. Run:
 // npx playwright test tests/mistak-analysis-file.spec.ts --project=chromium, with MISTAK_BASE_URL.
 import { expect, test, type Page } from "./page-log.ts";
-import { ANALYSIS_FILE_VERSION } from "../../../packages/analysis/src/files.ts";
 import { EARLIER_MARK, engineFiles, readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
 import { boardOfRecord } from "../../mistak/src/lib/game/board.ts";
 import { parseRecord } from "../../mistak/src/lib/game/record.ts";
-import { keptResults, putResults } from "./cyanotype-review.ts";
+import { WIDTHS, analysisFile, boardShows } from "./keep-board.ts";
+import { GONE } from "./networks.ts";
 import { fileInput } from "./review-file.ts";
 import { MISTAK, MISTAK_LOCK, NO_MISTAK, atMistak, checkStored, engineAtReview, expectNoSearch, keepEngineAt,
          keepEngineOff, readMistakReview, reviewTab } from "./mistak-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
 import { settingsPanel } from "./settings-panel.ts";
+import { keptResults, putResults } from "./site-store.ts";
 
 // The consent card of a build that stores practice games would cover the board (mistak-consent.ts).
 test.beforeEach(({ context }) => declineMistakGames(context));
@@ -38,27 +39,16 @@ const NAME = NETWORK.displayName ?? NETWORK.id;
 const SEARCH = readAnalysisKey(STORED.analyses[0][0]).search;
 /** The keys of the stored review's results. */
 const STORED_KEYS = STORED.analyses.map(([key]) => key);
-/** A network file that no lock ships: the results' keys of a network that Mistak does not have name it. */
-const GONE = "ab".repeat(32);
-/** The widths of analysis-file-network.spec.ts: a wide screen and a phone. */
-const WIDTHS = [{ width: 1376, height: 900 }, { width: 390, height: 844 }];
 /** The engine on at the stored review's depth (512 visits a position), on the CPU, with Mistak's network. */
 const AT_REVIEW = engineAtReview(true);
 
 /** The test game's board: its line from its start, at its komi. */
 const BOARD = boardOfRecord(parseRecord(STORED.record));
 
-/** An analysis file of Mistak's format, as the board's Load and the Review tab take it: the test game's board, the
- *  results `analyses`, and the engine field `engine` when given (a file written before the field has none). */
-function analysisFile(analyses: [string, unknown][], engine?: object) {
-  const file = { format: "mistak-analysis", version: ANALYSIS_FILE_VERSION, exported: "", site: "x",
-                 ...(engine ? { engine } : {}), board: BOARD, analyses };
-  return { name: "analysis.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) };
-}
 /** The file of Mistak's network: the stored review's results, with no engine field, so that their keys give it. */
-const OWN_FILE = analysisFile(STORED.analyses);
+const OWN_FILE = analysisFile("mistak-analysis", BOARD, STORED.analyses);
 /** The file of the network "Takumi 0.0", which Mistak does not have: the stored review's results as its. */
-const GONE_FILE = analysisFile(
+const GONE_FILE = analysisFile("mistak-analysis", BOARD,
   STORED.analyses.map(([key, value]): [string, unknown] => [key.replace(`|${NETWORK.sha256}|`, `|${GONE}|`), value]),
   { network: "takumi-gone", networkName: "Takumi 0.0", model: GONE, search: SEARCH });
 /** The question for GONE_FILE (@abstractclass/analysis/files.ts, networkQuestion). */
@@ -68,9 +58,6 @@ const GONE_TEXT = "The results in this analysis file are from Takumi 0.0, a netw
 const goneDialog = (page: Page) => page.getByRole("dialog", { name: "The file's network is not available" });
 /** The moves in the board's move list. */
 const moves = (page: Page) => page.locator("button.mv[data-path]");
-/** Waits until the Analysis board shows its view, no longer its skeleton. */
-const boardShows = (page: Page, timeout = 90_000) =>
-  expect(page.locator("main.review:not([aria-busy])")).toBeVisible({ timeout });
 /** Checks that the board shows its position's result from the store and asks the engine for no search: the engine has
  *  its network, the position's candidates show, and the count saw no search a moment later. */
 async function resultsWithNoSearch(page: Page) {

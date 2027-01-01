@@ -31,11 +31,12 @@ import { keepBefore } from "./keep-before.ts";
 import { candidateRows, headers, toMove } from "./move-header.ts";
 import { EARLIER_REVIEWED, earlierReview, openReviewFile } from "./review-file.ts";
 import { FIXTURE } from "./win-review.ts";
-import { LITE, noReview, putResults, reviewTestGame } from "./cyanotype-review.ts";
+import { LITE, noReview, reviewTestGame } from "./cyanotype-review.ts";
 import {
   MISTAK, NO_MISTAK, atMistak, checkStored, engineAtReview, keepEngineAt, openMistakReview, readMistakReview,
   withStoredThreat,
 } from "./mistak-review.ts";
+import { putResults } from "./site-store.ts";
 
 test.describe.configure({ timeout: 240_000 });
 

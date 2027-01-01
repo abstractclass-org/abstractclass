@@ -5,8 +5,8 @@
 // engine's files the test skips, with a message, and fails in CI. Run: npm run test:layout --
 // tests/cyanotype-live-review.spec.ts, with CYANOTYPE_BASE_URL.
 import { expect, test } from "./page-log.ts";
-import { LIVE_TURNS, LIVE_WAIT, engineWork, keptResults, noReview, reviewFirstTurns, storedResults }
-  from "./cyanotype-review.ts";
+import { LIVE_TURNS, LIVE_WAIT, engineWork, noReview, reviewFirstTurns, storedResults } from "./cyanotype-review.ts";
+import { keptResults } from "./site-store.ts";
 
 test.use({ viewport: { width: 1376, height: 952 } });
 

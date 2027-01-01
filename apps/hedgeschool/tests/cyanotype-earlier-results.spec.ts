@@ -16,7 +16,8 @@ import { EARLIER_MARK, SHAPE_MARK, SHAPE, engineFiles, lineKeyMoves, readAnalysi
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
 import { gameId } from "../../cyanotype/src/lib/game/store.ts";
-import { CYANOTYPE, keptResults, noReview, putResults, readStored, testRecord } from "./cyanotype-review.ts";
+import { CYANOTYPE, noReview, readStored, testRecord } from "./cyanotype-review.ts";
+import { keptResults, putResults } from "./site-store.ts";
 
 /** The search of the earlier engine whose results the game's review snapshot reads. */
 const READ_SEARCH = "0e100000";

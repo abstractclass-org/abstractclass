@@ -5,6 +5,7 @@
 // goes straight to the review (design 18). On the review, a link's record gets the Review tab. Each test opens a
 // fresh browser context, so its store starts empty.
 import { test, expect, type Page } from "./page-log.ts";
+import { stored } from "./site-store.ts";
 import { BOARD_AT_KEY } from "../src/lib/keys.ts";
 
 const record = '[Event "meaf.us game"]\n[Site "meaf.us"]\n[Blue "Ann"]\n[Red "Bo"]\n[Result "*"]\n\n1. D10-E13 2. Q10-R8 O11-Q10 *\n';
@@ -12,17 +13,6 @@ const record = '[Event "meaf.us game"]\n[Site "meaf.us"]\n[Blue "Ann"]\n[Red "Bo
  *  the page showed, when it said. */
 const toolLink = (at?: number, game = record) =>
   "/import#" + new URLSearchParams({ tool: "bookmarklet", v: "1", site: "meaf.us", ...(at === undefined ? {} : { at: String(at) }), record: game });
-
-/** The browser's store: one store's keys, or one value (@abstractclass/storage/db.ts). */
-const stored = (page: Page, store: string, key?: string) => page.evaluate(([store, key]) => new Promise(resolve => {
-  const open = indexedDB.open("learn-enclosure");
-  open.onsuccess = () => {
-    const names = open.result.objectStoreNames;
-    if (!names.contains(store)) { open.result.close(); resolve(key ? undefined : []); return; }
-    const s = open.result.transaction(store).objectStore(store), get = key ? s.get(key) : s.getAllKeys();
-    get.onsuccess = () => { open.result.close(); resolve(get.result); };
-  };
-}), [store, key] as const);
 
 /** The board's position on screen, which it keeps for the next visit, once it has one: its edges from the start. */
 const boardAt = (page: Page) =>

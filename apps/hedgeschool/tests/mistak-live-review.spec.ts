@@ -11,9 +11,10 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "./page-log.ts";
 import { SWEEP_VISITS, readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
-import { engineWork, keptResults } from "./cyanotype-review.ts";
+import { engineWork } from "./cyanotype-review.ts";
 import { MISTAK, NO_MISTAK, TEST_GAME, atMistak, keepEngineAt, readMistakReview } from "./mistak-review.ts";
 import { declineMistakGames } from "./mistak-consent.ts";
+import { keptResults } from "./site-store.ts";
 
 // The consent card of a build that stores practice games would cover the board (mistak-consent.ts).
 test.beforeEach(({ context }) => declineMistakGames(context));

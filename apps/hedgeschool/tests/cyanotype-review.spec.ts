@@ -16,10 +16,11 @@ import { checkMoveHeader, readTable, tableBox, toMove as stepTo } from "./move-h
 import { readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
 import { moduleOf, type Manifest } from "../../../packages/engine/src/client.ts";
 import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
-import { CYANOTYPE, DISPLAY, MOVES, expectNoSearch, noReview, putResults, readStored, reviewTestGame, testRecord }
-  from "./cyanotype-review.ts";
+import { CYANOTYPE, DISPLAY, MOVES, expectNoSearch, noReview, readStored, reviewTestGame,
+         testRecord } from "./cyanotype-review.ts";
 import { notesOn, rightClick, rightDrag, spot } from "./cyanotype-notes.ts";
 import { keepBoard } from "./keep-board.ts";
+import { putResults } from "./site-store.ts";
 
 test.describe.configure({ mode: "serial" });
 let context: BrowserContext | undefined, page: Page, skipped = "";

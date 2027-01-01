@@ -19,6 +19,7 @@ import { DISPLAY_KEY, ENGINE_KEY, LAST_REVIEW_KEY } from "../../cyanotype/src/li
 import { OTHER_STORED, STORED, TEST_GAME, TURNS, WHOLE_STORED, readStored, testRecord } from "./cyanotype-fixture.ts";
 import { countEngineWork, engineWork, expectNoSearch } from "./engine-work.ts";
 import { loadReviewFile, type ReviewFileInput } from "./review-file.ts";
+import { putResults, type StoredResults } from "./site-store.ts";
 
 // The stored reviews and the games' records: in a module with no Playwright import, for Cyanotype's label snapshot.
 export { OTHER_STORED, STORED, TEST_GAME, TURNS, WHOLE_STORED, readStored, testRecord };
@@ -39,8 +40,6 @@ export const DISPLAY = DISPLAY_KEY;
 /** The engine's settings of the review, other than `on`: Lite, and 512 visits for the position on screen, on the CPU
  *  (the GPU off, whatever the browser offers). */
 export const LITE = { review: "lite", visits: 512, gpu: "off" } as const;
-/** The site's database and its store of analyses. */
-const STORE = [NAME, STORES.analysis] as const;
 /** A record that the engine refuses: the test game's first three turns, with an x on 2@1,-5, which captures nothing. */
 export const REFUSED = '[Blue "Ann"]\n[Red "Bo"]\n\n1. 1:-1,1>2:0,-1 2. 1:-1,1>2:-2,1 1:0,2>2:0,3 3. 1:0,2>2:2,2 2@1,-5x *\n';
 /** A record with a move that the rules refuse: its third moves a cell from 1:-1,1 again, which the first move emptied. */
@@ -204,27 +203,6 @@ export function storedResults(turns: number): [string, unknown][] {
   }).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 }
 
-/** The entries of the browser's store of analyses on the page's site, in the order of their keys: each key, with its
- *  result when `values`. */
-export function keptResults(page: Page, values = false): Promise<[string, unknown][]> {
-  return page.evaluate(([[name, store], values]) => new Promise<[string, unknown][]>((resolve, reject) => {
-    const open = indexedDB.open(name);
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      const s = open.result.transaction(store, "readonly").objectStore(store);
-      const keys = s.getAllKeys(), all = values ? s.getAll() : null;
-      s.transaction.oncomplete = () => {
-        open.result.close();
-        resolve(keys.result.map((k, i) => [String(k), all?.result[i]]));
-      };
-      s.transaction.onerror = () => reject(s.transaction.error);
-    };
-  }), [STORE, values] as const);
-}
-
-/** Stored results, each key with its result, as putResults takes them. */
-type StoredResults = Parameters<typeof putResults>[1];
-
 /** Puts the stored review's results (STORED) in the browser's store of analyses, with the display settings `display`,
  *  and the engine off, or on at Lite with `on` (checkStored first). The test's browser context is new, so the site has
  *  no database yet. This makes the database with the site's stores, so the site's upgrade adds none (db.ts adds only
@@ -262,24 +240,4 @@ async function checkStored(page: Page) {
   if (unread.length)
     throw new Error(`${STORED} has ${unread.length} results whose keys the site no longer reads: ${rerun}`);
   storedChecked = true;
-}
-
-/** Puts `entries` (each key with its value) in the browser's store `store` on the page's site: results in the store of
- *  analyses by default, or games, each under its id, in the store of games. It makes the database with the site's
- *  stores when the site has none yet. A page that opens next reads them. */
-export function putResults(page: Page, entries: readonly (readonly [string, unknown])[],
-                           store: (typeof STORES)[keyof typeof STORES] = STORES.analysis) {
-  return page.evaluate(([name, store, stores, entries]) => new Promise<void>((resolve, reject) => {
-    const open = indexedDB.open(name);
-    open.onupgradeneeded = () => { for (const s of stores) open.result.createObjectStore(s); };
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      try { // a database without the store throws here
-        const tx = open.result.transaction(store, "readwrite");
-        for (const [key, value] of entries) tx.objectStore(store).put(value, key);
-        tx.oncomplete = () => { open.result.close(); resolve(); };
-        tx.onerror = tx.onabort = () => reject(tx.error);
-      } catch (e) { reject(e); }
-    };
-  }), [NAME, store, Object.values(STORES), entries] as const);
 }

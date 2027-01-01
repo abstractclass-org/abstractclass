@@ -35,3 +35,6 @@ export async function openHeldReview(page: Page, hold: Hold, url: string) {
   await expect(fileInput(page)).toBeAttached();
   await expect.poll(hold.held, `${url}: the page's scripts are held`).toBeGreaterThan(before);
 }
+
+/** The room of "Continue your last review": its text, in a row that keeps its height and shows nothing. */
+export const lastRoom = (page: Page) => page.locator("strong", { hasText: "Continue your last review" });

@@ -5,7 +5,10 @@ import { expect, type BrowserContext, type Page } from "@playwright/test";
 import { ANALYSIS_FILE_VERSION } from "../../../packages/analysis/src/files.ts";
 import { BOARD_ID, type KeptBoard } from "../../../packages/analysis/src/kept.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
-import { chooseFile, fileInput } from "./review-file.ts";
+import { asFile, chooseFile, fileInput } from "./review-file.ts";
+
+/** The widths of a desktop and of a phone, the board's two layouts. */
+export const WIDTHS = [{ width: 1376, height: 900 }, { width: 390, height: 844 }];
 
 /** Keeps `board` as this browser's Analysis board, as the page keeps it (@abstractclass/storage/db.ts). It writes from
  *  a static file of the site's origin (`origin`, else the tests' base URL: Hedge School's), where none of the site's
@@ -54,12 +57,22 @@ export async function newMenu(page: Page, name: string | RegExp) {
   await page.getByRole("button", { name: "New", exact: true }).click({ timeout: 120_000 });
   await page.getByRole("menuitem", { name }).click();
 }
+/** Waits until the Analysis board shows: its view, no longer its skeleton. A page that opens a board it has loaded
+ *  before (a file's, a reload) takes the rules' worker alone, and shows the board within `timeout`. A board that stays
+ *  on its skeleton, or an error page, fails. */
+export const boardShows = (page: Page, timeout = 90_000) =>
+  expect(page.locator("main.review:not([aria-busy])")).toBeVisible({ timeout });
+/** An analysis file of the site's `format`, as the board's Load and the Review tab take it: the board `board`, the
+ *  results `analyses`, and the engine field `engine` when given (a file written before the field has none). */
+export function analysisFile(format: string, board: KeptBoard, analyses: [string, unknown][], engine?: object) {
+  const file = { format, version: ANALYSIS_FILE_VERSION, exported: "", site: "x",
+                 ...(engine ? { engine } : {}), board, analyses };
+  return asFile("analysis.json", JSON.stringify(file));
+}
 /** Loads an analysis file of `board`, with no results, on the board's page. `format`: the site's file format (its
  *  analysisFile.ts). */
 export async function loadAnalysisFile(page: Page, board: KeptBoard, format = "hedge-school-analysis") {
-  const file = { format, version: ANALYSIS_FILE_VERSION, exported: "", site: "x", board, analyses: [] };
-  const buffer = Buffer.from(JSON.stringify(file));
-  await chooseFile(fileInput(page), { name: "analysis.json", mimeType: "application/json", buffer });
+  await chooseFile(fileInput(page), analysisFile(format, board, []));
 }
 /** The board on screen, as its analysis file keeps it: every search asks from its start, at its komi. */
 export async function savedBoard(page: Page): Promise<KeptBoard> {

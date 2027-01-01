@@ -17,22 +17,23 @@
 // CYANOTYPE_BASE_URL).
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
-import { ANALYSIS_FILE_VERSION } from "../../../packages/analysis/src/files.ts";
 import { EARLIER_MARK, engineFiles, readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
-import { BOARD_ID, boardOfLine, type KeptBoard } from "../../../packages/analysis/src/kept.ts";
+import { BOARD_ID, boardOfLine } from "../../../packages/analysis/src/kept.ts";
 import { NAME, STORES } from "../../../packages/storage/src/db.ts";
 import { boardLink } from "../src/lib/game/board.ts";
 import { parseRecord } from "../src/lib/game/record.ts";
 import { parseRecord as parseCyanotypeRecord } from "../../cyanotype/src/lib/game/record.ts";
 import { ENGINE_KEY as CYANOTYPE_ENGINE } from "../../cyanotype/src/lib/site.ts";
-import { CYANOTYPE, LITE, keptResults, noReview, putResults, readStored, testRecord } from "./cyanotype-review.ts";
+import { CYANOTYPE, LITE, noReview, readStored, testRecord } from "./cyanotype-review.ts";
 import { countEngineWork, expectNoSearch } from "./engine-work.ts";
+import { WIDTHS, analysisFile, boardShows } from "./keep-board.ts";
 import { headerLine } from "./network-hold.ts";
-import { LOCK, asModel, network } from "./networks.ts";
+import { GONE, LOCK, asModel, network } from "./networks.ts";
 import { fileInput } from "./review-file.ts";
 import { settingsPanel } from "./settings-panel.ts";
 // Hedge School's keys in local storage: the engine's settings, the display settings, and the consent notice's answer
 import { CONSENT_KEY as CONSENT, DISPLAY_KEY as DISPLAY, ENGINE_KEY as ENGINE } from "../src/lib/keys.ts";
+import { keptResults, putResults } from "./site-store.ts";
 
 /** The layout test's reviewed game, with its review's network and results (HedgeFund 0.1 Lite's). */
 const FIXTURE = JSON.parse(readFileSync(new URL("fixtures/hedgefund-review.json", import.meta.url), "utf8")) as
@@ -45,15 +46,6 @@ const LITE_02_RADIO = /^HedgeFund\s0\.2\sLite\s\(/;
 const CYANOTYPE_LOCK = JSON.parse(readFileSync(new URL("../../cyanotype/engine.lock.json", import.meta.url), "utf8")) as
   typeof LOCK;
 const cyanotypeName = (id: string) => CYANOTYPE_LOCK.artifacts.find(a => a.id === id)!.displayName!;
-/** The widths of a desktop and of a phone. */
-const WIDTHS = [{ width: 1376, height: 900 }, { width: 390, height: 844 }];
-
-/** An analysis file of the site's `format`, as the board's Load takes it: the board `board`, the results `analyses`,
- *  and the engine field `engine` when given. */
-function analysisFile(format: string, board: KeptBoard, analyses: [string, unknown][], engine?: object) {
-  const file = { format, version: ANALYSIS_FILE_VERSION, exported: "", site: "x", ...(engine ? { engine } : {}), board, analyses };
-  return { name: "analysis.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) };
-}
 
 /** Hedge School's file of the reviewed game's line with its results, which names their network, as the board writes
  *  it (files.ts, fileEngine). */
@@ -85,11 +77,6 @@ const keptNetwork = (page: Page) => page.evaluate(([name, store, id]) => new Pro
   };
 }), [NAME, STORES.branches, BOARD_ID] as const);
 
-/** Waits until the Analysis board shows: its view, no longer its skeleton. A page that opens a board it has loaded
- *  before (a file's, a reload) takes the rules' worker alone, and shows the board within `timeout`. A board that stays
- *  on its skeleton, or an error page, fails. */
-const boardShows = (page: Page, timeout = 90_000) =>
-  expect(page.locator("main.review:not([aria-busy])")).toBeVisible({ timeout });
 /** Opens the Analysis board of the site at `origin`, then loads `file` with its New menu's Load. The page loads again
  *  with the file's lines and network. */
 async function loadOnBoard(page: Page, origin: string, file: ReturnType<typeof analysisFile>) {
@@ -132,8 +119,6 @@ const holdNextLoad = (page: Page, release: Promise<void>) => new Promise<void>(h
 /** The results `analyses` as another search's, `search`: the keys name it in their place. */
 const asSearch = (analyses: [string, unknown][], search: string) => analyses.map(([key, value]): [string, unknown] =>
   [key.replace(`|${readAnalysisKey(key).search}|`, `|${search}|`), value]);
-/** A file of the network "HedgeFund 0.0", which no lock ships: its results' keys name the file `GONE`. */
-const GONE = "ab".repeat(32);
 
 test.describe("Hedge School", () => {
   // The engine at the file's depth, on the CPU. The area map off: on the board it is on by default, and the file holds

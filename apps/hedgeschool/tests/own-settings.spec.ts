@@ -5,18 +5,16 @@
 import { test, expect, type Page } from "./page-log.ts";
 import { loadReviewFile } from "./review-file.ts";
 import { settingsPanel } from "./settings-panel.ts";
+import { stored } from "./site-store.ts";
+import { STORES } from "../../../packages/storage/src/db.ts";
 import { ENGINE_KEY } from "../src/lib/keys.ts";
 
 const FIXTURE = "tests/fixtures/hedgefund-review.json", EARLIER = "b10c128-s66625408-d13350730";
 
-/** The stored game's settings (game/store.ts), as the browser's store holds them. */
-const stored = (page: Page, id: string) => page.evaluate(id => new Promise(resolve => {
-  const open = indexedDB.open("learn-enclosure");
-  open.onsuccess = () => {
-    const get = open.result.transaction("games").objectStore("games").get(id);
-    get.onsuccess = () => { open.result.close(); resolve(get.result?.settings); };
-  };
-}), id);
+/** The stored game's settings (game/store.ts), as the browser's store holds them. It throws when the store has no such
+ *  game. */
+const storedSettings = async (page: Page, id: string) =>
+  (await stored(page, STORES.games, id) as { settings?: object }).settings;
 
 /** Removes the stored game's settings: its review's mark then gives them. */
 const removeSettings = (page: Page, id: string) => page.evaluate(id => new Promise<void>(resolve => {
@@ -51,9 +49,10 @@ test("Custom at a preset's visits keeps its row, and a game from a review file s
       if (visits !== 512) { await box.fill(String(visits)); await box.press("Tab"); }
       await expect(depth.getByRole("radio", { name: "Custom" }), `${kind}, ${visits}`).toHaveAttribute("aria-checked", "true");
       await expect(box, `${kind}, ${visits}`).toHaveValue(String(visits));
-      if (kind === "stored") await expect.poll(() => stored(page, id), `${kind}, ${visits}`).toEqual({ network: EARLIER, visits });
+      if (kind === "stored")
+        await expect.poll(() => storedSettings(page, id), `${kind}, ${visits}`).toEqual({ network: EARLIER, visits });
     }
-    if (kind === "mark") expect(await stored(page, id)).toBeUndefined();
+    if (kind === "mark") expect(await storedSettings(page, id)).toBeUndefined();
     else { await removeSettings(page, id); await page.reload(); }
   }
 });

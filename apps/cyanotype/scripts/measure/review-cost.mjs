@@ -56,8 +56,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { SourceMap } from "node:module";
 import { STORES, NAME } from "@abstractclass/storage/db.ts";
 import config from "../../../hedgeschool/playwright.config.ts";
-import { CYANOTYPE, LITE, STORED, WHOLE_STORED, keptResults, putResults, readStored, testRecord }
+import { CYANOTYPE, LITE, STORED, WHOLE_STORED, readStored, testRecord }
   from "../../../hedgeschool/tests/cyanotype-review.ts";
+import { keptResults, putResults } from "../../../hedgeschool/tests/site-store.ts";
 import { earlierReview, loadReviewFile } from "../../../hedgeschool/tests/review-file.ts";
 import { ownResults, replay, replies as repliesOf } from "../../../hedgeschool/tests/replay-results.ts";
 import { moveName } from "../../src/lib/game/notation.ts";

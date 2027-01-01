@@ -12,9 +12,10 @@
 //   or as one whose game the rules refuse (`rejected`). The build has a made-up PostHog key, as analytics.spec.ts says.
 import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "./page-log.ts";
-import { NAME, STORES } from "../../../packages/storage/src/db.ts";
+import { STORES } from "../../../packages/storage/src/db.ts";
 import { fileInput, loadReviewFile, openReviewFile } from "./review-file.ts";
 import { holdScripts, openHeldReview } from "./script-hold.ts";
+import { stored } from "./site-store.ts";
 import { keepBefore } from "./keep-before.ts";
 import { blockStorage, expectNothingKept, expectTabReview, fillStorage } from "./not-kept.ts";
 import { ENGINE_KEY } from "../src/lib/keys.ts";
@@ -26,17 +27,6 @@ const fixture: { record: string } = JSON.parse(readFileSync(FIXTURE, "utf8"));
 /** The fixture as a file, with the record `record`. */
 const withRecord = (record: string) =>
   ({ name: "changed-review.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ ...fixture, record })) });
-
-/** The browser's store (@abstractclass/storage/db.ts): one store's keys, or one value. */
-const stored = (page: Page, store: string, key?: string) => page.evaluate(([name, store, key]) => new Promise(resolve => {
-  const open = indexedDB.open(name);
-  open.onsuccess = () => {
-    const names = open.result.objectStoreNames;
-    if (!names.contains(store)) { open.result.close(); resolve(key ? undefined : []); return; }
-    const s = open.result.transaction(store).objectStore(store), get = key ? s.get(key) : s.getAllKeys();
-    get.onsuccess = () => { open.result.close(); resolve(get.result); };
-  };
-}), [NAME, store, key] as const);
 
 test.beforeEach(async ({ page }) => {
   await keepBefore(page, ENGINE_KEY, { on: false });

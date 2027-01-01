@@ -28,10 +28,11 @@ import { moveName } from "../../cyanotype/src/lib/game/notation.ts";
 import { DISPLAY_KEY as CYANOTYPE_DISPLAY_KEY, ENGINE_KEY as CYANOTYPE_ENGINE_KEY }
   from "../../cyanotype/src/lib/site.ts";
 import { ENGINE_KEY as TAK_ENGINE_KEY } from "../../mistak/src/lib/site.ts";
-import { CYANOTYPE, LITE, noReview, putResults, readStored, testRecord } from "./cyanotype-review.ts";
+import { CYANOTYPE, LITE, noReview, readStored, testRecord } from "./cyanotype-review.ts";
 import { MISTAK, NO_MISTAK, TEST_GAME, atMistak, readMistakReview } from "./mistak-review.ts";
 import { ownResults, replay, replies, type Names } from "./replay-results.ts";
 import { FIXTURE } from "./win-review.ts";
+import { putResults } from "./site-store.ts";
 
 interface Game { record: string; results: [string, unknown][] }
 /** A site's game: its label, and its record and results, read when a case runs (Mistak's need its repository). */

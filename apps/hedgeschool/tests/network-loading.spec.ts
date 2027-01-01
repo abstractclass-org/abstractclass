@@ -8,7 +8,7 @@
 // "Evaluating…" while the network loads, and gets its label once the search that a Great needs ends (design 10, item 7).
 import { readFileSync } from "node:fs";
 import { test, expect } from "./page-log.ts";
-import { CYANOTYPE, LITE, expectNoSearch, loadStoredFile, noReview, putResults } from "./cyanotype-review.ts";
+import { CYANOTYPE, LITE, expectNoSearch, loadStoredFile, noReview } from "./cyanotype-review.ts";
 import { MISTAK, NO_MISTAK, atMistak, expectNoSearch as expectNoMistakSearch, openMistakReview }
   from "./mistak-review.ts";
 import { loadReviewFile } from "./review-file.ts";
@@ -19,6 +19,7 @@ import { readAnalysisKey } from "../../../packages/analysis/src/cache.ts";
 import { boardOfLine } from "../../../packages/analysis/src/kept.ts";
 import { boardLink } from "../src/lib/game/board.ts";
 import { CONSENT_KEY, DISPLAY_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
+import { putResults } from "./site-store.ts";
 
 const FIXTURE = "tests/fixtures/hedgefund-review.json";
 

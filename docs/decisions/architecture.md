@@ -1563,3 +1563,15 @@ abscls-0yysk. The engine tests had this rule since 2026-12-24, and the scripts t
   `practice-forms.mjs`. They have no option for the engine, so `static/engine` is the way to give them another one.
 - **The lock has one type** (`Lock`, `engineLock.ts`). The lock's checks (`CheckedLock`) and the Notices page
   (`PageLock`) each take the part that they read.
+
+### The browser specs' other shared helpers have one copy too (2027-01-01)
+
+abscls-revd. This is the rest of the work of the entry before this one. The cases and what they check are the same,
+and so are the lists: 1,775 cases in Chromium and 45 in WebKit.
+
+- **`site-store.ts`** reads and fills the browser's store of a site: `stored`, `keptResults` and `putResults`. The last
+  two came from `cyanotype-review.ts`, which specs of all three sites imported for them alone. A store that does not
+  open now fails the read at once, where the copies of `stored` waited until the case's limit.
+- **An analysis file** comes from `analysisFile` in `keep-board.ts`, beside `boardShows` and the two `WIDTHS`.
+  `networks.ts` has `GONE`, the network file that no lock ships.
+- **The room of the last review's link** is `lastRoom` in `script-hold.ts`.

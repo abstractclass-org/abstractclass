@@ -41,13 +41,14 @@ import { parseRecord as parseCyanotypeRecord } from "../../cyanotype/src/lib/gam
 import { boardLink as mistakBoardLink, boardOfRecord } from "../../mistak/src/lib/game/board.ts";
 import { parseRecord as parseMistakRecord, startOf } from "../../mistak/src/lib/game/record.ts";
 import { CONSENT_KEY, ENGINE_KEY } from "../src/lib/keys.ts";
-import { CYANOTYPE, LITE, SPREAD_BOARD, countEngineWork, expectNoSearch, noReview, putResults, readStored,
+import { CYANOTYPE, LITE, SPREAD_BOARD, countEngineWork, expectNoSearch, noReview, readStored,
          storeReview } from "./cyanotype-review.ts";
 import { keepBefore } from "./keep-before.ts";
 import { MISTAK, NO_MISTAK, atMistak, checkStored, engineAtReview, keepEngineAt, readMistakReview }
   from "./mistak-review.ts";
 import { asModel, network } from "./networks.ts";
 import { fileInput } from "./review-file.ts";
+import { putResults } from "./site-store.ts";
 
 /** A stored result as the store holds it: its visits and its candidates, the best first. */
 type Stored = { visits: number; candidates: { visits: number }[] };
