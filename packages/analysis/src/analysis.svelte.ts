@@ -98,19 +98,21 @@ const asKept = <G extends GameTypes>(tree: Record<string, BranchNode<G>>): KeptN
 /** Why the browser did not keep a change of the player's (GameAnalysis, whyNotKept). `kept`: the store has kept it
  *  since, with another write than the tree's own, such as the review's mark on the game (db.ts, onKept). */
 class NotKeptChange {
-  readonly why: WhyNotKept;
+  why = $state.raw<WhyNotKept>()!;
   kept = $state(false);
   constructor(why: WhyNotKept) { this.why = why; }
 }
 /** For each tree of which the browser did not keep a change of the player's in this tab, by its id: why (GameAnalysis,
  *  whyNotKept). While the tab's memory holds a change, the site opens its pages again in the tab (@abstractclass/site's
  *  tabPage.svelte.ts), and the next analysis of the tree starts from this. The memory itself does not tell the player's
- *  changes from the page's own lines (keepBranches, `own`). */
+ *  changes from the page's own lines (keepBranches, `own`). It holds no change of a deleted game, and so this has none:
+ *  the next analysis does not show that change. */
 const whyById = new Map<string, NotKeptChange>();
-// One listener for the visit, which holds no page. The store never gets a change of a deleted game
+// One listener for the visit, which holds no page. A change that went with its game gets that reason on the open page
 onKept((store, id, lost) => {
-  const change = store === STORES.branches && !lost ? whyById.get(id) : undefined;
-  if (change && change.why !== "deleted") change.kept = true;
+  const change = store === STORES.branches ? whyById.get(id) : undefined;
+  if (!change) return;
+  if (lost) { change.why = "deleted"; whyById.delete(id); } else change.kept = true;
 });
 /** The reason of a write that ended with `failure` (db.ts), or null: the browser kept it. */
 async function whyOf(failure: StoreFailure | null): Promise<WhyNotKept | null> {
@@ -1103,7 +1105,7 @@ export class GameAnalysis<G extends GameTypes> {
   private noteWhy(why: WhyNotKept | null) {
     const change = why && new NotKeptChange(why);
     this.notKept = change;
-    if (change) whyById.set(this.id, change); else whyById.delete(this.id);
+    if (change && why !== "deleted") whyById.set(this.id, change); else whyById.delete(this.id);
   }
 
   /** Whether the reviewed game was deleted meanwhile, in another tab. A read that fails does not tell. */

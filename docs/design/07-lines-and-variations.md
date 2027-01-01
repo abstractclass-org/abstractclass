@@ -204,6 +204,8 @@ cut edges that are on the board, so a line drawn over the board can show edges t
      - An import's variations that wait beside the game take the player's refused changes along, when the store keeps
        the game's next write, such as the review's mark. The note goes then too, with no move of the player's
        (`db.ts`, `onKept`). It stays while one change of the player's is not kept.
+     - When such a write finds that another tab deleted the game, the refused changes go with the game (design 04,
+       item 1). The note then gives that reason, and no longer asks for one more move.
      - A store that the browser did not open keeps nothing, whatever the player does, until the page loads again. So the
        note does not ask for one more move there.
      - It is a note over the foot of the page (`Toast.svelte`), because it comes in the middle of a visit and nothing

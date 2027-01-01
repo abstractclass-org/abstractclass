@@ -607,6 +607,9 @@ test("a page hears nothing of a delete or of another tab's write, and that a del
   onKept(() => heard++)();
   await add(5);
   assert.deepEqual([heard, branchesOf("k")], [0, [3, 4, 5]]);
+  await refused(6);
+  rowsOf().delete("k"); // another tab deletes the game, and the next change finds that out
+  assert.deepEqual(await heardIn(() => add(7)), ["branches k lost"]);
   await drop("k");
 });
 
@@ -620,7 +623,8 @@ for (const why of ["full", "fault"] as const) {
     await dbUpdate<Row>(STORES.games, "k", r => ({ ...r, b: 1 })); // the game's write leaves it in the memory
     assert.deepEqual([await dbGet(STORES.branches, "k"), branchesOf("k")], [[1], undefined]);
     rowsOf().delete("k");
-    await dbUpdate<Row>(STORES.games, "k", r => r ?? { a: 1 }); // brought again
+    const again = () => dbUpdate<Row>(STORES.games, "k", r => r ?? { a: 1 }); // brought again
+    assert.deepEqual(await heardIn(again), ["branches k lost"]);
     assert.deepEqual([await dbGet(STORES.branches, "k"), tabOnly(STORES.branches, "k")], [undefined, null]);
     await add(2);
     assert.deepEqual(branchesOf("k"), [2]);

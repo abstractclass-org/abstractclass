@@ -199,12 +199,14 @@ type KeptListener = (store: string, key: string, lost: boolean) => void;
 const keptListeners = new Set<KeptListener>();
 /** Hears each record that the memory held and that it lets go, because the store has kept a write of this tab that took
  *  all its changes along. The records that wait beside it come first (bringBeside), and the listener hears them first.
- *  It hears nothing while the memory still holds a change of the record, nor of a delete, nor of another tab's write.
+ *  It also hears a record whose changes go because its owner was deleted meanwhile (`lost`; dropBeside). It hears nothing
+ *  while the memory still holds a change of the record, nor of this tab's own delete, nor of another tab's write.
  *  Answers the call that stops it. */
 export function onKept(listen: KeptListener): () => void {
   keptListeners.add(listen);
   return () => keptListeners.delete(listen);
 }
+const tell = (store: string, key: string, lost: boolean) => { for (const listen of keptListeners) listen(store, key, lost); };
 
 /** Whether the tab's memory holds a record: a load of the page would lose it
  *  (@abstractclass/site/tabPage.svelte.ts). */
@@ -434,10 +436,12 @@ const follow = (store: string, key: string, owner: string) => dbUpdate(store, ke
  *  them, and they then wait for its next write. Answers their end. */
 const bringBeside = (owner: string, key: string) => Promise.all(besideOf(owner, key).map(store =>
   follow(store, key, owner).catch(e => console.error("storage: a change that waited beside its owner", e))));
+/** Takes the record `key` of `store` out of the memory, whose owner was deleted meanwhile: its changes are lost (onKept). */
+const lose = (store: string, key: string) => { if (tab.get(store)?.delete(key)) tell(store, key, true); };
 /** Takes out of the memory the records that belong to the record `key` of `owner`, which is not there: it was deleted
  *  meanwhile, and a later record of that key does not bring them back. */
 const dropBeside = (owner: string, key: string) => {
-  for (const rows of tab.values()) if (rows.get(key)?.owner === owner) rows.delete(key);
+  for (const [store, rows] of tab) if (rows.get(key)?.owner === owner) lose(store, key);
 };
 /** Takes the record `key` of `store` out of the memory, whose changes the store has kept or `lost` (KeptListener). Then
  *  come the records that wait beside it, and then the listeners hear it (onKept). */
@@ -445,7 +449,7 @@ function letGo(store: string, key: string, lost = false) {
   const held = tab.get(store)?.has(key);
   forget(store, [key]);
   const brought = bringBeside(store, key);
-  if (held) void brought.then(() => { for (const listen of keptListeners) listen(store, key, lost); });
+  if (held) void brought.then(() => tell(store, key, lost));
 }
 
 /** The calls of dbKeep, dbUpdate and dbDelete so far: each takes the next number. */
@@ -533,7 +537,7 @@ export async function dbUpdate<T>(store: string, key: string, change: (value: T 
   if (owner && "atOpen" in outcome && outcome.atOpen && (outcome.failure !== "newerTab" || last?.has(owner)))
     gone = present(tab.get(owner)?.get(key), last?.get(owner)?.get(key)) === undefined;
   if (gone) {
-    forget(store, [key]);
+    lose(store, key);
     return null;
   }
   const failed: Failed | null = !("value" in outcome) ? outcome : alone && { failure: alone };

@@ -1,8 +1,8 @@
 // Checks what an open review says once the store has kept what this tab alone held (@abstractclass/storage/db.ts,
 // onKept): the note of the changes that the browser did not keep goes with the last of them (analysis.svelte.ts,
 // whyNotKept), and so does the line of the game (games.ts, heldOfGame). And a variation that a full store refused goes
-// with its game when another tab deletes it. Hedge School's tests/kept-later.spec.ts checks the first two in the
-// browser.
+// with its game when another tab deletes it: the note then says so, and a later review of the game does not have it. Hedge
+// School's tests/kept-later.spec.ts checks the first two in the browser.
 // Run: npm test.
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
@@ -35,6 +35,10 @@ async function whileFull(job: () => Promise<unknown>) {
   db.full();
   try { await job(); } finally { db.full(false); }
 }
+/** Another tab deletes the game "g", which has no stored variations. */
+const deleteElsewhere = () => db.rows(STORES.games).delete("g");
+/** The game "g" is brought again in this tab, as gameStore's save does it. */
+const bringAgain = () => dbUpdate<StoredGame>(STORES.games, "g", game => game ?? GAME);
 /** The review of the game "g", open on a page. */
 async function openReview() {
   const game = new GameAnalysis(words, rulesPool(), ["a", "b", "c"], "g");
@@ -126,8 +130,34 @@ test("a refused first variation does not come back with a game that another tab 
   await dbPut(STORES.games, "g", GAME);
   await whileFull(async () => { await (await openReview()).addLine(["a", "n"]); });
   assert.deepEqual(keysOf(await dbGet(STORES.branches, "g")), ["a n"]);
-  db.rows(STORES.games).delete("g"); // another tab deletes the game: the store has no variations of it
-  await dbUpdate<StoredGame>(STORES.games, "g", game => game ?? GAME); // as gameStore's save
+  deleteElsewhere();
+  await bringAgain();
   const again = await openReview();
   assert.deepEqual([again.branches, again.whyNotKept, tabOnly(STORES.branches, "g")], [{}, null, null]);
 });
+
+test("a refused move of a game that another tab deleted: the review's mark finds that out, and the note says so", async () => {
+  await dbPut(STORES.games, "g", GAME);
+  const game = await openReview(), note = shown(() => game.whyNotKept);
+  await whileFull(() => game.addLine(["a", "n"]));
+  assert.equal(note.now(), "full"); // it asks for one more move, which would take this one along
+  deleteElsewhere();
+  await reviewEnds();
+  assert.equal(note.now(), "deleted");
+  note.leave();
+});
+
+for (const [name, move] of [
+  ["a full store refused before", (game: { addLine(line: string[]): Promise<unknown> }) => whileFull(() => game.addLine(["a", "n"]))],
+  ["the player added after", async (game: { addLine(line: string[]): Promise<unknown> }) => { deleteElsewhere(); await game.addLine(["a", "n"]); }],
+] as const) {
+  test(`a move that ${name} another tab deleted the game: the game's next review has no note of it`, async () => {
+    await dbPut(STORES.games, "g", GAME);
+    await move(await openReview());
+    deleteElsewhere();
+    await bringAgain();
+    await whileFull(() => addBranches("g", { version: 2, nodes: [["a m", 0]] }));
+    const again = await openReview();
+    assert.deepEqual([Object.keys(again.branches), again.whyNotKept], [["a m"], null]);
+  });
+}
