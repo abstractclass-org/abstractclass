@@ -49,7 +49,7 @@ or `check:all: FAIL`, with each step's result.
 The repository's own checks run at the root:
 
 ```sh
-node scripts/doc-widths.mjs origin/dev    # added Markdown lines over 120 characters since origin/dev
+node scripts/doc-widths.mjs origin/dev    # added Markdown and comment lines over 120 characters since origin/dev
 node scripts/owner-steps.mjs              # each block of the owner's steps names its own URL, clicks and values
 node --test "scripts/*.test.mjs"          # the root scripts' tests
 sh scripts/commit-msg.test.sh             # the commit-msg hook's tests (.githooks/commit-msg)

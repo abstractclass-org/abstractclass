@@ -46,13 +46,12 @@ learn one, and remove a note when it stops being true. The work itself is in bea
     `.machine/private-words` in the planning folder's main checkout, out of Git, so each machine keeps its own list. A
     clone with no planning folder around it, a machine with no list and a shell with no python skip this check. On a
     machine with no list or no python, each hook says that the check is off. The pre-commit hook refuses a staged
-    Markdown line over 120 characters, by
-    the rules of the workflow Documents (below). It also refuses a staged file that starts with `#!` at mode 100644,
-    and gives the command that sets the mode to 100755: `git update-index --chmod=+x -- <file>`. Git for Windows stages
-    each new file at mode 100644, so the hook refuses the first commit of each new script. It also refuses an added line
-    that is a conflict marker: seven `<`, `|` or `>` at the first column and then a blank, or seven `<` or `>` alone. A
-    text that shows a marker indents or quotes it. A refused commit is not made: correct the message, the lines or the
-    mode, and commit again.
+    Markdown line or comment line over 120 characters (below). It also refuses a staged file that starts with `#!` at
+    mode 100644, and gives the command that sets the mode to 100755: `git update-index --chmod=+x -- <file>`. Git for
+    Windows stages each new file at mode 100644, so the hook refuses the first commit of each new script. It also
+    refuses an added line that is a conflict marker: seven `<`, `|` or `>` at the first column and then a blank, or
+    seven `<` or `>` alone. A text that shows a marker indents or quotes it. A refused commit is not made: correct the
+    message, the lines or the mode, and commit again.
   - `git rebase` and `git am` run no pre-commit, so the pre-push hook looks for the conflict markers again. It refuses
     the push, and names the commit, the file and the line. It reads each new commit of a push to `dev` or `main` by
     itself, so a marker that a later commit takes out is refused too. Take the marker out in the commit that added it,
@@ -81,6 +80,9 @@ learn one, and remove a note when it stops being true. The work itself is in bea
 - **The documents wrap at 120 characters.** The workflow Documents refuses an added Markdown line over 120 characters
   in a push to `dev`. A table row, a line in a code block and the length of a URL do not count. The pre-commit hook
   runs the same check on each commit. To check a branch: `node scripts/doc-widths.mjs origin/dev` at the root.
+- **The code's comments wrap at 120 characters too.** The same hook and the same command refuse an added line over 120
+  in a `.ts`, `.mjs`, `.js`, `.svelte` or `.css` file when it holds a comment alone. Code, markup, strings and a
+  comment after code on its line do not count, and the workflow Documents names such a line but does not refuse it.
 - **Each block of the owner's steps is complete.** Start each block of steps that the owner follows with its marker:
   a paragraph in bold that starts with the words "The owner's steps" (as in docs/hosting.md, section 5), or a heading
   that holds "owner's steps". Each step names its URL, its clicks (the menu words in bold, as the page shows them) and

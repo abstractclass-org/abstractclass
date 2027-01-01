@@ -1601,3 +1601,21 @@ abscls-k8a20. Test files alone. The cases are the same: 1,775 in Chromium and 45
 - **The raw reads of the games** in `check-failure.spec.ts`, `cyanotype-games.spec.ts` and `practice-komi.spec.ts` are
   `stored`. It answers no keys for a store that is not there, where the copies waited until the case's limit. Each of
   these cases has made the store before it reads it.
+
+### The width check names the code's wide comments (2027-01-01)
+
+abscls-jxc5.171. `scripts/doc-widths.mjs` refuses an added line over 120 characters in a `.ts`, `.mjs`, `.js`,
+`.svelte` or `.css` file when the line holds a comment alone. Before, no check read the code, and a branch came back
+from its review for four such lines.
+
+- **The rule is read from the line's start,** with no parser. Against TypeScript's parser, over the 133,151 lines of
+  script in the repository, it misses no comment line, and takes 5 lines for comments that are text in a template
+  string. None of the 5 is over the width.
+- **Measured on the 300 commits of `dev` before it:** it names 369 added lines, in 97 commits, and each is a comment.
+  336 of them are 1 to 5 characters over.
+- **A comment after code does not count.** The same commits added 19 such lines over the width, by 1 to 22 characters,
+  and no comment of theirs is over it by itself. Four more lines hold a comment's mark in a string or a regular
+  expression, and only a parser can tell these from the 19.
+- **Where it refuses:** the pre-commit hook, and the light checks of a branch (planning's `scripts/sites-checks`), which
+  ran this script on the branch's range before. The workflow Documents names the lines and stays green, because its
+  range is on `dev` already and can hold a branch from before the rule.

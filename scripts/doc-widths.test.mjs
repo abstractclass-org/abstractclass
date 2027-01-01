@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { addedLines, chars, overlong, WIDTH } from "./doc-widths.mjs";
+import { addedLines, chars, comments, overlong, WIDTH } from "./doc-widths.mjs";
 
 const long = (n, word = "a") => Array.from({ length: n }, () => word).join(" ");
 
@@ -49,6 +49,64 @@ test("a fence closes only with its own mark, at least as long", () => {
   assert.deepEqual(overlong(text, new Set([3, 5])), [{ line: 5, chars: 139 }]);
 });
 
+/** The numbers of the lines refused in a code file whose every line is added, or the lines of `added` alone. */
+const refusedIn = (path, lines, added = lines.map((_, i) => i + 1)) =>
+  overlong(lines.join("\n"), new Set(added), text => comments(text, path)).map(found => found.line);
+
+test("a wide comment is refused in each kind of code file", () => {
+  for (const path of ["a.ts", "a.mjs", "a.js", "a.svelte"]) {
+    assert.deepEqual(refusedIn(path, ["// " + long(60), "\t// " + long(60), "// " + long(50)]), [1, 2], path);
+  }
+  for (const path of ["a.ts", "a.mjs", "a.js", "a.svelte", "a.css"]) {
+    assert.deepEqual(refusedIn(path, ["/* " + long(60) + " */", "/** " + long(60), " *  " + long(60) + " */"]), [1, 2, 3], path);
+  }
+  assert.deepEqual(refusedIn("a.svelte", ["<!-- " + long(60) + " -->", "<!-- a", long(61), "-->"]), [1, 3]);
+});
+
+test("a mark that is no comment in its kind of file counts for nothing", () => {
+  assert.deepEqual(refusedIn("a.css", ["//" + long(60) + " { color: red }"]), []);
+  assert.deepEqual(refusedIn("a.ts", ["<!-- " + long(60) + " -->"]), []);
+});
+
+test("wide markup, code and a test title pass", () => {
+  assert.deepEqual(refusedIn("a.svelte", ["<p class=\"" + long(60) + "\">" + long(20) + "</p>"]), []);
+  assert.deepEqual(refusedIn("a.ts", ["const a = [" + long(60, "1,") + "];"]), []);
+  assert.deepEqual(refusedIn("a.test.ts", ["test(\"" + long(70) + "\", () => {"]), []);
+  assert.deepEqual(refusedIn("a.css", [".a { font-family: " + long(60) + " }"]), []);
+});
+
+test("a comment mark in a string, and a comment after code or before it, leave the line code", () => {
+  assert.deepEqual(refusedIn("a.ts", [
+    "const a = \"// " + long(60) + "\";",
+    "const b = \"/* " + long(60) + "\";",
+    long(60) + ";",
+    "call(" + long(50, "1,") + "); // " + long(20),
+    "/* the sizes */ const c = [" + long(60, "1,") + "];",
+    "/* one */ /* two */ // " + long(60),
+  ]), [6]);
+});
+
+test("code after a comment's end counts for nothing, and the next comment counts", () => {
+  assert.deepEqual(refusedIn("a.ts", ["/* a", "b */ " + long(61), long(61), "// " + long(60)]), [4]);
+});
+
+test("a URL's characters in a comment do not count, the text around it does", () => {
+  const url = "https://example.com/" + "p".repeat(150);
+  assert.deepEqual(refusedIn("a.ts", ["// See " + url, "// " + long(60) + " " + url]), [2]);
+});
+
+test("a line of a block comment counts when the comment's first line is not added", () => {
+  const lines = ["/** A comment", " *  " + long(60), long(61) + " */", "const a = 1;"];
+  assert.deepEqual(refusedIn("a.ts", lines, [2, 3]), [2, 3]);
+  assert.deepEqual(refusedIn("a.ts", lines, [4]), []);
+});
+
+test("a generated file's comments pass", () => {
+  const wide = "/* " + long(60) + " */";
+  assert.deepEqual(refusedIn("a.css", ["/* Written by a.mjs: do not edit. */", wide]), []);
+  assert.deepEqual(refusedIn("a.css", ["/* Written by hand. */", wide, "/* do not edit */"]), [2]);
+});
+
 test("a diff with no context gives each file's added lines", () => {
   const diff = [
     "diff --git docs/a.md docs/a.md",
@@ -80,8 +138,8 @@ test("a diff with no context gives each file's added lines", () => {
     "-x",
   ].join("\n");
   assert.deepEqual(addedLines(diff), new Map([
-    ["docs/a.md", new Set([4, 5, 12])],
-    ["README.md", new Set([1, 2, 3])],
+    ["docs/a.md", new Map([[4, "one"], [5, "two"], [12, "new"]])],
+    ["README.md", new Map([[1, "a"], [2, "b"], [3, "c"]])],
   ]));
 });
 
@@ -94,9 +152,9 @@ test("an added line that starts with ++ is no file's header, and a path with a s
     "@@ -1,0 +2,3 @@",
     "+one",
     "+++ two",
-    "--- three",
+    "+--- three",
   ].join("\n");
-  assert.deepEqual(addedLines(diff), new Map([["docs/a b.md", new Set([2, 3, 4])]]));
+  assert.deepEqual(addedLines(diff), new Map([["docs/a b.md", new Map([[2, "one"], [3, "++ two"], [4, "--- three"]])]]));
 });
 
 test("--staged checks the index, not the working tree, and says nothing when it passes", () => {
@@ -118,6 +176,54 @@ test("--staged checks the index, not the working tree, and says nothing when it 
     const passed = run();
     assert.equal(passed.status, 0);
     assert.equal(passed.stdout, "");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a wide comment is refused in the index and in a range, and a moved file's is not", () => {
+  const dir = mkdtempSync(join(tmpdir(), "doc-widths-"));
+  const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir });
+  const run = (args, env = {}) =>
+    spawnSync(process.execPath, [fileURLToPath(new URL("./doc-widths.mjs", import.meta.url)), ...args],
+      { cwd: dir, encoding: "utf8", env: { ...process.env, GITHUB_ACTIONS: "", ...env } });
+  const wide = "// " + long(60) + "\n";
+  const github = { GITHUB_ACTIONS: "true" };
+  try {
+    git("init", "-q");
+    git("config", "core.hooksPath", "none"); // not the machine's own hooks
+    git("config", "diff.renames", "false"); // the check asks for the moves itself
+    writeFileSync(join(dir, "old.ts"), wide + "export const a = 1;\n");
+    git("add", ".");
+    git("commit", "-q", "-m", "old");
+    git("mv", "old.ts", "moved.ts");
+    assert.deepEqual([run(["--staged"]).status, run(["--staged"]).stdout], [0, ""]);
+    git("commit", "-q", "-m", "moved");
+    assert.match(run(["HEAD~"]).stdout, /^doc-widths: PASS 0 added lines/);
+
+    writeFileSync(join(dir, "new.ts"), "export const b = 2;\n" + wide);
+    git("add", ".");
+    for (const env of [{}, github]) {
+      const staged = run(["--staged"], env);
+      assert.equal(staged.status, 1);
+      assert.match(staged.stdout, /^new\.ts:2: 122 characters \(at most 120\) in a comment$/m);
+      assert.match(staged.stdout, /no commit\. Wrap the lines at 120/);
+    }
+    git("commit", "-q", "-m", "new");
+    const range = run(["HEAD~"]);
+    assert.equal(range.status, 1);
+    assert.match(range.stdout, /^new\.ts:2: 122 characters \(at most 120\) in a comment$/m);
+    assert.match(range.stdout, /wrap the lines at 120/);
+
+    // On GitHub the range is on dev already: its comment lines are named, and a Markdown line alone refuses it.
+    const pushed = run(["HEAD~"], github);
+    assert.equal(pushed.status, 0);
+    assert.match(pushed.stdout, /^new\.ts:2: 122 characters/m);
+    assert.match(pushed.stdout, /doc-widths: PASS 2 added lines/);
+    writeFileSync(join(dir, "a.md"), long(70) + "\n");
+    git("add", ".");
+    git("commit", "-q", "-m", "a document");
+    assert.equal(run(["HEAD~"], github).status, 1);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

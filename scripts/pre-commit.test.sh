@@ -330,6 +330,17 @@ if command -v node > /dev/null 2>&1; then
 	check "  it names the line" has "new.md:3: 150 characters (at most 120)"
 
 	fresh
+	stage 100644 new.ts "const a = 1;$nl// $long$nl"
+	commit
+	check "a long comment line in a staged code file is refused" exits 1
+	check "  it names the line" has "new.ts:2: 153 characters (at most 120) in a comment"
+
+	fresh
+	stage 100644 new.ts "const a = '$long';$nl"
+	commit
+	check "a long line of code passes" exits 0
+
+	fresh
 	stage 100644 new.sh "$script"
 	stage 100644 new.md "# Title$nl$nl$long$nl"
 	commit

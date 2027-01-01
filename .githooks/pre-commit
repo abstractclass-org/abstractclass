@@ -13,9 +13,10 @@
 # the folder that the commit ran in: git update-index --chmod=+x -- '<file>'. The check needs no node. A check whose
 # git or awk failed refuses the commit and says that it did not run (abscls-3yt3.97).
 #
-# The documents' widths (docs/working-notes.md): an added line over 120 characters in a staged Markdown file stops the
-# commit, as the workflow Documents would refuse its push. What counts is in scripts/doc-widths.mjs. A shell with no
-# node skips this check, and the workflow still runs it.
+# The widths of the documents and of the code's comments (docs/working-notes.md): an added line over 120 characters in a
+# staged Markdown file, or an added comment line over it in code, stops the commit, as the workflow Documents (a
+# document) and planning's sites-checks (both) would later. What counts is in scripts/doc-widths.mjs. A shell with no
+# node skips this check.
 #
 # The conflict markers: no line that a commit adds to a text file of any kind starts at its first column with seven <, |
 # or > and then a blank, or is seven < or > (abscls-r21do). A line of seven = or | is named beside them, and passes
