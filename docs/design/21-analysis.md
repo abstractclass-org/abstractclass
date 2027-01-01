@@ -437,8 +437,8 @@ engine does by itself.
 ## Consequences
 
 - **Practice** (request 15) can end on the board too: a practice game is a played game, so it opens in the review.
-- **Analytics** (design 17): `editor_open` when the editor opens, and `editor_analyze` for its Analyze.
-  `analysis_open` when the board opens. A game
+- **Analytics** (design 17): `editor_open` when the editor opens, and `editor_analyze` for its Analyze. A second press
+  while the board's page loads is the same opening, and counts no more. `analysis_open` when the board opens. A game
   brought to it is an import, as one brought to the review: `import_game` with `import_to` = analysis, and a tool's game
   chosen for the board keeps its tool as its `import_source`. A shared analysis or an analysis file is a load:
   `load_saved` with `load_source`. The board's features, settings' changes and exports are the review's events: the

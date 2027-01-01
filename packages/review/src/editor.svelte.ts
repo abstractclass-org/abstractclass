@@ -64,6 +64,9 @@ export class BoardEditor<A> {
   /** The engine's latest answer lets the board open. A new position from a field or from a button counts as one that
    *  does until the engine's answer on it, so that a press on Analyze in between is not lost. */
   private opens = $state(false);
+  /** An opening of the board is in the analytics, and this page is still there: a second press while the board's page
+   *  loads is the same opening. */
+  private counted = false;
   /** Analyze was pressed before the engine's answer on this position, which then opens the board or not (null: no press
    *  waits). What the player does next ends the wait: no board opens that they did not ask for last. */
   private wanted: string | null = null;
@@ -86,7 +89,8 @@ export class BoardEditor<A> {
     // not start, and Hedge School shows it only after the engine's first answer.
     onMount(() => {
       addEventListener("hashchange", openLinked);
-      return () => removeEventListener("hashchange", openLinked);
+      addEventListener("pagehide", this.gone);
+      return () => { removeEventListener("hashchange", openLinked); removeEventListener("pagehide", this.gone); };
     });
     // At each change, the field shows the position and the browser keeps it. An effect of its own: when the engine
     // arrives, a text in the field that did not read keeps its reason.
@@ -118,6 +122,12 @@ export class BoardEditor<A> {
       return () => { latest = false; };
     });
   }
+
+  /** The page goes, and the browser can bring it back as it was (its back/forward cache). A new
+   *  press then counts a new opening. */
+  private gone = () => {
+    this.counted = false;
+  };
 
   /** The engine has judged the latest position `n`: a press on Analyze that waited for it opens the board, or ends. */
   private judge(n: string, opens: boolean) {
@@ -232,7 +242,8 @@ export class BoardEditor<A> {
   stay = () => { this.wanted = null; };
 
   private openBoard() {
-    this.site.analytics.track("editor_analyze");
+    if (!this.counted) this.site.analytics.track("editor_analyze");
+    this.counted = true;
     assignPage(`/analysis#${new URLSearchParams({ position: this.position, via: "editor" })}`);
   }
 }
