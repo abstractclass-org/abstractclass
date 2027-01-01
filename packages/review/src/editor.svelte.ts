@@ -62,7 +62,7 @@ export class BoardEditor<A> {
   private outdated = $state(false);
   /** Whether the page shows what the engine says of the position. Not while the field's text does not read: the player
    *  would take the words for the text's. */
-  readonly judges = $derived(this.fieldError === null && !this.outdated);
+  readonly showsAnswer = $derived(this.fieldError === null && !this.outdated);
   /** Whether Analyze takes a press. It also takes one on a text that the page has not read, or that does not read: the
    *  press then leads to the reason. */
   readonly pressable = $derived(this.opens || this.fieldError !== null || this.field !== this.taken);
@@ -176,13 +176,15 @@ export class BoardEditor<A> {
     this.newPosition();
   }
 
-  /** A field of the page has taken what the player typed. A number can give a new position too, and a tap on Analyze
-   *  ends the number and sends its click before the engine's answer. */
-  typed = () => { if (this.site.notation() !== this.position) this.newPosition(); };
+  /** A field or a button has given a position. Analyze takes a press on one that the engine has not judged, until its
+   *  answer. The window hears each field's change too (EditorPosition): a number can give a new position, and a tap on
+   *  Analyze ends the number and sends its click before the answer. The effects above have run by then, as a browser
+   *  empties its microtasks between two listeners, so this compares with `judged` and not with `position`. */
+  allowPress = () => { if (this.site.notation() !== this.judged) this.opens = true; };
 
-  /** A field or a button has set up a position, over `position`. */
+  /** The field or a button of the shell has set up a position. */
   private newPosition() {
-    if (this.site.notation() !== this.position) this.opens = true; // until the engine's answer
+    this.allowPress();
     this.stay();
     this.showPosition();
   }

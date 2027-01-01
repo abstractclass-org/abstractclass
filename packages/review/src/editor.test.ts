@@ -297,37 +297,42 @@ test("a number typed in the page gives a new position too: Analyze takes a press
   const page = open(t), { editor } = page;
   await page.started();
   await page.answer(0, "no game reaches it");
-  editor.typed(); // a field that changed no position
+  editor.allowPress(); // a field that changed no position
   assert.equal(editor.pressable, false);
-  page.word = "one";
-  editor.typed();
+  await page.set("one"); // in a browser, the page has followed the number before the window hears its change
+  assert.equal(editor.pressable, false);
+  editor.allowPress();
   assert.equal(editor.pressable, true);
-  await settle();
   editor.analyze();
   assert.deepEqual([boards(page), editor.waiting], [[], true]);
   await page.answer(1, "on one");
   assert.deepEqual(boards(page), ["one"]);
+  await page.set("two");
+  await page.answer(2, "no game reaches it");
+  page.word = "three"; // and here it has not
+  editor.allowPress();
+  assert.equal(editor.pressable, true);
 });
 
 test("the engine's answer goes with a text that does not read, and comes back for its own position alone", async t => {
   const page = open(t), { editor } = page;
   await page.started();
   await page.answer(0, "on start");
-  assert.equal(editor.judges, true);
+  assert.equal(editor.showsAnswer, true);
   await page.type("no word");
-  assert.equal(editor.judges, false);
+  assert.equal(editor.showsAnswer, false);
   await page.type("start"); // the position that the answer is on
-  assert.equal(editor.judges, true);
+  assert.equal(editor.showsAnswer, true);
   await page.type("no word");
   await page.type("one");
-  assert.deepEqual([editor.fieldError, editor.answer, editor.judges], [null, "on start", false]);
+  assert.deepEqual([editor.fieldError, editor.answer, editor.showsAnswer], [null, "on start", false]);
   await page.answer(1, "on one");
-  assert.equal(editor.judges, true);
+  assert.equal(editor.showsAnswer, true);
   await page.type("no word");
   await page.set("two"); // an edit of the board
-  assert.deepEqual([editor.fieldError, editor.judges], [null, false]);
+  assert.deepEqual([editor.fieldError, editor.showsAnswer], [null, false]);
   await page.answer(2, "on two");
-  assert.equal(editor.judges, true);
+  assert.equal(editor.showsAnswer, true);
 });
 
 test("an engine that does not start shows it, and makes one report", async t => {

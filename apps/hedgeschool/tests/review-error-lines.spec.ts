@@ -6,9 +6,9 @@
 // That line is the field's description, and it moves no button of the editor, so the first click on a button counts.
 // Analyze with such a text keeps the player on the editor, in the field. A press on Analyze before the engine has
 // judged the position opens the board at its answer. While a text does not read, no line judges the position before
-// it. A line about a click on the board, above the buttons, goes as the player types: no press meets it. The Import
-// dialog's line is in import-dialog-problem.spec.ts. Cyanotype's cases skip when CYANOTYPE_BASE_URL gives no preview,
-// and Mistak's when MISTAK_BASE_URL gives none. Run:
+// it. A line about a click on the board, above the buttons, goes as the player types in the field: no press meets it.
+// The Import dialog's line is in import-dialog-problem.spec.ts. Cyanotype's cases skip when CYANOTYPE_BASE_URL gives no
+// preview, and Mistak's when MISTAK_BASE_URL gives none. Run:
 // npx playwright test tests/review-error-lines.spec.ts --project=chromium, with BASE_URL, CYANOTYPE_BASE_URL and
 // MISTAK_BASE_URL.
 import { readFileSync } from "node:fs";
@@ -21,8 +21,9 @@ import { fileInput, loadReviewFile } from "./review-file.ts";
 import { SITES } from "./three-sites.ts";
 import { writePosition } from "../../cyanotype/src/lib/game/position.ts";
 
+type SiteName = (typeof SITES)[number]["name"];
 /** Each site's position that reads, and that its engine turns down: no game reaches it, or a hand lacks its cells. */
-const TURNED_DOWN: Record<(typeof SITES)[number]["name"], string> = {
+const TURNED_DOWN: Record<SiteName, string> = {
   "Hedge School": "- - b1 0/0 0",
   "Cyanotype": "0,0 - -|-|- -|-|- b1 0/0 0",
   "Mistak": "x5/x5/x5/x5/1212121,x4 1 2",
@@ -31,14 +32,14 @@ const TURNED_DOWN: Record<(typeof SITES)[number]["name"], string> = {
 const fixtures = JSON.parse(readFileSync("../cyanotype/src/lib/board/fixtures.json", "utf8")).fixtures as
   { name: string; position: Parameters<typeof writePosition>[0] }[];
 /** Another position that a game reaches, as the site writes it. */
-const OTHER: Record<(typeof SITES)[number]["name"], string> = {
+const OTHER: Record<SiteName, string> = {
   "Hedge School": "A10-D10,D10-G12 L10-O9*,O9-Q10*,Q10-T10 b2 0/0 3",
   "Cyanotype": writePosition(fixtures.find(f => f.name === "A middle game")!.position),
   "Mistak": "2,x4/x5/x5/x5/x5 2 1",
 };
 /** The position of OTHER at a count that no game has there, the box of the count, and
  *  the count that a game has. */
-const MISCOUNTED: Record<(typeof SITES)[number]["name"], { text: string; box: string; count: string }> = {
+const MISCOUNTED: Record<SiteName, { text: string; box: string; count: string }> = {
   "Hedge School": { text: "A10-D10,D10-G12 L10-O9*,O9-Q10*,Q10-T10 b1 0/0 0", box: "#edge-count", count: "3" },
   "Cyanotype": miscounted(fixtures.find(f => f.name === "A middle game")!.position),
   "Mistak": { text: "2,x4/x5/x5/x5/x5 2 5", box: "#move-number", count: "1" },
@@ -51,7 +52,7 @@ const turnedDown = (page: Page) =>
   page.getByRole("status").filter({ hasText: /No game reaches|cannot read this position/ });
 
 /** Why each site's reader does not read "not a position", as the player sees it. */
-const REASON: Record<(typeof SITES)[number]["name"], string> = {
+const REASON: Record<SiteName, string> = {
   "Hedge School": "a position has five fields: Blue's edges, Red's edges, the mover, the scores and the edge count",
   "Cyanotype": "a position has seven fields: Blue's cells, Red's cells, Blue's hand, Red's hand, the mover, the scores and the moves played",
   "Mistak": "a position must look like x5/x5/x5/x5/x5 1 1",
@@ -61,7 +62,7 @@ const verdict = (page: Page) =>
   page.getByRole("status").filter({ hasText: /A game can reach|No game reaches|cannot read this position/ });
 
 /** Clicks on each site's board that do nothing, and leave a line under the tools that says why. */
-const HINT: Record<(typeof SITES)[number]["name"], (page: Page, field: Locator) => Promise<void>> = {
+const HINT: Record<SiteName, (page: Page, field: Locator) => Promise<void>> = {
   "Hedge School": async (page, field) => {
     await field.fill("A10-D10,E5-G5*,E15-G15*,E10-G10 Q10-T10 b1 0/0 3"); // Blue has two marks and an edge with none
     await field.press("Enter");
@@ -100,6 +101,19 @@ const letGo = async (page: Page, count: number) => {
     delete (window as Holds).held;
     held!.forEach(send => send());
   });
+};
+
+/** Fingers on the page, from before it opens: the touch emulation changes the layout. The call gives the points that the
+ *  fingers touch from now on. */
+const fingersOn = async (page: Page) => {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
+  return (type: "touchStart" | "touchEnd", ...points: { x: number; y: number; id?: number }[]) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
+};
+const middle = async (target: Locator) => {
+  const { x, y, width, height } = (await target.boundingBox())!;
+  return { x: x + width / 2, y: y + height / 2 };
 };
 
 /** The board editor's button with this name. */
@@ -310,8 +324,7 @@ for (const site of SITES) {
     test(`the board editor: a position turned down, then a finger's press on Analyze for a ${
       wrong ? "wrong one leads to the field" : "new one opens it"}`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 720 });
-      const finger = await page.context().newCDPSession(page);
-      await finger.send("Emulation.setTouchEmulationEnabled", { enabled: true }); // before the page: it changes the layout
+      const touch = await fingersOn(page);
       const field = await openEditorPage(page, site.at("/editor")), analyze = button(page, "Analyze");
       await field.fill(TURNED_DOWN[site.name]);
       await field.press("Enter");
@@ -319,12 +332,10 @@ for (const site of SITES) {
       await toEnd(page);
       await field.fill(next);
       await analyze.hover(); // in view, and under no other box
-      const { x, y, width, height } = (await analyze.boundingBox())!;
-      await finger.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x + width / 2, y: y + height / 2 }] });
+      await touch("touchStart", await middle(analyze));
       await page.waitForTimeout(100); // a player's press
-      const up = () => finger.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      if (!wrong) return void await Promise.all([opensWith(page, next), up()]);
-      await up();
+      if (!wrong) return void await Promise.all([opensWith(page, next), touch("touchEnd")]);
+      await touch("touchEnd");
       await expect(page.locator("p[role=alert]")).toBeVisible();
       await expect(field, "the finger's click").toBeFocused();
     });
@@ -334,8 +345,7 @@ for (const site of SITES) {
     test("the board editor: a position turned down, then its count typed and a tap on Analyze opens the board", async ({ page }) => {
       const { text, box, count } = MISCOUNTED[site.name];
       await page.setViewportSize({ width: 390, height: 720 });
-      const finger = await page.context().newCDPSession(page);
-      await finger.send("Emulation.setTouchEmulationEnabled", { enabled: true }); // before the page: it changes the layout
+      const touch = await fingersOn(page);
       const field = await openEditorPage(page, site.at("/editor")), analyze = button(page, "Analyze");
       await field.fill(text);
       await field.press("Enter");
@@ -343,17 +353,13 @@ for (const site of SITES) {
       await page.locator(box).fill(count);
       await expect(analyze, "the page has not read the number").toBeDisabled();
       await analyze.scrollIntoViewIfNeeded();
-      const { x, y, width, height } = (await analyze.boundingBox())!;
-      const touch = (type: "touchStart" | "touchEnd") => finger.send("Input.dispatchTouchEvent",
-        { type, touchPoints: type === "touchStart" ? [{ x: x + width / 2, y: y + height / 2 }] : [] });
-      await touch("touchStart");
+      await touch("touchStart", await middle(analyze));
       await Promise.all([page.waitForURL(url => url.pathname === "/analysis", { waitUntil: "commit", timeout: 30_000 }), touch("touchEnd")]);
     });
 
     test("the board editor: two fingers that leave the page take no room from the next press", async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 720 }); // the page's end is in view: a shorter page moves it
-      const fingers = await page.context().newCDPSession(page);
-      await fingers.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
+      const touch = await fingersOn(page);
       const field = await openEditorPage(page, site.at("/editor")), analyze = button(page, "Analyze");
       await field.fill(TURNED_DOWN[site.name]);
       await field.press("Enter");
@@ -363,12 +369,11 @@ for (const site of SITES) {
       await analyze.hover();
       const place = () => analyze.evaluate(b => b.getBoundingClientRect().y), before = await place();
       const text = (await page.getByText("Paste a position here to set it up.").boundingBox())!;
-      const points = [20, 90].map((x, id) => ({ x: text.x + x, y: text.y + text.height / 2, id }));
-      const touch = (type: "touchStart" | "touchEnd", touchPoints: typeof points) => fingers.send("Input.dispatchTouchEvent", { type, touchPoints });
-      await touch("touchStart", points.slice(0, 1));
-      await touch("touchStart", points);
-      await touch("touchEnd", points.slice(1));
-      await touch("touchEnd", []);
+      const [one, two] = [20, 90].map((x, id) => ({ x: text.x + x, y: text.y + text.height / 2, id }));
+      await touch("touchStart", one);
+      await touch("touchStart", one, two);
+      await touch("touchEnd", two);
+      await touch("touchEnd");
       await page.mouse.down();
       await expect(turnedDown(page)).toHaveCount(0, { timeout: 60_000 });
       await page.waitForTimeout(700); // over the half second after which a pointer's up lets the room go

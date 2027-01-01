@@ -45,7 +45,7 @@
 <svelte:window onclick={e => { free(); if (!analyze.contains(e.target as Node)) editor.stay(); }} oninput={editor.stay}
                onpointerdown={() => { clearTimeout(up); room = said.getBoundingClientRect().height; }}
                onpointerup={() => { clearTimeout(up); up = setTimeout(free, 500); }} onpointercancel={free}
-               onchange={editor.typed} />
+               onchange={editor.allowPress} />
 
 <div class="grid gap-1">
   <label for="position-text" class="text-sm">{@render children()}</label>
@@ -77,7 +77,7 @@
     {/if}
   {/key}
 
-  <!-- Where no line judges the position (BoardEditor.judges), the lines on the engine itself stay -->
-  <PositionCheckStatus {...status} {...(editor.judges ? {} : { refused: "", check: null })}
+  <!-- Where no line judges the position (BoardEditor.showsAnswer), the lines on the engine itself stay -->
+  <PositionCheckStatus {...status} {...(editor.showsAnswer ? {} : { refused: "", check: null })}
     failure={editor.broken ? engineLine("error", engine) : ""} children={reached} />
 </div>
