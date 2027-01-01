@@ -1566,7 +1566,7 @@ abscls-0yysk. The engine tests had this rule since 2026-12-24, and the scripts t
 
 ### The browser specs' other shared helpers have one copy too (2027-01-01)
 
-abscls-revd. This is the rest of the work of the entry before this one. The cases and what they check are the same,
+abscls-revd. This is the rest of the work of abscls-exgr, above. The cases and what they check are the same,
 and so are the lists: 1,775 cases in Chromium and 45 in WebKit.
 
 - **`site-store.ts`** reads and fills the browser's store of a site: `stored`, `keptResults` and `putResults`. The last
