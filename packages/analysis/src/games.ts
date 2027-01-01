@@ -77,8 +77,8 @@ export interface HeldOfGame extends TabOnly { change?: boolean }
 /** What this tab alone holds of the game `id`, for the review's line over it (TabOnlyLine.svelte), else null: the game
  *  (gameTabOnly), or any change of a kept game that the browser refused because its store is full. Another failure has
  *  no line: the words of a browser that blocks its storage are not true of one that keeps the game. A page that reads
- *  it in a `$derived` value or a template reads it again once the store has kept a game that this tab alone held, such
- *  as with the review's mark (db.ts, onKept). */
+ *  it in a `$derived` value or a template reads it again once the store has kept what this tab alone held of a game,
+ *  such as with the review's mark, or once that is lost with a deleted game (db.ts, onKept). */
 export function heldOfGame(id: string): HeldOfGame | null {
   gamesKept();
   const change = tabChange(STORES.games, id);

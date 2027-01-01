@@ -105,8 +105,8 @@ class NotKeptChange {
 /** For each tree of which the browser did not keep a change of the player's in this tab, by its id: why (GameAnalysis,
  *  whyNotKept). While the tab's memory holds a change, the site opens its pages again in the tab (@abstractclass/site's
  *  tabPage.svelte.ts), and the next analysis of the tree starts from this. The memory itself does not tell the player's
- *  changes from the page's own lines (keepBranches, `own`). It holds no change of a deleted game, and so this has none:
- *  the next analysis does not show that change. */
+ *  changes from the page's own lines (keepBranches, `own`). A change that went with its deleted game has no entry: the
+ *  next analysis does not show it. */
 const whyById = new Map<string, NotKeptChange>();
 // One listener for the visit, which holds no page. A change that went with its game gets that reason on the open page
 onKept((store, id, lost) => {
