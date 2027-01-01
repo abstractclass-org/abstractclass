@@ -18190,8 +18190,10 @@ unit test.
   choice was a note that stays while a change is lost. That note is true too, but the player's move stays lost.
 - **The lost changes are made again only when the tab's memory has let them go.** Else the memory makes them, as before.
   So a first variation that waited still gives way to another tab's later choice.
-- **The note stays in one case after a kept change:** the store keeps a move whose write began before an earlier move
-  was found lost. The next move takes the lost one along.
+- **A review's writes go one after the other.** Two writes at one moment each went by the note as it was when they
+  began. So a lost move that the player had just deleted came back to the store, and the note could go while no store
+  had a move. Each write now begins when the one before it has ended, and finds the note that it left. The Analysis
+  board's writes go as before: its note holds no changes.
 - **A note on the wrong review.** A full store refused a move, and this same tab then deleted the game. The game came
   again with variations that the store refused too. Its new review showed the note for the old move, which it did not
   show. Now `onKept` also tells that a record is lost when this tab deletes it (`dbDelete`), and the reason goes with
@@ -18200,5 +18202,6 @@ unit test.
 - **The practice page's line of a game that this tab alone holds** could stay after the browser had kept the game. Your
   games has one game for the same start, moves and komi. So the save of a side copy of another game with the same moves
   keeps the held game too. The page waits up to 10 seconds for the other tab to close, and the save can thus come while
-  the card shows the line. The page now hears `onKept`, and the line goes, with the error line of a fault. This case is
-  rare: it needs the same moves in two games, and space in the store again within those seconds.
+  the card shows the line. The page now hears `onKept`, and the line goes, with the error line of a fault. The two lines
+  can be of two games, and each goes with its own. This case is rare: it needs the same moves in two games, and space in
+  the store again within those seconds.

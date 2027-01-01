@@ -242,18 +242,72 @@ test("a move of a deleted game: its note stays while no store has the move", asy
   note.leave();
 });
 
-test("a move that the store keeps, begun before an earlier one is lost: the note stays until that one is kept", async () => {
-  const { game, note } = await reviewWithVariation();
-  deleteWhole();
-  // The other tab brings the game again between the two writes, each of which reads the game
+// Changes at one moment. Each write reads the game first, so another tab's change can come between two writes
+/** Runs the changes `jobs` at once, with `event` of another tab just before the second read of the game "g". */
+async function atSecondRead(event: () => void, ...jobs: (() => Promise<unknown>)[]) {
   const games = db.rows(STORES.games), get = games.get.bind(games);
   let reads = 0;
-  games.get = key => { if (key === "g" && ++reads === 2) bringElsewhere(); return get(key); };
-  try { await Promise.all([game.addLine(["a", "n"]), game.addLine(["a", "o"])]); } finally { games.get = get; }
-  assert.deepEqual([inStore(), note.now()], [["a o"], "deleted"]);
+  games.get = key => { if (key === "g" && ++reads === 2) event(); return get(key); };
+  try { await Promise.all(jobs.map(job => job())); } finally { games.get = get; }
+  assert.ok(reads > 1);
+}
+/** A review with the lost move "a n", whose game another tab has brought again. */
+async function reviewWithLostMove() {
+  const review = await reviewWithVariation();
+  deleteWhole();
+  await review.game.addLine(["a", "n"]);
+  bringElsewhere();
+  return review;
+}
+
+test("two moves at once, and the game is there again for the second alone: it takes the first along", async () => {
+  const { game, note } = await reviewWithVariation();
+  deleteWhole();
+  await atSecondRead(bringElsewhere, () => game.addLine(["a", "n"]), () => game.addLine(["a", "o"]));
+  assert.deepEqual([inStore(), note.now()], [["a n", "a o"], null]);
+  note.leave();
+});
+
+test("a lost move that the player deletes, and another move at once: the lost one does not come to the store", async () => {
+  const { game, note } = await reviewWithLostMove();
+  await Promise.all([game.deleteFrom(["a", "n"]), reviewEnds(), game.addLine(["a", "o"])]);
+  assert.deepEqual([inStore(), note.now()], [["a o"], null]);
+  note.leave();
+});
+
+test("two moves at once, and another tab deletes between them what the first took to the store: it stays away", async () => {
+  const { game, note } = await reviewWithLostMove();
+  let first: string[] = [];
+  const deleteLines = () => { first = inStore(); db.rows(STORES.branches).set("g", { version: 2, nodes: [] }); };
+  await atSecondRead(deleteLines, () => game.addLine(["a", "o"]), () => game.addLine(["a", "p"]));
+  assert.deepEqual([first, inStore(), note.now()], [["a n", "a o"], ["a p"], null]);
+  note.leave();
+});
+
+test("two moves at once, one of a deleted game and one that a full store refuses: the next move takes both", async () => {
+  const { game, note } = await reviewWithVariation();
+  deleteWhole();
+  db.full();
+  await atSecondRead(bringElsewhere, () => game.addLine(["a", "n"]), () => game.addLine(["a", "o"]));
+  db.full(false);
+  assert.deepEqual([inStore(), note.now()], [[], "full"]);
   await game.addLine(["a", "p"]);
   assert.deepEqual([inStore(), note.now()], [["a n", "a o", "a p"], null]);
   note.leave();
+});
+
+test("a refused move, and a later one while the browser fails to read the variations: both come after the game's return", async () => {
+  await reviewWithVariation().then(({ game, note }) => { note.leave(); return whileFull(() => game.addLine(["a", "n"])); });
+  db.fail(2, "readonly", STORES.branches);
+  const again = await openReview();
+  assert.deepEqual([Object.keys(again.branches), again.whyNotKept], [["a m", "a n"], "full"]);
+  db.fail(2, "readonly", STORES.branches);
+  await again.addLine(["a", "o"]);
+  assert.equal(again.changesUnkept, true);
+  deleteWhole();
+  bringElsewhere();
+  await again.addLine(["a", "p"]);
+  assert.deepEqual([inStore(), again.changesUnkept, again.whyNotKept], [["a n", "a o", "a p"], false, null]);
 });
 
 test("a move of a deleted game that the player deletes too does not come to the game brought again", async () => {

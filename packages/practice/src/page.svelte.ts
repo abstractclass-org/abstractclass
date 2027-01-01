@@ -524,11 +524,12 @@ export class PracticePage<K extends KeptPractice, G extends Game<K>> {
     const why = id && gameTabOnly(id);
     if (why) [this.tabOnly, this.tabOnlyId] = [why, id];
   };
-  /** The browser has kept since the game that this tab alone held, so the page's lines on it go. A save of a side copy
-   *  (saveLeft) can do that: Your games has one game for the same moves from the same start, whoever played them. */
+  /** The browser has kept since the game `id` that this tab alone held, so the page's lines on it go. A save of a side
+   *  copy (saveLeft) can do that: Your games has one game for the same moves from the same start, whoever played them.
+   *  The two lines can be of two games: the last one's save can end while the page sets another aside. */
   private keptSince = (store: string, id: string, lost: boolean) => {
-    if (lost || store !== STORES.games || id !== this.tabOnlyId) return;
-    this.tabOnly = this.tabOnlyId = null;
+    if (lost || store !== STORES.games) return;
+    if (this.tabOnlyId === id) this.tabOnly = this.tabOnlyId = null;
     if (this.notKept?.held === id) this.notKept = null;
   };
 

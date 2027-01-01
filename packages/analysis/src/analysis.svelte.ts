@@ -95,19 +95,21 @@ export interface BranchNode<G extends GameTypes> {
 /** The nodes of `tree` as the browser keeps them. */
 const asKept = <G extends GameTypes>(tree: Record<string, BranchNode<G>>): KeptNode[] =>
   Object.entries(tree).map(([key, n]) => keptNode(key, n.order, n.judged));
-/** Why the browser did not keep a change of the player's (GameAnalysis, whyNotKept). `kept`: the store has kept it
- *  since, with another write than the tree's own, such as the review's mark on the game (db.ts, onKept). `changes`: the
- *  changes of a game's variations that the store lacks. The tab's memory has them too, until they go with a deleted
- *  game. Where the game comes back, the next write makes them again (write). */
+/** Why the browser did not keep a change of the player's (GameAnalysis, whyNotKept), or "unread": it still failed to read
+ *  the kept tree then (changesUnkept). `kept`: the store has kept it since, with another write than the tree's own, such
+ *  as the review's mark on the game (db.ts, onKept). `changes`: the changes of a game's variations that the store lacks,
+ *  in their order. The tab's memory has them too, until they go with a deleted game. Where the game comes back, the next
+ *  write makes them again (write). */
 class NotKeptChange {
-  why = $state.raw<WhyNotKept>()!;
+  why = $state.raw<WhyNotKept | "unread">()!;
   kept = $state(false);
   readonly changes: readonly TreeChange[];
-  constructor(why: WhyNotKept, changes: readonly TreeChange[] = []) { this.why = why; this.changes = changes; }
+  constructor(why: WhyNotKept | "unread", changes: readonly TreeChange[] = []) { this.why = why; this.changes = changes; }
 }
 /** The changes that the store lacks, by the note `noted` (GameAnalysis, notKept). */
-const lackingChanges = (noted: "unread" | NotKeptChange | null): readonly TreeChange[] =>
-  (noted && noted !== "unread" && !noted.kept ? noted.changes : []);
+const lackingChanges = (noted: NotKeptChange | null) => (noted && !noted.kept ? noted.changes : []);
+/** Why the tab's memory holds the tree kept under `id`, or a change of it (db.ts), or null: it holds none. */
+const heldInTab = (id: string) => tabOnly(STORES.branches, id) ?? tabChange(STORES.branches, id);
 /** For each tree of which the browser did not keep a change of the player's in this tab, by its id: why (GameAnalysis,
  *  whyNotKept). While the tab's memory holds a change, the site opens its pages again in the tab (@abstractclass/site's
  *  tabPage.svelte.ts), and the next analysis of the tree starts from this. The memory itself does not tell the player's
@@ -305,10 +307,10 @@ export class GameAnalysis<G extends GameTypes> {
    *  changesUnkept, so that nothing moves when that line comes or goes (@abstractclass/review/UnreadLine.svelte). */
   openedUnread = $state(false);
   // Why the browser's store lacks a change of the player's, the latest reason alone (keepBranches), or null
-  private notKept = $state.raw<"unread" | NotKeptChange | null>(null);
+  private notKept = $state.raw<NotKeptChange | null>(null);
   /** The browser does not keep a change of the player's: at that change it still failed to read the kept tree. So the
    *  change is on this tab's screen alone, until a later change reads the tree and the browser keeps them all. */
-  get changesUnkept(): boolean { return this.notKept === "unread"; }
+  get changesUnkept(): boolean { return this.notKept?.why === "unread"; }
   /** Why the browser did not keep a change of the player's, but for a tree that it still fails to read (changesUnkept),
    *  or null. The change is in the tab's memory alone (db.ts), until the store keeps a later change, which takes it
    *  along, or gets it with the game's own write (NotKeptChange, `kept`). A board belongs to no game: its own writes
@@ -318,7 +320,7 @@ export class GameAnalysis<G extends GameTypes> {
    *  (start). */
   get whyNotKept(): WhyNotKept | null {
     const change = this.notKept;
-    return !change || change === "unread" || (change.kept && !this.board) ? null : change.why;
+    return !change || change.why === "unread" || (change.kept && !this.board) ? null : change.why;
   }
   private readonly replace: AnalysisOptions["replace"];
   // That read (readAgain), or the question of which board stays (replaceKept): one for the changes that come meanwhile
@@ -498,7 +500,7 @@ export class GameAnalysis<G extends GameTypes> {
       if (read) ({ kept, unread: this.unread } = await read);
       this.openedUnread = this.unread;
       // A game with no variations that has a row there was deleted in another tab, and its changes with it (db.ts, present)
-      const held = this.board || kept ? tabOnly(STORES.branches, this.id) ?? tabChange(STORES.branches, this.id) : null;
+      const held = this.board || kept ? heldInTab(this.id) : null;
       if (!held) whyById.delete(this.id); // an import of the game took the changes along, or the game is gone
       else this.notKept = whyById.get(this.id) ?? null; // since an earlier opening in the tab
       this.played = played;
@@ -1092,8 +1094,7 @@ export class GameAnalysis<G extends GameTypes> {
     return this.changing(async () => {
       let written: TreeChange[] = [];
       if (this.unread && !(await this.once(() => this.readAgain()))) {
-        const gone = own && await this.gameGone();
-        if (own) this.notKept = gone ? new NotKeptChange("deleted", lackingChanges(this.notKept)) : "unread";
+        if (own) this.notKept = new NotKeptChange((await this.gameGone()) ? "deleted" : "unread", lackingChanges(this.notKept));
         return;
       }
       // Of the changes that waited for one read, the first call writes them all
@@ -1103,22 +1104,20 @@ export class GameAnalysis<G extends GameTypes> {
           this.promoted = this.promoted.filter(k => k !== first && !deleted.includes(k));
           if (first) this.promoted.push(first);
         }
-        this.writing = this.write(written);
+        // A game's writes go one after the other: each makes the changes that the note of the one before it has (write)
+        const write = () => this.write(written);
+        this.writing = this.board ? write() : this.writing.then(write, write);
       }
-      const before = this.notKept, refused = await this.writing, now = this.notKept;
-      // An earlier write ended meanwhile and found the game deleted. This one began without its changes: the note stays
-      if (!refused && now !== before && now && now !== "unread" && now.why === "deleted") return;
-      if (refused === "board") return;
+      const refused = await this.writing;
       // A kept write takes every change that the tab's memory held (db.ts, dbUpdate). The page's own can carry the player's
-      if (!refused || own || this.changesUnkept || this.whyNotKept) this.noteWhy(refused, written);
+      if (refused !== "board" && (!refused || own || this.changesUnkept || this.whyNotKept)) this.noteWhy(refused, written);
     });
   }
 
   /** Notes why the browser did not keep `changes` of the player's (whyNotKept), or null: it lacks none. The note of a
    *  game's variations has the changes that the store lacked before too. */
   private noteWhy(why: WhyNotKept | null, changes: TreeChange[] = []) {
-    const lacking = this.board ? [] : [...lackingChanges(this.notKept), ...changes];
-    const change = why && new NotKeptChange(why, lacking);
+    const change = why && new NotKeptChange(why, this.board ? [] : [...lackingChanges(this.notKept), ...changes]);
     this.notKept = change;
     if (change && why !== "deleted") whyById.set(this.id, change); else whyById.delete(this.id);
   }
@@ -1153,14 +1152,14 @@ export class GameAnalysis<G extends GameTypes> {
     if (this.replacing) await this.replacing;
     const id = this.id, standing = standingChanges(changes);
     if (!this.board) {
-      const game = [...this.mainNames], noted = this.notKept;
-      const withLacking = standingChanges([...lackingChanges(noted), ...changes]);
+      const game = [...this.mainNames];
       let there = false; // dbUpdate changes nothing where the game is gone
-      let lost = false; // the memory has the lacking changes no more: also for a later run of this change
+      // The lacking changes too, where the memory has them no more: also for a later run of this change
+      let all: typeof standing | null = null;
       const failure = await dbUpdate<KeptBranches>(STORES.branches, id, kept => {
         there = true;
-        lost ||= !kept || (!!noted && noted !== "unread" && noted.why === "deleted");
-        return treeAfter(kept, (lost ? withLacking : standing)(kept), game);
+        if (!kept || !heldInTab(id)) all ??= standingChanges([...lackingChanges(this.notKept), ...changes]);
+        return treeAfter(kept, (all ?? standing)(kept), game);
       }, STORES.games);
       return failure || there ? whyOf(failure) : "deleted";
     }

@@ -11,6 +11,7 @@ import { memoryDb } from "@abstractclass/storage/memoryDb.ts";
 import type { EngineWorker } from "@abstractclass/engine/client.ts";
 import { holdRun, whenLeft } from "./gameLock.ts";
 import type { KeptPractice, PracticeChoices } from "./practice.ts";
+import type { NotKept } from "@abstractclass/analysis/games.ts";
 import { memorySides } from "./testing/stores.ts";
 
 const db = memoryDb();
@@ -32,14 +33,18 @@ const { keepGame } = gameStore<{ moves: string[] }>({
   result: () => null, lastReviewKey: "last",
 });
 
+/** Keeps the game of `moves` in Your games. */
+const keep = (moves: string[]) => keepGame(moves.join(" "), { moves });
+type Page = InstanceType<typeof PracticePage<KeptPractice, never>>;
+
 /** The settings card after a side was pressed: the browser did not keep the game `a b`, which was in progress, and this
  *  tab holds it. Another tab, which plays a game of the moves `theirs`, has left a side copy of it. `closes`: that tab
- *  closes, and the page has then saved the copy. */
-async function besideAnOpenTab(t: TestContext, theirs: string[], refuse: () => void) {
+ *  closes, and the page has then saved the copy. `before`: what comes while the page sets the game in progress aside. */
+async function besideAnOpenTab(t: TestContext, theirs: string[], refuse: () => void, before = async (_page: Page) => {}) {
   const sides = memorySides<KeptPractice>(), close = holdRun("theirs");
   const none = (): never => { throw new Error("no engine and no game here"); };
   let kept: KeptPractice | null = game(["a", "b"], 1, "ours");
-  let page!: InstanceType<typeof PracticePage<KeptPractice, never>>;
+  let page!: Page;
   sides.put(game(theirs, 2, "theirs"));
   t.after(effect_root(() => {
     push({}, true);
@@ -48,7 +53,7 @@ async function besideAnOpenTab(t: TestContext, theirs: string[], refuse: () => v
       kept: { load: () => kept, keep: k => { kept = k; return true; }, sides },
       networkName: id => id, engine: none, create: none,
       track: () => {}, trackOnce: () => {}, engineError: e => { throw e; },
-      setAside: ({ moves }) => keepGame(moves.join(" "), { moves }),
+      setAside: async ({ moves }) => { await before(page); return keep(moves); },
     });
     pop();
   }));
@@ -88,4 +93,20 @@ test("a store that is still full at the side copy's save: the card's line stays"
   const { page, closes } = await besideAnOpenTab(t, ["a", "b"], full);
   await closes();
   assert.deepEqual([inStore(), page.tabOnly?.why], [[], "full"]);
+});
+
+test("a fault of the last game's save while another game is refused: each game's line goes with its own save", async t => {
+  // The last game's save ends while the page sets the game `a b` aside, which a full store refuses
+  const { page } = await besideAnOpenTab(t, ["a", "d"], () => {}, async page => {
+    fault();
+    await assert.rejects(keep(["a", "c"]), (why: NotKept) => { page["tellNotKept"](why); return true; });
+    page["tellKept"]("a-c");
+    full();
+  });
+  assert.deepEqual([page.notKept?.held, page.tabOnly], ["a-c", { why: "full", fault: false }]);
+  db.full(false);
+  await keep(["a", "c"]);
+  assert.deepEqual([page.notKept, page.tabOnly?.why], [null, "full"]);
+  await keep(["a", "b"]);
+  assert.equal(page.tabOnly, null);
 });
