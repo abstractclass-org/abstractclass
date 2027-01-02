@@ -1,7 +1,8 @@
 // The worker thread of compare-boxes.mjs for one build: it opens the page at that build's address in each font, in the
 // one browser of both workers, and reads the boxes of its elements at each width. A thread for each build, because the
-// tests' helpers take their site's address from the environment as they load. It sends { looks }, one for each font,
-// or { failed }, the reason why the page was not read.
+// tests' helpers take their site's address from the environment as they load. It takes { widths, twice, wait } (sweep),
+// more than once, and answers each with { pages }, what each font's page showed, or { failed }, the reason why a page
+// was not read.
 import { readFileSync } from "node:fs";
 import { parentPort, workerData } from "node:worker_threads";
 import { chromium, expect } from "@playwright/test";
@@ -15,8 +16,9 @@ import { practiceRecord } from "../tests/mistak-practice.ts";
 import { openMistakReview } from "../tests/mistak-review.ts";
 import { openReviewFile } from "../tests/review-file.ts";
 import { TEST_FONT, drawInTestFonts, readTestFonts } from "../tests/test-fonts.ts";
+import { comparePages } from "./box-diff.mjs";
 
-const { endpoint, base, site, page: name, widths, height, fonts, again } = workerData;
+const { endpoint, base, site, page: name, first, height, fonts } = workerData;
 const OFF = { on: false, gpu: "off" }, DECLINED = { games: "denied" };
 const keys = { hedgeschool: hedgeschoolSite, cyanotype: cyanotypeSite, mistak: mistakSite }[site];
 const REVIEW = "tests/fixtures/hedgefund-review.json";
@@ -28,12 +30,12 @@ async function goto(page, path) {
 }
 
 /** A practice game in progress on each site, as its page keeps it: the player to move. */
+const game = (network, visits, moves) => ({ version: 1, bot: { network, visits, variety: "low" }, human: 1, name: "",
+                                            seed: 1, moves, builds: [], started: new Date().toISOString() });
 const GAMES = {
-  hedgeschool: network => ({ version: 1, bot: { network, visits: 1, variety: "low" }, human: 1, name: "", seed: 1,
-                             moves: ["D10-G10"], builds: [], started: new Date().toISOString() }),
-  cyanotype: network => ({ version: 1, bot: { network, visits: 32, variety: "low" }, human: 1, name: "", seed: 1,
-    moves: JSON.parse(readFileSync("../cyanotype/src/lib/board/fixtures.json", "utf8")).fixtures
-      .find(f => f.name === "A middle game").moves, builds: [], started: new Date().toISOString() }),
+  hedgeschool: network => game(network, 1, ["D10-G10"]),
+  cyanotype: network => game(network, 32, JSON.parse(readFileSync("../cyanotype/src/lib/board/fixtures.json", "utf8"))
+    .fixtures.find(f => f.name === "A middle game").moves),
   mistak: network => practiceRecord(network),
 };
 
@@ -44,8 +46,8 @@ async function boardReady(page) {
   await expect(page.getByText(NETWORK_LOADS).filter({ visible: true })).toHaveCount(0, { timeout: 120_000 });
 }
 
-/** The pages with a state: `open` brings the page there, and `check` fails when the page does not stand there. The
- *  sweep calls `check` before its first width and after its last. */
+/** The pages with a state: `open` brings the page there, and `check` fails when the page does not stand there:
+ *  it is called before the first width, and after each sweep. */
 const STATES = {
   /** The site's stored review, at its last move. */
   review: {
@@ -94,19 +96,21 @@ const plain = path => ({
   check: page => expect(page.locator("main").first()).toBeVisible({ timeout: 60_000 }),
 });
 
-/** Runs in the page: keeps `window.boxesAt(width, again)`, which waits until the page's layout at the window's width
+/** Runs in the page: keeps `window.boxesAt(width)`, which waits until the page's layout at the window's width
  *  stands still, and answers its elements and their boxes. */
 function install() {
   const ids = new WeakMap(), r = n => Math.round(n * 100) / 100;
   let count = 0, sent = "", fresh = [];
   const words = text => (text ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
-  /** How a person finds the element: its tag with its id, role and data attributes, or else its first classes. */
+  /** How a person finds the element: its tag with its id, role and data attributes, or else its first classes. A
+   *  `landmark` has such a mark, or is a part of the page by its tag. */
   const nameOf = el => {
     const tag = el.localName, role = el.getAttribute("role");
     const marks = (el.id ? `#${el.id}` : "") + (role ? `[role=${role}]` : "") + [...el.attributes]
       .filter(a => a.name.startsWith("data-")).slice(0, 2).map(a => `[${a.name}]`).join("");
     const classes = [...el.classList].filter(c => !c.startsWith("svelte-")).slice(0, 3).map(c => `.${c}`).join("");
-    return { tag, name: tag + (marks || classes), text: words(el.getAttribute("aria-label") || el.textContent) };
+    return { tag, name: tag + (marks || classes), text: words(el.getAttribute("aria-label") || el.textContent),
+             landmark: !!marks || /^(header|main|nav|footer|section|form|table)$/.test(tag) };
   };
   const idOf = el => {
     let id = ids.get(el);
@@ -140,33 +144,25 @@ function install() {
       else if (a.playState !== "paused") { a.pause(); a.currentTime = 0; }
     }
   };
-  window.boxesAt = async (width, again) => {
-    let now, text = "", frames = 0;
-    for (let last = null; last === null || text !== last;) {
+  window.boxesAt = async width => {
+    let now, text, last, frames = 0;
+    do {
       if (++frames > 200) throw new Error(`the layout does not stand still at ${width} pixels`);
-      last = text || null;
+      last = text;
       await frame();
       calm();
-      if (innerWidth !== width) { text = ""; last = null; continue; }
-      now = look();
-      text = JSON.stringify(now);
-    }
-    // The check of the waiting itself: the same boxes `again` ms later
-    let late = false;
-    if (again) {
-      await new Promise(done => setTimeout(done, again));
-      late = JSON.stringify(look()) !== text;
-    }
+      text = innerWidth === width ? JSON.stringify(now = look()) : undefined;
+    } while (!text || text !== last);
     const structure = JSON.stringify([now.ids, now.parents]), names = fresh, same = structure === sent;
     sent = structure;
     fresh = [];
-    return JSON.stringify({ frames, late, names, boxes: now.boxes, ...(same ? {} : { ids: now.ids, parents: now.parents }) });
+    return JSON.stringify({ frames, names, boxes: now.boxes, ...(same ? {} : { ids: now.ids, parents: now.parents }) });
   };
 }
 
-/** Opens the page in `font` and reads it at each width. */
-async function read(browser, font) {
-  const context = await browser.newContext({ baseURL: base, viewport: { width: widths[0], height } });
+/** Opens the page in `font`, and answers the reader of its boxes (sweep). */
+async function open(browser, font) {
+  const context = await browser.newContext({ baseURL: base, viewport: { width: first, height } });
   if (font.folder) await drawInTestFonts(context, readTestFonts(font.folder));
   await keepAll(context, { [keys.CONSENT_KEY]: DECLINED, [keys.ENGINE_KEY]: OFF });
   const page = await context.newPage(), errors = [], state = STATES[name] ?? plain(name);
@@ -180,42 +176,59 @@ async function read(browser, font) {
     await document.fonts.ready;
     return [...document.fonts].filter(f => f.family.includes(family)).map(f => f.status);
   }, TEST_FONT);
-  if (font.folder && loaded.join() !== "loaded,loaded") throw new Error(`the page did not take ${font.name}`);
+  if (font.folder && !(loaded.length && loaded.every(status => status === "loaded"))) throw new Error(`the page did not take ${font.name}`);
   await page.evaluate(install);
   // What the page still brings after its state is there (a list's rows, a stored setting) ends before the first width
   let before = "";
   await expect.poll(async () => {
-    const now = JSON.stringify(JSON.parse(await page.evaluate(w => window.boxesAt(w, 0), widths[0])).boxes);
+    const now = JSON.stringify(JSON.parse(await page.evaluate(w => window.boxesAt(w), first)).boxes);
     const still = now === before;
     before = now;
     return still;
   }, { message: "the page stands still", intervals: [500], timeout: 60_000 }).toBe(true);
-  await page.evaluate(install); // the numbers start again with the sweep
+  const address = page.url(), opening = Date.now() - started;
 
-  const address = page.url(), opened = Date.now(), names = [], looks = [], late = [], frames = [];
-  for (const width of widths) {
-    await page.setViewportSize({ width, height });
-    const look = JSON.parse(await page.evaluate(([w, ms]) => window.boxesAt(w, ms), [width, again]));
-    names.push(...look.names);
-    if (look.late) late.push(width);
-    frames.push(look.frames);
-    const { ids, parents } = look.ids ? look : looks.at(-1);
-    looks.push({ ids, parents, boxes: look.boxes });
+  /** Reads the page at each of `widths`, in their order, as soon as it stands still there. At those in `twice` it looks
+   *  again `wait` ms later: `late` has the element with the largest change for each such width where a box changed. */
+  async function sweep({ widths, twice, wait }) {
+    await page.evaluate(install); // the numbers start again with each sweep
+    const names = [], looks = [], frames = [], late = [], began = Date.now();
+    let shape;
+    const look = async width => {
+      const { ids, parents, boxes, ...now } = JSON.parse(await page.evaluate(w => window.boxesAt(w), width));
+      names.push(...now.names);
+      frames.push(now.frames);
+      if (ids) shape = { ids, parents };
+      return { ...shape, boxes };
+    };
+    for (const width of widths) {
+      // `look` waits for the width itself
+      const [now] = await Promise.all([look(width), page.setViewportSize({ width, height })]);
+      looks.push(now);
+      if (!twice.includes(width)) continue;
+      await page.waitForTimeout(wait);
+      const [change] = comparePages([width], { names, looks: [now] }, { names, looks: [await look(width)] }).begins;
+      if (change) late.push(change);
+    }
+    if (page.url() !== address) throw new Error(`the page went from ${address} to ${page.url()} during the sweep`);
+    await state.check(page);
+    return { names, looks, frames, late, errors, opening, time: Date.now() - began };
   }
-  if (page.url() !== address) throw new Error(`the page went from ${address} to ${page.url()} during the sweep`);
-  await state.check(page);
-  const ended = Date.now();
-  await context.close();
-  return { names, looks, late, frames, errors, opening: opened - started, sweep: ended - opened };
+  return sweep;
 }
 
-try {
-  const browser = await chromium.connect(endpoint);
-  const looks = await Promise.all(fonts.map(font => read(browser, font).catch(e => {
-    throw new Error(`in ${font.name}: ${e.message}`, { cause: e });
-  })));
-  await browser.close();
-  parentPort.postMessage({ looks });
-} catch (e) {
-  parentPort.postMessage({ failed: String(e.message ?? e) });
-}
+const each = (list, work) => Promise.all(list.map((item, i) => work(item).catch(e => {
+  throw new Error(`in ${fonts[i].name}: ${e.message}`, { cause: e });
+})));
+let sweeps;
+parentPort.on("message", async asked => {
+  try {
+    if (!sweeps) {
+      const browser = await chromium.connect(endpoint);
+      sweeps = await each(fonts, font => open(browser, font));
+    }
+    parentPort.postMessage({ pages: await each(sweeps, sweep => sweep(asked)) });
+  } catch (e) {
+    parentPort.postMessage({ failed: String(e.message ?? e) });
+  }
+});
