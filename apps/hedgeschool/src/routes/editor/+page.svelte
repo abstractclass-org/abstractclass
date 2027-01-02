@@ -68,11 +68,10 @@
   const check = $derived(editor.answer?.check ?? null);
 
   // The board shows the turn's edges as it shows invincible ones: in the editor, a mark is a mark. Until the engine has
-  // drawn a board, a position that it refuses shows as it is made (madeBoard): the panel then gives the reason, and the
-  // way out. So does each position once the engine has failed, until it draws one again: its drawing from before does
-  // not follow the player's changes. Before the first answer (`drawn` undefined), the page shows no board yet.
-  const drawn = $derived(editor.answer?.drawn);
-  const shown = $derived(editor.broken || drawn === null ? madeBoard(pos) : drawn ?? null);
+  // drawn a board, the position shows as it is made (madeBoard), from the prerendered page on. If the engine refuses
+  // it, the panel gives the reason, and the way out. So does each position once the engine has failed (no answer),
+  // until it draws one again: its drawing from before does not follow the player's changes.
+  const shown = $derived(editor.answer?.drawn ?? madeBoard(pos));
   const reasonEdges = $derived((check?.reasons ?? []).flatMap(r => r.edges.map(parseEdge)));
   /** The points that finish an edge from the first point: any point near enough for a player's edge, the other ends
    *  of the edges there for a mark. */
@@ -173,8 +172,6 @@
 <main class="box-content grid items-start gap-5 max-w-[1100px] mx-auto my-4 px-4 min-[961px]:grid-cols-[minmax(0,600px)_minmax(280px,1fr)]">
   {#if editor.failed}
     <p class="text-error col-span-full" role="alert"><AlertText line={engineLine("unstarted")} /></p>
-  {:else if !shown}
-    <p class="text-muted col-span-full">Setting up the board with the engine's rules…</p>
   {:else}
     <section class="rounded overflow-hidden">
       <Board position={shown} layers={{ candidates: false, marks: false }} {pending} ends={ends}
@@ -226,7 +223,7 @@
         a count, the count stays the same when you draw edges. The scores change only when you type them. The engine uses
         this edge count and these scores. If they are not correct, the numbers from the engine are not correct.</p>
 
-      <EditorPosition {editor} refused={editor.answer?.refused ?? ""} {check} places="edges" over={!mover.left}
+      <EditorPosition {editor} reading={!editor.answer} refused={editor.answer?.refused ?? ""} {check} places="edges" over={!mover.left}
                       ontype={() => (hint = "")}
                       buttons={[["Standard start", () => load(readPosition(STANDARD_START))],
                                 ["Remove all edges", () => load({ ...made, edges: [] }, rule)]]}>

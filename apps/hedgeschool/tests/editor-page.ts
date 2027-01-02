@@ -4,8 +4,8 @@
 import { expect, type Page } from "./page-log.ts";
 
 /** Opens the board editor at `url`, waits until the page has written its position in the field, and returns the field.
- *  Cyanotype's and Mistak's fields are in the prerendered page, empty, and the page's code writes the position there as
- *  it starts. A fill at that moment leaves its text behind the position. */
+ *  The field is in the prerendered page, empty, and the page's code writes the position there as it starts. A fill at
+ *  that moment leaves its text behind the position. */
 export async function openEditorPage(page: Page, url: string) {
   await page.goto(url);
   const field = page.locator("#position-text");

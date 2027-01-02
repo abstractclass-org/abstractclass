@@ -1252,10 +1252,9 @@ in "Set up a position".
    reason. Only a change of the position, or a button that sets one, writes the field, so the engine's arrival keeps
    the text and its reason. A player can also click in the empty field first, and paste once the page has written its
    position there. So the page selects that position as it opens, when the field has the focus and no typed text, and
-   the paste takes its place. No later write selects the text, so the caret stays after Enter. Mistak's editor does
-   the same (`packages/review/src/EditorPosition.svelte`). Hedge School's editor shows its field only once the engine
-   has drawn the position, so its field takes no keys before its code runs. The field starts at no width and fills its
-   row beside the button, as Hedge School's does (design 21, item 10), so that the panel fits a 320-pixel window.
+   the paste takes its place. No later write selects the text, so the caret stays after Enter. The editors of Hedge
+   School and Mistak do the same (`packages/review/src/EditorPosition.svelte`). The field starts at no width and fills
+   its row beside the button, as Hedge School's does (design 21, item 10), so that the panel fits a 320-pixel window.
 8. **A drag with Shift puts the cell on each hex that it passes,** as a click on that hex does: the left button the
    chosen player's cell of the chosen kind, and the right button the other player's. The drag's first hex sets what
    it does. Where a click there removes a cell, the drag removes that cell from each hex that it passes, and leaves

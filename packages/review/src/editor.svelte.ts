@@ -86,7 +86,7 @@ export class BoardEditor<A> {
     onDestroy(() => { this.left = true; this.worker?.terminate(); });
     // A link with a position that the player opens in this tab, such as one pasted over the page, changes the `#`
     // alone: the page loads again for it. The shell listens, not EditorPosition: no site shows that when the engine did
-    // not start, and Hedge School shows it only after the engine's first answer.
+    // not start.
     onMount(() => {
       addEventListener("hashchange", openLinked);
       addEventListener("pagehide", this.gone);

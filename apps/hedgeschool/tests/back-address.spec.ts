@@ -46,10 +46,10 @@ const hash = (parts: Record<string, string>) => `#${new URLSearchParams(parts)}`
 
 /** A page that takes the part after the `#` out of its address: its path, what it shows, and where Back to it leads.
  *  `holds`: the position in the board editor's field, at the opening and after Back. `scrolls`: the page is longer than
- *  the scroll's cases' window, on each site or on these. */
+ *  the scroll's cases' window. */
 interface Place {
   place: string; path: string; shows: RegExp; back: { path: string; shows: RegExp }; only?: string;
-  scrolls?: true | readonly string[];
+  scrolls?: true;
   holds?: (game: Game) => string;
   open(page: Page, at: (path: string) => string, game: Game): Promise<unknown>;
 }
@@ -67,9 +67,7 @@ const PLACES: Place[] = [
   { place: "a tool's game on the import page", path: "/import", shows: /^A game from /,
     back: { path: "/tools", shows: /^Bring your games from / },
     open: (page, at, { record, tool, site }) => page.goto(at(`/import${hash({ tool, v: "1", site, at: "1", record })}`)) },
-  { place: "the board editor from a link with a position", ...EDITOR, back: EDITOR,
-    // Hedge School's editor is one line high until the engine's first answer, so no place there outlives a Back
-    scrolls: ["Cyanotype", "Mistak"],
+  { place: "the board editor from a link with a position", ...EDITOR, back: EDITOR, scrolls: true,
     holds: game => game.position,
     open: (page, at, { position }) => page.goto(at(`/editor${hash({ position })}`)) },
   { place: "the board editor from a second link pasted over it", ...EDITOR, back: EDITOR, holds: game => game.second,
@@ -193,7 +191,7 @@ for (const touch of [false, true]) test.describe(() => {
     });
     for (const { place, path, shows, back, only, scrolls, open } of PLACES) {
       if (only && only !== name) continue;
-      if (scrolls === true || scrolls?.includes(name)) test(`${name}: the scroll place after Back to ${place}, ${screen}`, async ({ page, context }) => {
+      if (scrolls) test(`${name}: the scroll place after Back to ${place}, ${screen}`, async ({ page, context }) => {
         test.setTimeout(180_000);
         test.skip(!!skip, skip);
         await answeredAndOff(context);

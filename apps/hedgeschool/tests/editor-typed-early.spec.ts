@@ -1,13 +1,12 @@
 // A position that the player types in a board editor's field before the page's code runs (Cyanotype's design 33, "The
-// position in the notation"). Cyanotype's page is prerendered with its position field, as Mistak's is, and its code
-// starts later. Their cases hold the page's scripts, type in the field and press Enter, then let the scripts run. The
-// page reads the typed text after the position that the browser kept or the address brought. A position that reads
-// opens on the board in place of that one. A text that does not read stays in the field, with the reason, also after
-// the engine has loaded, and the board keeps that position. A player who only clicks in the empty field before the code
-// runs, and pastes after it, gets the pasted text alone: the page selects the position that it writes there
-// (abscls-53rpm). Hedge School's editor shows its field only after its code runs. Cyanotype's cases run when
-// CYANOTYPE_BASE_URL gives its preview with the engine files, and Mistak's when MISTAK_BASE_URL gives its. Run, with
-// BASE_URL (and CYANOTYPE_BASE_URL, MISTAK_BASE_URL):
+// position in the notation"). Each site's page is prerendered with its position field, and its code starts later. The
+// cases hold the page's scripts, type in the field and press Enter, then let the scripts run. The page reads
+// the typed text after the position that the browser kept or the address brought. A position that reads opens on the
+// board in place of that one. A text that does not read stays in the field, with the reason, also after the engine has
+// loaded, and the board keeps that position. A player who only clicks in the empty field before the code runs, and
+// pastes after it, gets the pasted text alone: the page selects the position that it writes there (abscls-53rpm).
+// Cyanotype's cases run when CYANOTYPE_BASE_URL gives its preview with the engine files, and Mistak's when
+// MISTAK_BASE_URL gives its. Run, with BASE_URL (and CYANOTYPE_BASE_URL, MISTAK_BASE_URL):
 //   npm run test:layout -- tests/editor-typed-early.spec.ts --project=chromium
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "./page-log.ts";
@@ -51,15 +50,37 @@ const selectedText = (page: Page) => page.locator("#position-text").evaluate((fi
   field.value.slice(field.selectionStart!, field.selectionEnd!));
 
 test.describe("Hedge School", () => {
-  // Its editor shows the field only once the engine has drawn the position: no key reaches it before the page's code
-  // runs. If the field comes into the prerendered page, this case fails: the editor must then read the typed text, as
-  // Cyanotype's does.
-  test("the editor shows no position field before its code runs", async ({ page }) => {
+  const KEY = "hedge-school:editor"; // the page's key of the position being made
+  const TYPED = "A10-D10,D10-E12 Q10-T10 r2 0/0 1", KEPT = "A10-D10,D10-D13 Q10-T10 r2 0/0 1";
+
+  for (const { text, keeps, reason } of [
+    { text: TYPED, keeps: TYPED, reason: 0 },
+    { text: "not a position", keeps: KEPT, reason: 1 },
+  ]) test(`the editor reads "${text}", typed before its code ran, over the position that the browser kept`, async ({ page }) => {
+    await page.addInitScript(([key, kept]) => localStorage.setItem(key, kept), [KEY, KEPT]);
     const release = await openHeld(page, "/editor");
-    await expect(page.getByText("Setting up the board with the engine's rules…")).toBeVisible();
-    await expect(positionField(page)).toHaveCount(0);
+    await positionField(page).fill(text);
+    await positionField(page).press("Enter");
     release();
-    await expect(positionField(page)).toBeVisible({ timeout: 120_000 });
+    // The engine has read the board's position by then: its arrival leaves the field as it is
+    const status = page.getByRole("status").filter({ hasText: "position" }), problem = page.locator("main").getByRole("alert");
+    if (reason) {
+      await expect(problem).toHaveText(/: a position has five fields/, { timeout: 120_000 });
+      await expect(status).toHaveCount(0, { timeout: 120_000 });
+    } else await expect(status).toHaveText("A game can reach this position.", { timeout: 120_000 });
+    await expect(positionField(page)).toHaveValue(text);
+    expect(await selectedText(page), "the text selected after the typing").toBe("");
+    await expect(problem).toHaveCount(reason);
+    expect(await page.evaluate(k => localStorage.getItem(k), KEY)).toBe(keeps);
+  });
+
+  test("a position pasted in the field that was clicked before its code ran takes it alone", async ({ page }) => {
+    await pasteInClicked(page, "/editor", TYPED);
+    await expect(positionField(page), "the pasted text alone").toHaveValue(TYPED);
+    await page.keyboard.press("Enter");
+    await expect.poll(() => page.evaluate(k => localStorage.getItem(k), KEY)).toBe(TYPED);
+    await expect(page.locator("main").getByRole("alert")).toHaveCount(0);
+    expect(await selectedText(page), "the text selected after Enter").toBe("");
   });
 });
 

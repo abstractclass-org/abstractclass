@@ -330,10 +330,13 @@ engine does by itself.
       its named edges glow on the board, and Analyze is off. A finished game (120 edges) cannot be analyzed either.
     - **A position that the engine refuses** shows the engine's reason, and Analyze is off. The board keeps the last
       position that the engine drew. When the editor opens with such a position (a link, or the one that the browser
-      kept), the engine has drawn none yet. The board then shows the edges and their marks as the position gives them,
-      with no regions (`madeBoard` in `src/lib/editor/position.ts`, which Learn's boards use too). So the panel is
-      there, and Standard start, a pasted position and Remove all edges bring the engine's board back with no reload.
-      While the engine loads or reads its first position, the page says that it sets up the board.
+      kept), the engine has drawn none yet, and the board stays as it is before the first answer. Standard start, a
+      pasted position and Remove all edges bring the engine's board back with no reload.
+    - **Before the engine's first answer** the page shows its panel and the position as it is made, as the editors of
+      Cyanotype and Mistak do. The board has the edges and their marks as the position gives them, with no regions
+      (`madeBoard` in `src/lib/editor/position.ts`, which Learn's boards use too). The page says that the engine reads
+      the position, and Analyze is off. The player can already change the position. So the page has its height at once,
+      and Back opens it at the place where the player left it.
     - **An engine that fails after its start** refuses nothing (design 29, item 11, `answered`). The page shows the
       site's line for a failure ("The engine has an error. Load the page again.") in the place of the engine's answer,
       also when it had refused the position before. The player keeps all that does not need the engine: the tools, the
