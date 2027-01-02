@@ -1652,8 +1652,8 @@ abscls-g25jy. The jobs `test` and `test-windows` of `tests.yml` have a fourth pa
 - **The list is one YAML value over several lines,** in double quotes with a `\` at each line's end. The reader in
   Playwright's bundle (yaml 2.9.0) and PyYAML 6.0.5 both give the list with no blank in it. A name that a reader took
   otherwise would lose no case: the patterns of `recovery` and of `other` take the same variable, so the name's file
-  only moves to `other`. In 33 other written forms of the list, `scripts/test-parts.test.mjs` passes none that one of
-  the two readers refuses or reads as another list.
+  only moves to `other`. `scripts/test-parts.test.mjs` ran on 41 other written forms of the list. It fails each form
+  that one of the two readers reads as another list.
 - **The files' times** come from the logs of eight of these runs, by the end time of each case. The minutes of browser
   tests, as the mean and the range:
 
@@ -1662,10 +1662,10 @@ abscls-g25jy. The jobs `test` and `test-windows` of `tests.yml` have a fourth pa
   | Linux | 28.8 (27.4 to 30.2) | 30.4 (27.1 to 33.6) | 59.3 (54.6 to 63.7) |
   | Windows | 29.7 (27.6 to 31.2) | 31.5 (27.3 to 34.8) | 61.2 (55.0 to 66.0) |
 
-  The first two columns are worked out from the files' times. No run had the four parts yet.
-- **Two more jobs for each run:** nine, of the 20 that GitHub runs at a time for the organization. A simulation drew the
-  job times of the eight runs, without the jobs of Deploy and Documents. The minutes from a run's start to its last
-  job's end, as the median:
+  The first two columns are worked out from the files' times. No run has had the four parts yet.
+- **Two more jobs for each run:** nine, of the 20 that GitHub runs at a time for the organization. A simulation took
+  its runs at random from the eight runs, with their jobs' times, and left out the jobs of Deploy and Documents. The
+  minutes from a run's start to its last job's end, as the median:
 
   | Runs at the same time | Seven jobs: mean, slowest run | Nine jobs: mean, slowest run |
   | --- | --- | --- |
@@ -1675,6 +1675,6 @@ abscls-g25jy. The jobs `test` and `test-windows` of `tests.yml` have a fourth pa
   | 3, each 10 minutes after the last | 65, 68 | 49, 56 |
   | 4, in the same minute | 74, 100 | 62, 82 |
 
-  So a run alone is about 19 minutes shorter, and `layout` is its longest part. Only when three runs start in the same
-  minute does the last one end later, by about 6 minutes: seven of their 27 jobs wait.
+  So a run alone is expected to be about 19 minutes shorter, with `layout` as its longest part. Only when three runs
+  start in the same minute does the last one end later, by about 6 minutes: seven of their 27 jobs wait.
 - **The limit stays at 90 minutes** until runs have shown the new parts' times.
