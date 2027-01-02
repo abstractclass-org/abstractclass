@@ -19,8 +19,8 @@ export const LIMIT = 15 * MINUTE; // the slowest Deploy of ten pushes to dev on 
 export const CALL = MINUTE; // one call of gh. The last look can start EVERY after the limit and take this long.
 
 /** The names of the test jobs, as GitHub lists them. scripts/test-parts.test.mjs compares them with tests.yml. */
-export const TEST_JOBS = ["test (layout)", "test (long)", "test (other)", "test-webkit",
-  "test-windows (layout)", "test-windows (long)", "test-windows (other)"];
+export const TEST_JOBS = ["test (layout)", "test (long)", "test (failure)", "test (other)", "test-webkit",
+  "test-windows (layout)", "test-windows (long)", "test-windows (failure)", "test-windows (other)"];
 
 /**
  * The run that covers a push's Tests: the run with the newest result at the commit, if each of its test jobs is green.

@@ -1640,3 +1640,36 @@ of `###`, two on 2026-12-29 and one on 2027-01-01. Later commits mended them.
 - **Measured on the 200 commits of `dev` before it that touch a log:** it refuses the three entries above and nothing
   else. On a commit that adds an entry to `product.md` (1.6 MB), the check takes 137 ms, and 95 ms before (the medians
   of 20 runs each, in turn).
+
+### The browser tests run in four parts (2027-01-02)
+
+abscls-g25jy. The jobs `test` and `test-windows` of `tests.yml` have a fourth part, `failure`, which comes out of
+`other`. In the 14 full green runs of 2027-01-01 and 01-02, `other` took 50 to 70 minutes, and no other part over 48.
+
+- **What it holds:** 38 spec files about what goes wrong (the engine, the store, the network or the site fails,
+  something is refused or cannot be read, a page is left while it loads) and about what the browser keeps. The list is
+  `FAILURE_SPECS`, beside `LONG_SPECS`. `other` still takes every file that no list names.
+- **The files' times** come from the logs of eight of these runs, by the end time of each case. The minutes of browser
+  tests, as the mean and the range:
+
+  | System | `failure` | `other` after the split | `other` before |
+  | --- | --- | --- | --- |
+  | Linux | 28.8 (27.4 to 30.2) | 30.4 (27.1 to 33.6) | 59.3 (54.6 to 63.7) |
+  | Windows | 29.7 (27.6 to 31.2) | 31.5 (27.3 to 34.8) | 61.2 (55.0 to 66.0) |
+
+  The first two columns are worked out from the files' times. No run had the four parts yet.
+- **Two more jobs for each run:** nine, of the 20 that GitHub runs at a time for the organization. A simulation drew the
+  job times of the eight runs, without the jobs of Deploy and Documents. The minutes from a run's start to its last
+  job's end, as the median:
+
+  | Runs at the same time | Seven jobs: mean, slowest run | Nine jobs: mean, slowest run |
+  | --- | --- | --- |
+  | 1 | 64, 64 | 45, 45 |
+  | 2 | 66, 68 | 46, 46 |
+  | 3, in the same minute | 65, 68 | 55, 74 |
+  | 3, each 10 minutes after the last | 65, 68 | 49, 56 |
+  | 4, in the same minute | 74, 100 | 62, 82 |
+
+  So a run alone is about 19 minutes shorter, and `layout` is its longest part. Only when three runs start in the same
+  minute does the last one end later, by about 6 minutes: seven of their 27 jobs wait.
+- **The limit stays at 90 minutes** until runs have shown the new parts' times.

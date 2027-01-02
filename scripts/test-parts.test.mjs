@@ -16,9 +16,17 @@ import { CALL, EVERY, LIMIT, TEST_JOBS } from "./after-deploy.mjs";
 const root = join(import.meta.dirname, "..");
 const workflow = readFileSync(join(root, ".github/workflows/tests.yml"), "utf8").replaceAll("\r\n", "\n");
 const specs = readdirSync(join(root, "apps/hedgeschool/tests")).filter(name => name.endsWith(".spec.ts"));
-/** The values that the workflow gives a variable of its env: one for each line that sets it. */
-const envValues = name => [...workflow.matchAll(new RegExp(`^ *${name}: (\\S+)$`, "gm"))].map(match => match[1]);
-const lists = envValues("LONG_SPECS");
+/** The values that the workflow gives a variable of its env: one for each place that sets it. A value in double quotes
+ *  can go over several lines: a \ at a line's end joins the next line to it, without its indent, as YAML does. */
+const envValues = name => {
+  const quoted = String.raw`"((?:[^"\\]|\\\n *)*)"`;
+  return [...workflow.matchAll(new RegExp(String.raw`^ *${name}: (?:${quoted}|(\S+))$`, "gm"))]
+    .map(([, lines, plain]) => lines?.replace(/\\\n */g, "") ?? plain);
+};
+/** The workflow's lists of spec files, by the part that takes each one. */
+const LISTS = { long: "LONG_SPECS", failure: "FAILURE_SPECS" };
+const PARTS = ["layout", ...Object.keys(LISTS), "other"];
+const namesOf = part => envValues(LISTS[part])[0].split("|");
 
 /** The text of each job, by its name. */
 const jobs = Object.fromEntries(workflow.slice(workflow.indexOf("\njobs:\n")).split(/^(?= {2}[\w-]+:$)/m).slice(1)
@@ -34,29 +42,31 @@ function partsOf(job) {
   const arms = [...text.matchAll(/^ *(\w+)\) part=\((--grep|--grep-invert) "([^"]+)"\) ;;$/gm)];
   return {
     matrix: text.match(/^ *part: \[(.+)\]$/m)?.[1].split(", "),
-    arms: arms.map(([, name, option, pattern]) => ({ name, option, pattern: pattern.replace("$LONG_SPECS", lists[0]) })),
+    arms: arms.map(([, name, option, pattern]) =>
+      ({ name, option, pattern: pattern.replace(/\$(\w+)/g, (_, list) => envValues(list)[0]) })),
   };
 }
 const takersOf = (arms, file, title = "a title") => arms
   .filter(({ option, pattern }) => new RegExp(pattern).test(`chromium ${file} ${title}`) === (option === "--grep"))
   .map(({ name }) => name);
 
-test("one list LONG_SPECS serves both systems, and each of its names is a spec file, named once", () => {
-  assert.equal(lists.length, 1);
-  const names = lists[0].split("|");
+test("one list of each named part serves both systems, and each name is a spec file, named once in all lists", () => {
+  for (const list of Object.values(LISTS)) assert.equal(envValues(list).length, 1, list);
+  const names = Object.keys(LISTS).flatMap(namesOf);
   assert.deepEqual(names.filter(name => !specs.includes(`${name}.spec.ts`)), []);
-  assert.equal(new Set(names).size, names.length);
+  assert.deepEqual(names.filter((name, i) => names.indexOf(name) !== i), []);
 });
 
 for (const job of ["test", "test-windows"]) {
   test(`the parts of the job ${job} take each spec file once, and a new one goes into "other"`, () => {
     const { matrix, arms } = partsOf(job);
-    assert.deepEqual(matrix, ["layout", "long", "other"]);
+    assert.deepEqual(matrix, PARTS);
     assert.deepEqual(arms.map(({ name }) => name), matrix);
     const taken = Object.fromEntries(specs.map(file => [file, takersOf(arms, file)]));
     assert.deepEqual(Object.entries(taken).filter(([, parts]) => parts.length !== 1), []);
     assert.deepEqual(taken["layout.spec.ts"], ["layout"]);
-    for (const name of lists[0].split("|")) assert.deepEqual(taken[`${name}.spec.ts`], ["long"]);
+    for (const part of Object.keys(LISTS))
+      for (const name of namesOf(part)) assert.deepEqual(taken[`${name}.spec.ts`], [part], name);
     assert.deepEqual(takersOf(arms, "a-new-page.spec.ts"), ["other"]);
     assert.deepEqual(takersOf(arms, "review-layout.spec.ts"), ["other"]);
   });

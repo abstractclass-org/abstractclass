@@ -1,7 +1,7 @@
 # The site's tests on a push to dev that no green run of its commit covers, and in each run by hand
 # (docs/hosting.md, "Deploy, check and roll back"): the tests of the Git hooks, the type check, the unit tests,
 # and the browser tests in Chromium (the spec files in tests/, such as the layout sweep and the practice games' consent
-# across tabs), on Linux and on Windows, in three parts each. Beside them, the load notice's cases in WebKit on Linux.
+# across tabs), on Linux and on Windows, in four parts each. Beside them, the load notice's cases in WebKit on Linux.
 # On a production build with the practice games' storage on, so that the consent banner shows on every page, and the
 # practice games' test runs. On Windows, a case that the runner's socket fault failed (net::ERR_NO_BUFFER_SPACE) gets
 # one rerun in the same job (scripts/fault-rerun.mjs, the comment of the job test-windows). Each job also serves
@@ -13,19 +13,20 @@
 # runs the check and the unit tests again before each upload, in a group of its own, so deploys stay in order. The sweep
 # in Edge stays an option before a release. The repository is public, so the standard runners cost no minutes. Runs for
 # older commits still use runner time and count toward the limit of concurrent jobs: 20 on the free plan for all
-# repositories of the organization, Windows jobs included. A run has seven test jobs, so two runs at the same time take
-# 14.
-# Of three runs, one job waits for the first test-webkit to end (about 3 minutes). Of four that start in the same
-# minute, eight jobs wait, some for half an hour (docs/decisions/architecture.md, "The browser tests on Linux run in
-# three parts"). A push to dev also starts five short jobs of deploy.yml and docs.yml, which these counts leave out.
+# repositories of the organization, Windows jobs included. A run has nine test jobs, so two runs at the same time take
+# 18.
+# Of three runs that start in the same minute, seven jobs wait, half of them for about half an hour or more. The last
+# of the three is expected to end after about 74 minutes, and a run alone after about 45
+# (docs/decisions/architecture.md, "The browser tests run in four parts"). A push to dev also starts five short jobs
+# of deploy.yml and docs.yml, which these counts leave out.
 #
 # A push to dev does not repeat the green run that its commit has from its branch: the job after-deploy names that run,
-# and the seven test jobs stay out. The push's run then ends green in under a minute, and its result is the named
+# and the nine test jobs stay out. The push's run then ends green in under a minute, and its result is the named
 # run's.
 #
 # The Deploy goes first. A push to dev starts the Deploy and the Tests in the same second, and with two other runs open
-# the Deploy waited up to 10 minutes for places that its own push's Tests had taken. So the seven test jobs need the job
-# after-deploy, and while that job waits, the run holds one place, not seven. A branch's Deploys run one after the
+# the Deploy waited up to 10 minutes for places that its own push's Tests had taken. So the nine test jobs need the job
+# after-deploy, and while that job waits, the run holds one place, not nine. A branch's Deploys run one after the
 # other, so after two pushes in a row the second one's Tests wait for both Deploys.
 name: Tests
 
@@ -41,14 +42,29 @@ concurrency:
 permissions:
   contents: read
 
-# The spec files of the part "long", on Linux and on Windows: the ten that take the most time after the sweep, and
-# Mistak's live review. They take about half of the time of all files but the sweep. Also partner-exchange and
-# partner-keep-failure, for their cases with the tag @partner-build: only "test (long)" makes the builds that they
-# need. Each other file, a new or renamed one too, goes into the part "other". When the times of "long" and "other"
-# drift apart, move a file into or out of the list, but no file with that tag. scripts/test-parts.test.mjs checks that
-# the parts take each file once, and the cases with the tag in "test (long)" alone.
+# The spec files of two parts, on Linux and on Windows. Each file that no list names, a new or renamed one too, goes
+# into the part "other". When the times of the parts drift apart, move a file into or out of a list.
+# scripts/test-parts.test.mjs checks that the parts take each file once.
+#
+# LONG_SPECS, the part "long": files that take much time, such as the practice against Cyanotype's bot, and the two live
+# reviews. Also partner-exchange and partner-keep-failure, for their cases with the tag @partner-build: only
+# "test (long)" makes the builds that they need, so no file with that tag leaves this list. The test checks that too.
+#
+# FAILURE_SPECS, the part "failure": what goes wrong, and what the browser keeps. So: the engine, the store, the network
+# or the site fails, something is refused or cannot be read, a page is left while it loads, and the games and results
+# that the browser's store holds. A few files about a failure are in "long", for their time. Expected
+# from the files' times in eight runs: about 29 minutes of browser tests in "failure" on Linux and 30 on Windows, and 30
+# and 32 in "other".
 env:
   LONG_SPECS: cyanotype-practice|cyanotype-live-review|mistak-live-review|engine-measure|error-reports|table-columns|load-failure|network-failure|practice-not-kept|book-review|network-race|partner-exchange|partner-keep-failure
+  # One value with no spaces: in double quotes, a \ at a line's end joins the next line to it, without its indent.
+  FAILURE_SPECS: "\
+    analysis-unreached|board-stored-result|check-failure|cyanotype-check-failure|cyanotype-earlier-results|\
+    cyanotype-games|cyanotype-keep-failure|cyanotype-snapshot|cyanotype-start-failure|editor-refused|\
+    engine-failure|engine-leave|error-lines|error-page|import-dialog-problem|keep-failure|kept-games|kept-later|\
+    kept-lines-failure|kept-result|load-notice|mistak-check-failure|mistak-keep-failure|mistak-start-failure|\
+    network-loading|newer-tab|not-kept-note|practice-start|practice-stop|refused-move|review-error-lines|\
+    review-snapshot|search-wait|site-failure|site-leave|tab-remount|unread-line|unreadable-file"
   # The steps of check:all that make what the browser tests read: each site's engine files and its build. The job test
   # says which jobs run these alone. scripts/test-parts.test.mjs checks that, and that the list has each site's two.
   BUILD_STEPS: engine,build,cyanotype-engine,cyanotype-build,mistak-engine,mistak-build
@@ -100,26 +116,29 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/after-deploy.mjs "$GITHUB_SHA" "$GITHUB_REF_NAME"
 
-  # The browser tests on Linux run in three parts at the same time, each on its own runner with its own previews:
-  # "layout" is the layout sweep (tests/layout.spec.ts), "long" the files of LONG_SPECS, and "other" every other file.
+  # The browser tests on Linux run in four parts at the same time, each on its own runner with its own previews:
+  # "layout" is the layout sweep (tests/layout.spec.ts), "long" the files of LONG_SPECS, "failure" those of
+  # FAILURE_SPECS, and "other" every other file.
   # Playwright's --shard does not fit: it divides by the count of tests and keeps each file whole, so on each file's
   # times it gave parts of about 12 and 28 minutes. Each part builds its own sites. "long" runs the whole check:all
-  # (about 3 minutes), and the two others only its engine and build steps (under 1 minute).
+  # (about 3 minutes), and the three others only its engine and build steps (under 1 minute).
   #
   # A regular expression chooses a part's cases: --grep runs those that it matches, --grep-invert the rest, and "other"
-  # inverts the expressions of the two other parts, so each case runs in one part. Playwright tests it against the
+  # inverts the expressions of the three other parts, so each case runs in one part. Playwright tests it against the
   # case's project, file name (from tests/), describe titles and title, joined by spaces. With its spaces it matches the
   # file layout.spec.ts and not a file such as review-layout.spec.ts. A file filter in one part and --grep-invert in
   # another could lose a case that neither selects.
   #
-  # The time limit of 90. In the 14 full green runs of 2027-01-01 and 01-02, the jobs took 50 to 68 minutes ("other",
-  # the longest part), 39 to 47 ("layout") and 33 to 48 ("long"), with 1 to 7 of them for the steps beside the tests.
+  # The time limit of 90. In the 14 full green runs of 2027-01-01 and 01-02, the jobs took 39 to 47 minutes ("layout")
+  # and 33 to 48 ("long"), with 1 to 7 of them for the steps beside the tests. "other" took 50 to 68, with the files of
+  # "failure" still in it. Expected from the files' times in eight of these runs: 29 to 34 for "failure", and 29 to 37
+  # for "other".
   # The two live reviews (cyanotype-live-review.spec.ts and mistak-live-review.spec.ts), both in "long", take 1 to 3
   # minutes each and stop at 12, so one that stops there adds about 11: about 59. An install that needs all of its two
-  # tries adds 14 at most: 73 for "long", and 82 for "other". A job that reaches its limit
-  # ends as cancelled, without the failures' screenshots, and CI's run decides a merge. The WebKit cases (the load
-  # notice's, engine-leave.spec.ts and site-leave.spec.ts) run in the job test-webkit (abscls-xu4u), so a slow install
-  # of WebKit's system packages cannot stop the Chromium tests.
+  # tries adds 14 at most: 73 for "long", the most of the four parts. A job that reaches its limit ends as cancelled,
+  # without the failures' screenshots, and CI's run decides a merge. The WebKit cases (the load notice's,
+  # engine-leave.spec.ts and site-leave.spec.ts) run in the job test-webkit (abscls-xu4u), so a slow install of WebKit's
+  # system packages cannot stop the Chromium tests.
   test:
     name: test (${{ matrix.part }})
     needs: after-deploy
@@ -129,7 +148,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [layout, long, other]
+        part: [layout, long, failure, other]
     steps:
       # The whole history, for check:all's step engine-paths (scripts/engine-paths.mjs), which the part "long" runs.
       # continue-on-error, here and on setup-node, forgives a failure of the action's post step after the job's browser
@@ -207,10 +226,10 @@ jobs:
 
       # The checks before the browser tests, in the one command that people run too. Its list of steps, each with its
       # flags and environment, is in scripts/check-all.mjs. The part "long" runs them all: "layout" takes the longest,
-      # and "other" gets each new spec file. These two run the engine and build steps, as test-webkit and test-windows
-      # do. When a check fails, "test (long)" is red at this step and its browser tests do not run. The run is then red,
-      # so no release takes the commit, and the other parts still give their results. When an engine or a build step
-      # fails, each job is red.
+      # and "other" gets each new spec file. The three other parts run the engine and build steps, as test-webkit and
+      # test-windows do. When a check fails, "test (long)" is red at this step and its browser tests do not run. The
+      # run is then red, so no release takes the commit, and the other parts still give their results. When an engine
+      # or a build step fails, each job is red.
       - if: matrix.part == 'long'
         run: npm run check:all
         working-directory: .
@@ -233,7 +252,7 @@ jobs:
           cd ../partner-test
           node scripts/check-all.mjs --only cyanotype-build,mistak-build
 
-      # One key for the three parts, which install the same browser: the first part that passes saves the cache, and
+      # One key for the four parts, which install the same browser: the first part that passes saves the cache, and
       # the save of each other part stops with a line in its log. The job test-webkit has a key of its own:
       # actions/cache does not save again a key that it found, so a job that shared a key with a job of other browsers
       # would download its own browser in each run.
@@ -296,7 +315,8 @@ jobs:
           case "${{ matrix.part }}" in
             layout) part=(--grep " layout[.]spec[.]ts ") ;;
             long) part=(--grep " ($LONG_SPECS)[.]spec[.]ts ") ;;
-            other) part=(--grep-invert " (layout|$LONG_SPECS)[.]spec[.]ts ") ;;
+            failure) part=(--grep " ($FAILURE_SPECS)[.]spec[.]ts ") ;;
+            other) part=(--grep-invert " (layout|$LONG_SPECS|$FAILURE_SPECS)[.]spec[.]ts ") ;;
           esac
           npx playwright test --project=chromium "${part[@]}"
 
@@ -413,13 +433,14 @@ jobs:
   # and the scroll bars. In Playwright's own Chromium, as on Linux, not in the runner's Edge, whose version changes with
   # the runner's image.
   #
-  # The three parts of the job test, by the same list LONG_SPECS. "long" leaves out the cases with the tag
+  # The four parts of the job test, by the same lists. "long" leaves out the cases with the tag
   # @partner-build, by the (?!...) at the start of its pattern: they run on Linux alone, where "test (long)" makes their
   # builds.
   #
-  # The limit of 90: in the 14 full green runs of 2027-01-01 and 01-02, the jobs took 51 to 70 minutes ("other", the
-  # longest part), 43 to 47 ("layout") and 27 to 42 ("long"), with about 2 of them for the steps beside the tests. The
-  # largest rerun (MAX_RERUN in scripts/fault-rerun.mjs) adds up to about 9: about 79 for "other".
+  # The limit of 90: in the 14 full green runs of 2027-01-01 and 01-02, the jobs took 43 to 47 minutes ("layout") and 27
+  # to 42 ("long"), with about 2 of them for the steps beside the tests. "other" took 51 to 70, with the files of
+  # "failure" still in it. Expected from the files' times in eight of these runs: 30 to 35 for "failure", and 30 to 38
+  # for "other". The largest rerun (MAX_RERUN in scripts/fault-rerun.mjs) adds up to about 9: about 56 for "layout".
   test-windows:
     name: test-windows (${{ matrix.part }})
     needs: after-deploy
@@ -429,7 +450,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [layout, long, other]
+        part: [layout, long, failure, other]
     steps:
       # continue-on-error, here and on setup-node: only after the browser tests passed (see the job test's checkout).
       - uses: actions/checkout@v7
@@ -528,7 +549,8 @@ jobs:
           case "${{ matrix.part }}" in
             layout) part=(--grep " layout[.]spec[.]ts ") ;;
             long) part=(--grep "^(?!.*@partner-build).* ($LONG_SPECS)[.]spec[.]ts ") ;;
-            other) part=(--grep-invert " (layout|$LONG_SPECS)[.]spec[.]ts ") ;;
+            failure) part=(--grep " ($FAILURE_SPECS)[.]spec[.]ts ") ;;
+            other) part=(--grep-invert " (layout|$LONG_SPECS|$FAILURE_SPECS)[.]spec[.]ts ") ;;
           esac
           tests=(npx playwright test --project=chromium "${part[@]}")
           "${tests[@]}" || node ../../scripts/fault-rerun.mjs browser-report.json -- "${tests[@]}"
