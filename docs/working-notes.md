@@ -284,7 +284,7 @@ learn one, and remove a note when it stops being true. The work itself is in bea
 - **A page's boxes in two builds:** `apps/hedgeschool/scripts/compare-boxes.mjs` opens one page in two builds of a site
   and compares the box of each element at each window width from 320 to 1,280 pixels, in the system's font and in
   DejaVu Sans. Run it for a change of a shared width, a font size or a container query, and before the cure of a layout
-  shift. Pictures at a few widths do not show the same: a fault of Mistak's review stood only in windows of 322 to 332
+  shift. Pictures at a few widths do not show the same: a fault of Mistak's review stood only in windows of 321 to 332
   pixels, between two pictures (abscls-241j5). A report that says "the same at the usual size" names its run: the site,
   the page, the two builds and the widths.
 

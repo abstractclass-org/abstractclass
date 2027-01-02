@@ -153,18 +153,22 @@ export function comparePages(widths, before, after) {
     for (const i of change.begins) {
       const pair = pairs[i], boxA = a.boxes[pair.a] ?? null, boxB = b.boxes[pair.b] ?? null;
       const nameOf = p => (p.b < 0 ? before.names[a.ids[p.a]] : after.names[b.ids[p.b]]);
-      let entry = found.get(pair.key);
+      // The element is known by its numbers, which it keeps where a sibling before it comes or goes, or else by its
+      // place, which an element that the page makes anew at some width takes again
+      const numbers = `${a.ids[pair.a] ?? ""}:${b.ids[pair.b] ?? ""}`, place = `${pair.key} ${nameOf(pair).name}`;
+      let entry = found.get(numbers) ?? found.get(place);
       if (!entry) {
         const inside = [];
         for (let p = pairs[pair.parent]; p; p = pairs[p.parent]) inside.push(nameOf(p).name);
-        found.set(pair.key, entry = { ...nameOf(pair), inside, at: [], far: -1 });
+        entry = { ...nameOf(pair), inside, at: [], far: -1 };
       }
+      found.set(numbers, entry).set(place, entry);
       entry.at.push(at);
       const far = apart(boxA, boxB);
       if (far > entry.far) Object.assign(entry, { far, width, before: boxA, after: boxB });
     }
   });
-  const begins = [...found.values()].sort((a, b) => b.far - a.far || b.at.length - a.at.length)
+  const begins = [...new Set(found.values())].sort((a, b) => b.far - a.far || b.at.length - a.at.length)
     .map(({ at, ...entry }) => ({ ...entry, runs: runsOf(widths, at) }));
   return { begins, widths: runsOf(widths, differ), followed };
 }

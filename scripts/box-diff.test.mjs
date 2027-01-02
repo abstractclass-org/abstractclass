@@ -18,7 +18,7 @@ function page(widths, at) {
       const index = look.ids.push(ids.get(key)) - 1;
       look.parents.push(parent);
       look.boxes.push(e.box);
-      e.children.forEach((child, i) => walk(child, index, `${key}${i}`));
+      e.children.forEach(child => walk(child, index, key));
     };
     walk(at(width), -1, "");
     return look;
@@ -149,4 +149,11 @@ test("the widths of a range: each one, or by a step with the last one in", () =>
   assert.deepEqual(widthsOf("400", 1), [400]);
   for (const wrong of ["", "330-320", "a-b", "320-", "0-10"]) assert.throws(() => widthsOf(wrong, 1), /widths/, wrong);
   assert.throws(() => widthsOf("320-330", 0), /step/);
+});
+
+test("an element keeps its one line where a sibling before it comes or goes at some width", () => {
+  const at = bar => w => el("main", "main", [0, 0, w, 40], ...(w >= 330 ? [el("div", "menu", [0, 0, 20, 40])] : []),
+    el("div", "bar", [20, 0, bar, 40]), el("div", "end", [200, 0, 20, 40]));
+  const result = compare(range(320, 340), at(96), at(90));
+  assert.deepEqual(named(result), ["bar: 320-340"]);
 });
