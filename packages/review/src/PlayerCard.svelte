@@ -45,7 +45,7 @@
   // DejaVu Sans. The share is 80.5 there beside a scroll bar of 15 pixels, and 88 without one. A name or a text gives
   // the card no more than its share (CARD_SHARE), so the bar keeps its 6rem wherever the numbers fit. At a larger text
   // size in the browser, a text's widest line takes more where it must (TEXT_BREAKS). The bar's least is 1rem: at a
-  // text size of 20 pixels, a score of four digits leaves it 20.5 pixels in a window of 320.
+  // text size of 20 pixels, Cyanotype's points of four digits leave it 20.3 pixels in a window of 320, in Segoe UI.
   // CARD_SHARE is a card's share without its padding: half of the row less half of the bar (3rem), a gap (0.5rem) and
   // the padding (0.75rem).
   // The row's gaps, a card's padding and the gaps beside a name do not grow over their pixels at the default text size:

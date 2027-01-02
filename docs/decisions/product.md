@@ -18293,8 +18293,10 @@ abscls-241j5.
   their cards: at 1,280 pixels and a text size of 24, a score of four digits ran under the bar.
 - **The change:** the body takes 0.9375rem (`site.css`), which is 15 pixels at the default size. At a text size under 16
   the text is now smaller than 15 pixels, as the sizes in rem were before. At the default size, each page of the three
-  sites is the same picture to the pixel, at 320, 400 and 1,280 pixels, in the light and the dark theme. The one
-  exception is a long name that was cut: it can show more letters. The cards keep their height.
+  sites is the same picture to the pixel in Segoe UI, at 320, 400 and 1,280 pixels, in the light and the dark theme. The
+  one exception is a long name that was cut: it can show more letters. The cards keep their height. In DejaVu Sans,
+  Openings changes too: its tools ran up to 21 pixels past the step bar in windows from 800 to 1,232 pixels, and they
+  now take a second line.
 - **The cards in a narrow row:** the rem alone did not hold Mistak's "0 capstones" at 320 pixels. Now, at a text size
   over 16, a card's text takes the room of its widest line, and the bar is shorter, as it is for the numbers. At 16
   the text fits without that, and the bar keeps its length. The bar's least width is 1rem.
@@ -18309,11 +18311,11 @@ abscls-241j5.
 - **Not chosen:** a share with 96 pixels for the bar, in place of 6rem. It gives the names more room, but at a text size
   of 24 the bar of Mistak's review then has no room for its percentages, at 1,280 pixels too.
 - **Four smaller mends:** the tools under the steps take a second line where they are wider than the bar (Openings
-  scrolled sideways at 1,280 pixels). The hints of the Review tab are never wider than their card, and the address in
-  the font's notice breaks (both scrolled sideways at 320 pixels). The site's name in the header has a greatest size in
-  a narrow window, 6vw on Hedge School and 7.5vw on the jam sites. At a text size of 24, the theme's button was out of
-  the window before this change, and with the body's new size it went 9 pixels farther. At the default size the name is
-  below both limits.
+  scrolled sideways with a larger text, in windows from 800 to 1,280 pixels). The hints of the Review tab are never
+  wider than their card, and the address in the font's notice breaks (both scrolled sideways at 320 pixels). The site's
+  name in the header has a greatest size in a narrow window, 6vw on Hedge School and 7.5vw on the jam sites. At a text
+  size of 24, the theme's button was out of the window before this change, and with the body's new size it went 9 pixels
+  farther. At the default size the name is below both limits.
 - **What keeps its size:** the text in a board, which grows with the board, and the buttons that we draw on other sites'
   pages. The side columns' widths, the pages' greatest widths and the windows' breakpoints stay in pixels, because they
   divide the window and give the board its size.
