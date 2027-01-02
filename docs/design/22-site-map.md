@@ -125,7 +125,9 @@ ask where it goes (design 21): with that choice, "import" again names what the p
      scroll bars take no room, and the header scrolls away, so that its browser's bars hide as the page scrolls. There
      the router keeps the window's place. At a reload it puts the window there before the page's code draws the page,
      and a prerendered page that is lower until then (Practice) cuts the place. So the frame puts the window at its
-     place once the code has drawn the page, when the window stood at the page's end.
+     place once the code has drawn the page, when the window stood at the page's end. Below 640 pixels the page's end
+     has room for the consent notice, which comes a frame later. A place in that room comes with the room, in both
+     forms, unless the player has pressed, touched or scrolled before it.
    - **A page whose code does not load says so.** Each page is prerendered, and its code then starts it. When a part
      of that code does not load (a bad connection, or a busy computer), the page stays as it was prerendered: Practice
      shows only its header. A box under the header then says "Part of this page did not load.", with the button "Load

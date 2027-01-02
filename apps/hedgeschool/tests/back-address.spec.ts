@@ -24,7 +24,9 @@
 // code draws the page, and Practice is lower until then. Playwright's touch screen cannot show this: its emulation ends
 // after `beforeunload`, before the page is hidden, so the frame then takes the form for a mouse, and the router keeps 0
 // for the window. The reload's touch cases start a browser whose own settings give the touch screen. A player can
-// scroll before the page's code draws the page, and stays there, but for a player at the page's end then.
+// scroll before the page's code draws the page, and stays there, but for a player at the page's end then. Below 640
+// pixels the consent notice has room at the page's end, a frame after the drawing, and a place in it comes with the
+// room (abscls-fv2yf). A player who presses the page before the room comes stays where the page is.
 //
 // While the tab's memory holds the games (the browser refused its store), the review's games share one number of the
 // router, which does nothing for Back between them. The frame then brings each game's own place (abscls-fv2yf). The
@@ -33,7 +35,7 @@
 // Cyanotype's cases run when CYANOTYPE_BASE_URL gives its preview, and Mistak's when MISTAK_BASE_URL gives its. The
 // builds have a PostHog key, as check:all's have. Run, with BASE_URL (and CYANOTYPE_BASE_URL, MISTAK_BASE_URL):
 //   npm run test:layout -- tests/back-address.spec.ts --project=chromium
-import { expect, test, type Page } from "./page-log.ts";
+import { expect, test, type BrowserContext, type Page } from "./page-log.ts";
 import { POSTHOG_PATH } from "../../../packages/site/src/posthogProxy.ts";
 import { STANDARD_START } from "../src/lib/engine/notation.ts";
 import { STANDARD_START as CYANOTYPE_START } from "../../cyanotype/src/lib/game/position.ts";
@@ -247,7 +249,8 @@ for (const touch of [false, true]) test.describe(() => {
       await expect(page).toHaveURL(url => !url.hash);
       await expect.poll(() => scrolled(page), "the scroll place after Back over the link").toEqual(down);
     });
-    const reloads = (title: string, run: (page: Page) => Promise<void>) =>
+    /** A case in a browser whose own settings give the touch screen. */
+    const inBrowser = (title: string, run: (page: Page, context: BrowserContext) => Promise<void>) =>
       test(`${name}: ${title}, ${screen}`, async ({ playwright, launchOptions, baseURL }) => {
         test.setTimeout(180_000);
         test.skip(!!skip, skip);
@@ -256,19 +259,20 @@ for (const touch of [false, true]) test.describe(() => {
         try {
           // No emulation: this browser's contexts take the describe's options too
           const context = await browser.newContext({ baseURL, hasTouch: false, isMobile: false });
-          await answeredAndOff(context);
           await answerPostHog(context);
-          const page = await context.newPage();
-          await page.goto(at("/practice"));
-          await started(page);
-          // A reload before the engine has started ends its load, and Practice then shows one line in place of its page
-          await expect(page.getByRole("button", { name: "Play as Random" })).toBeEnabled({ timeout: 60_000 });
-          await scrollTo(page, down);
-          await run(page);
+          await run(await context.newPage(), context);
         } finally {
           await browser.close();
         }
       });
+    const reloads = (title: string, run: (page: Page) => Promise<void>) => inBrowser(title, async (page, context) => {
+      await answeredAndOff(context);
+      await page.goto(at("/practice"));
+      await started(page);
+      await expect(page.getByRole("button", { name: "Play as Random" })).toBeEnabled({ timeout: 60_000 }); // the engine
+      await scrollTo(page, down);
+      await run(page);
+    });
     reloads("the scroll place after a reload of Practice", async page => {
       await page.reload();
       await started(page);
@@ -293,6 +297,45 @@ for (const touch of [false, true]) test.describe(() => {
       await started(page);
       await expect(page.getByRole("button", { name: "Play as Random" })).toBeVisible({ timeout: 60_000 });
       expect(await scrolled(page), "the scroll place once the code has drawn the page").toEqual(top);
+    });
+    for (const press of [false, true]) inBrowser(press
+      ? "a press before the consent notice's room comes keeps the page still"
+      : "the scroll place in the consent notice's room after a reload", async page => {
+      await page.setViewportSize({ width: 412, height: 700 });
+      // The notice's height waits for the case at the reload, as its room does
+      await page.addInitScript(() => {
+        const set = CSSStyleDeclaration.prototype.setProperty;
+        const held = new Promise<void>(go => Object.assign(window, { giveRoom: go }));
+        CSSStyleDeclaration.prototype.setProperty = function (name, ...value) {
+          if (name === "--corner-card") void held.then(() => set.call(this, name, ...value));
+          else set.call(this, name, ...value);
+        };
+      });
+      const notice = page.locator("div.fixed[role=region]");
+      const giveRoom = async () => {
+        await started(page);
+        await expect(notice).toBeVisible({ timeout: 60_000 });
+        await page.evaluate(() => (window as unknown as { giveRoom(): void }).giveRoom());
+        await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--corner-card")))
+          .not.toBe("");
+      };
+      const toEnd = () => page.evaluate(() => {
+        for (const box of [document.getElementById("page")!, document.documentElement])
+          box.scrollTop = box.scrollHeight;
+      });
+      await page.goto(at("/privacy"));
+      await giveRoom();
+      await toEnd();
+      const end = await scrolled(page);
+      await page.reload();
+      await started(page);
+      await expect(notice).toBeVisible({ timeout: 60_000 });
+      const cut = await scrolled(page);
+      expect(Math.max(...cut), "the place without the room").toBeLessThan(Math.max(...end) - 100);
+      if (press) await page.mouse.click(5, 300); // the page's margin
+      await giveRoom();
+      if (press) expect(await scrolled(page), "the place after the press").toEqual(cut);
+      else await expect.poll(() => scrolled(page), "the place once the room is there").toEqual(end);
     });
     for (const { place, path, shows, back, only, scrolls, open } of PLACES) {
       if (only && only !== name) continue;

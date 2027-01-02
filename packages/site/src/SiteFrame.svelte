@@ -68,7 +68,31 @@
 			removeEventListener('hashchange', toLeft);
 		};
 	});
-	const toPlace = (top = area.scrollTop) => { if (!toLeft()) area.scrollTop = top; };
+	/** Ends the wait for the consent notice's room (`bring`). */
+	let endWait = () => {};
+	/** Scrolls `box` to `top`. As a page loads, the room for the consent notice at the page's end (--corner-card,
+	 *  site.css) comes a frame after the page's code draws the page, and until then a place in that room is cut. So a cut
+	 *  place comes again with the room, unless the player has pressed, touched or scrolled before it, or another page has
+	 *  opened. */
+	const bring = (box: Element, top: number) => {
+		box.scrollTop = top;
+		const cut = box.scrollTop, style = document.documentElement.style;
+		if (cut > top - 1) return; // a screen's scale can round a place
+		endWait();
+		const room = new MutationObserver(() => {
+			if (!style.getPropertyValue('--corner-card')) return;
+			endWait();
+			if (box.scrollTop === cut) box.scrollTop = top;
+		});
+		const acts = ['pointerdown', 'keydown', 'wheel'];
+		endWait = () => {
+			room.disconnect();
+			for (const act of acts) removeEventListener(act, endWait, true);
+		};
+		room.observe(document.documentElement, { attributeFilter: ['style'] });
+		for (const act of acts) addEventListener(act, endWait, true);
+	};
+	const toPlace = (top = area.scrollTop) => { if (!toLeft()) bring(area, top); };
 	// `reset`: the router has no snapshot of the entry
 	snapshot({ id: 'scroll-place', capture: () => area.scrollTop, restore: toPlace, reset: toPlace });
 	// The earlier build's places had the pages' addresses as their keys, which could hold a game
@@ -78,7 +102,8 @@
 	 *  the place at the page's end. A window that is not at the end is at its place, or where the player has scrolled. */
 	const atEnd = typeof window !== 'undefined' && scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
 	afterNavigate(({ type, to }) => {
-		if (type === 'enter' && atEnd && to?.scroll && to.scroll.y > scrollY) scrollTo(to.scroll.x, to.scroll.y);
+		endWait();
+		if (type === 'enter' && atEnd && to?.scroll && to.scroll.y > scrollY) bring(document.documentElement, to.scroll.y);
 		if (type === 'popstate' || (type !== 'enter' && !to?.url.hash)) area.scrollTop = 0;
 		// The keys that scroll (Page Down, Space, the arrows) scroll what has the focus. The router gives it to the page
 		// (the body) after a navigation. The area takes it in the body's place, so that the keys scroll it, unless the
