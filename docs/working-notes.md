@@ -281,6 +281,37 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   `HS_TEST_FONTS` to the folder of the first step instead: `apps/hedgeschool/tests/page-log.ts` then loads the two
   fonts in each page of a case's own context. Without the variable, `npm run test:layout` and `scripts/site-suite` use
   this machine's fonts.
+- **A page's boxes in two builds:** `apps/hedgeschool/scripts/compare-boxes.mjs` opens one page in two builds of a site
+  and compares the box of each element at each window width from 320 to 1,280 pixels, in the system's font and in
+  DejaVu Sans. Run it for a change of a shared width, a font size or a container query, and before the cure of a layout
+  shift. Pictures at a few widths do not show the same: a fault of Mistak's review stood only in windows of 322 to 332
+  pixels, between two pictures (abscls-241j5). A report that says "the same at the usual size" names its run: the site,
+  the page, the two builds and the widths.
+
+  ```sh
+  cd apps/hedgeschool
+  export HS_TEST_FONTS=<the folder with the two DejaVu Sans fonts>
+  node scripts/compare-boxes.mjs mistak review https://dev.mistak.pages.dev ../mistak/build
+  ```
+
+  - **The command:** the site (`hedgeschool`, `cyanotype`, `mistak`), the page, then the build before and the build
+    after. A build is an address or a build's folder, which the script serves itself. The page is `review` (the stored
+    review at its last move), `practice` (a game in progress), `analysis` (the board at the start) or the path of
+    another page with no slash before it (`about`). The engine is off. For a quick look, `--widths 320-420` gives a
+    range and `--step 4` a step, and the output then says that it left widths out.
+  - **How to read it:** each element where a change begins has a line: what it is, its runs of widths, and its two boxes
+    at the widest difference (width x height at left,top). One count gives the elements that only follow: what a
+    wider box holds, what a higher text pushes down, and the boxes that grow around it. An element that stands in one
+    build alone has its own line. One cause can name a few elements, such as a bar and the two cards beside it. Mend
+    the first and run it again: a second change inside an element that follows shows only then.
+  - **The exit code:** 0 is no difference, 1 a difference, and 2 a page that could not be compared. After a 2 nothing is
+    known, also when a line above it names no difference.
+  - **The waiting:** a width is read when two frames in a row have the same boxes, with the transitions ended. A change
+    that a timer makes later is not seen. `--again 300` looks for one: it reads each width once more 300 ms later, and
+    ends with 2 when a box has changed. It adds 5 minutes to all the widths, so give it a range.
+  - **What it does not see:** colours, a text that is cut or moves inside its box, what an SVG drawing holds (the
+    board's pieces: the drawing is one box), another text size of the browser, another window height (`--height`), and
+    each state that it was not given, such as an open menu or another move.
 - **A larger text size in a test:** start Chromium with `--blink-settings=defaultFontSize=20`, which is Chrome's setting
   "Large" (24 is "Very large"). `apps/hedgeschool/tests/text-size.spec.ts` shows how. A style `html { font-size: 20px }`
   on the page is not the same: a media query in rem does not read it, so the page keeps the breakpoints of 16 pixels.

@@ -23,16 +23,19 @@ export async function mistakBot(page: Page): Promise<string> {
 /** A game's fields that a case gives: the player's side (0: White), its start, its moves and its komi. */
 interface Game { human?: 0 | 1; start?: string; moves?: string[]; komi?: number; visits?: number }
 
-/** Keeps a game in progress before each load of the page: 5x5 after four plies, White to move, the player White, and
- *  the bot at 1 visit, where the case gives nothing else. The analysis engine is off. */
-export async function keepPractice(page: Page, { human = 0, start = START_5, moves = ["a1", "e5", "c3", "c2"], komi,
-                                                 visits = 1 }: Game = {}) {
+/** A game in progress as the site keeps it, against the bot with `network`: 5x5 after four plies, White to move, the
+ *  player White, and the bot at 1 visit, where the case gives nothing else. */
+export const practiceRecord = (network: string, { human = 0, start = START_5, moves = ["a1", "e5", "c3", "c2"], komi,
+                                                  visits = 1 }: Game = {}) => ({
+  version: 1, bot: { network, visits, variety: "low" }, human, name: "", seed: 1, start, moves, builds: [],
+  started: new Date().toISOString(), ...(komi ? { komi } : {}),
+});
+
+/** Keeps a game in progress (practiceRecord) before each load of the page. The analysis engine is off. */
+export async function keepPractice(page: Page, game?: Game) {
   const network = await mistakBot(page);
   await keepBefore(page, ENGINE_KEY, { on: false, gpu: "off" });
-  await keepBefore(page, PRACTICE_GAME_KEY, {
-    version: 1, bot: { network, visits, variety: "low" }, human, name: "", seed: 1, start, moves, builds: [],
-    started: new Date().toISOString(), ...(komi ? { komi } : {}),
-  });
+  await keepBefore(page, PRACTICE_GAME_KEY, practiceRecord(network, game));
 }
 
 export const status = (page: Page) => page.getByTestId("practice-status");

@@ -30,11 +30,11 @@
 // time: it was not there when the fixture started. A context that a beforeAll made was there, so it stays as it is for
 // the next case. A context for several cases is therefore made in a beforeAll. The log ends before the routes do: what
 // a page does after that is no event of the case. A browser that a case launches itself is not in this.
-import { readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { test as base, type BrowserContext, type ConsoleMessage, type Page, type Request, type Response,
   type Route, type TestInfo, type WebError } from "@playwright/test";
 import { PAGE_ERROR, PAGE_LOG } from "./page-log-reporter.ts";
+import { drawInTestFonts, readTestFonts } from "./test-fonts.ts";
 
 export { expect } from "@playwright/test";
 export type { BrowserContext, Locator, Page, Request } from "@playwright/test";
@@ -60,14 +60,11 @@ const logText = (lines: Line[], start: number, head: string) => head + (lines.le
   lines.map(({ time, text }) => `${((time - start) / 1000).toFixed(1)} s  ${text}`).join("\n"));
 
 /** HS_TEST_FONTS: a folder with DejaVuSans.ttf and DejaVuSans-Bold.ttf, to draw the pages in CI's Linux font on another
- *  system, whose own font can be much narrower (Windows' Segoe UI). Each page of the case's context loads them as web
- *  fonts in place of the body's font, with the weights as Linux's fontconfig maps them: the regular up to 549, the
- *  bold from 550. A font that an element sets for itself (Fira Code) stays. A context that a spec makes itself
- *  (browser.newContext) keeps the system's font. The fixture is the case's context, so that it makes no context for a
- *  case that takes none. Unset, nothing changes. */
+ *  system, whose own font can be much narrower (Windows' Segoe UI): drawInTestFonts, on each page of the case's
+ *  context. A context that a spec makes itself (browser.newContext) keeps the system's font. The fixture is the case's
+ *  context, so that it makes no context for a case that takes none. Unset, nothing changes. */
 const TEST_FONTS = process.env.HS_TEST_FONTS;
-const testFonts = TEST_FONTS ? ["DejaVuSans.ttf", "DejaVuSans-Bold.ttf"]
-  .map(file => readFileSync(`${TEST_FONTS}/${file}`).toString("base64")) : null;
+const testFonts = TEST_FONTS ? readTestFonts(TEST_FONTS) : null;
 
 /** Ends the route handlers of `context` and of its pages: an error that one throws from now on is caught, and a
  *  request that starts from now on is aborted, so that none goes to a server for want of its handler. Both calls stand
@@ -85,16 +82,7 @@ interface PageLogReader { end: (info: TestInfo) => void; take: (info: TestInfo) 
 
 export const test = base.extend<{ pageLog: void }, { pageLogReader: PageLogReader }>({
   context: async ({ context, pageLogReader }, use, testInfo) => {
-    if (testFonts) await context.addInitScript(([regular, bold]) => {
-      const add = () => {
-        const style = document.createElement("style");
-        style.textContent = `@font-face{font-family:"HS test font";src:url(data:font/ttf;base64,${regular});font-weight:100 549}
-@font-face{font-family:"HS test font";src:url(data:font/ttf;base64,${bold});font-weight:550 900}
-body{font-family:"HS test font" !important}`;
-        document.head.append(style);
-      };
-      if (document.head) add(); else document.addEventListener("DOMContentLoaded", add);
-    }, testFonts);
+    if (testFonts) await drawInTestFonts(context, testFonts);
     await use(context);
     pageLogReader.end(testInfo);
     endRoutes(context);
