@@ -5,14 +5,16 @@
 // (abscls-241j5). Each text's width follows the font: on Windows, run the cases with HS_TEST_FONTS too (page-log.ts).
 import { expect, test, type Page } from "./page-log.ts";
 import { readFileSync } from "node:fs";
+import { readCards } from "./card-numbers.ts";
 import { CYANOTYPE, noReview, reviewStoredFile, testRecord, wholeReview } from "./cyanotype-review.ts";
 import { keepAll } from "./keep-before.ts";
 import { practiceGameOn } from "./mistak-practice.ts";
 import { atMistak, MISTAK, NO_MISTAK, openMistakReview } from "./mistak-review.ts";
 import { practiceBot } from "./practice-bot.ts";
 import { openReviewFile } from "./review-file.ts";
+import { parseRecord } from "../src/lib/game/record.ts";
 import { PRACTICE_GAME_KEY } from "../src/lib/keys.ts";
-import { parseRecord } from "../../cyanotype/src/lib/game/record.ts";
+import { parseRecord as parseCyanotypeRecord } from "../../cyanotype/src/lib/game/record.ts";
 import { PRACTICE_GAME_KEY as CYANOTYPE_GAME_KEY } from "../../cyanotype/src/lib/site.ts";
 import { DISPLAY_KEY as MISTAK_DISPLAY_KEY } from "../../mistak/src/lib/site.ts";
 
@@ -27,21 +29,8 @@ test.use({
   },
 });
 
-/** The body's text size in pixels, and how far each player's card that shows lets its texts run past it. */
-const read = (page: Page) => page.evaluate(async () => {
-  await document.fonts.ready;
-  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
-  const cards = [...document.querySelectorAll<HTMLElement>("[data-player-card]")]
-    .filter(card => card.checkVisibility({ visibilityProperty: true })); // not the unseen copies (PlayerRow.svelte)
-  return {
-    body: parseFloat(getComputedStyle(document.body).fontSize),
-    past: cards.map(card => {
-      const own = card.getBoundingClientRect(), range = document.createRange();
-      range.selectNodeContents(card.lastElementChild!);
-      return Math.max(...[...range.getClientRects()].map(box => Math.max(own.left - box.left, box.right - own.right)));
-    }),
-  };
-});
+/** The windows' widths. Each case has the least of them from which its numbers fit, or its names are whole. */
+const WIDTHS = [320, 340, 360, 400, 440, 1280];
 
 // Each site's narrowest window: at 320 pixels, two scores of four digits leave the bar no room in DejaVu Sans
 const HEDGEFUND = "tests/fixtures/hedgefund-review.json";
@@ -50,7 +39,7 @@ for (const [site, from, skip, open, numbers] of [
     engine: { on: false }, consent: { games: "denied" }, display: { win: "bar" } }), /Score\s*\d,\d{3}.*Area\s*\d{3}/],
   ["Cyanotype", 360, noReview, (page: Page) => reviewStoredFile(page, wholeReview(), { win: "bar" }),
     /\d,\d{3}\s*points.*\d\s*stars/],
-  ["Mistak", 320, () => (MISTAK ? "" : NO_MISTAK), (page: Page) => openMistakReview(page), /\d\s*capstones?\s*$/],
+  ["Mistak", 320, () => (MISTAK ? "" : NO_MISTAK), openMistakReview, /\d\s*capstones?\s*$/],
 ] as const) test(`the cards hold their numbers at a text size of ${SIZE} pixels on ${site}`, async ({ page }) => {
   const why = await skip(page);
   test.skip(!!why, why || "");
@@ -59,12 +48,12 @@ for (const [site, from, skip, open, numbers] of [
   await page.keyboard.press("End"); // the widest numbers: thousands, and "0 capstones"
   const cards = page.locator("[data-player-card]").filter({ visible: true });
   await expect(cards).toHaveText([numbers, numbers], { timeout: 60_000 });
-  const found: string[] = [];
-  for (const width of [320, 340, 360, 400, 440, 1280].filter(width => width >= from)) {
+  const found: string[] = [], body = await page.evaluate(() => getComputedStyle(document.body).fontSize);
+  if (body !== `${SIZE * 15 / 16}px`) found.push(`the body's text is ${body}`);
+  for (const width of WIDTHS.filter(width => width >= from)) {
     await page.setViewportSize({ width, height: 900 });
-    const { body, past } = await read(page);
+    const { past } = await readCards(page);
     expect(past, `the cards at ${width} px`).toHaveLength(2);
-    if (body !== SIZE * 15 / 16) found.push(`${width} px: the body's text is ${body} pixels`);
     if (Math.max(...past) > 0) found.push(`${width} px: ${past.map(p => p.toFixed(1)).join(" and ")} pixels past the cards`);
   }
   expect(found).toEqual([]);
@@ -91,15 +80,13 @@ async function practiceOn(page: Page, base: string, key: string, moves: unknown[
                                  builds: [], started: new Date().toISOString() } });
   await page.goto(new URL("/practice", base).href);
 }
-const hedgeSchoolMoves = () => (JSON.parse(readFileSync(HEDGEFUND, "utf8")).record as string).replace(/\[[^\]]*\]/g, "")
-  .split(/\s+/).filter(t => /^[A-T]\d+-[A-T]\d+$/.test(t)).slice(0, 20);
+const hedgeSchoolMoves = () => parseRecord(JSON.parse(readFileSync(HEDGEFUND, "utf8")).record).moves.slice(0, 20);
 
 // A short name is whole where the card is wide enough for it. The numbers can make the card wider than the share of the
 // row that a name may ask for (PlayerCard.svelte), and the name then has that room too. A long name may be cut. Each
 // name has the least window width where it has to be whole. Beside "White" or "Black", a name has less room, and in
 // Linux's font, DejaVu Sans, less again.
 const LINUX_FONT = Boolean(process.env.HS_TEST_FONTS) || process.platform === "linux";
-const WIDTHS = [320, 340, 360, 400, 440, 1280];
 async function mistakReview(page: Page, win: "bar" | "gauge") {
   await keepAll(page, { [MISTAK_DISPLAY_KEY]: { win } });
   await openMistakReview(page);
@@ -114,9 +101,9 @@ for (const [where, noSite, open, short] of [
   ["Cyanotype's Analysis board", CYANOTYPE ? "" : "no preview", (page: Page) => page.goto(new URL("/analysis", CYANOTYPE).href),
     { Blue: 320, Red: 320 }],
   ["Cyanotype's Practice", CYANOTYPE ? "" : "no preview", (page: Page) => practiceOn(page, CYANOTYPE!, CYANOTYPE_GAME_KEY,
-    parseRecord(testRecord(Infinity)).moves.slice(0, 20)), { You: 320 }],
+    parseCyanotypeRecord(testRecord(Infinity)).moves.slice(0, 20)), { You: 320 }],
   ["Mistak's Analysis board", MISTAK ? "" : NO_MISTAK, (page: Page) => page.goto(atMistak("/analysis")), { White: 320, Black: 320 }],
-  ["Mistak's Practice", MISTAK ? "" : NO_MISTAK, (page: Page) => practiceGameOn(page), { You: 320 }],
+  ["Mistak's Practice", MISTAK ? "" : NO_MISTAK, practiceGameOn, { You: 320 }],
   ["Mistak's review with the bar", MISTAK ? "" : NO_MISTAK, (page: Page) => mistakReview(page, "bar"),
     LINUX_FONT ? { Alice: 1280, Bob: 440 } : { Alice: 440, Bob: 440 }],
   ["Mistak's review with the gauge", MISTAK ? "" : NO_MISTAK, (page: Page) => mistakReview(page, "gauge"),
@@ -126,7 +113,7 @@ for (const [where, noSite, open, short] of [
   await open(page);
   await expect(page.locator("[data-player-card]").filter({ visible: true })).toHaveCount(2, { timeout: 60_000 });
   const found: string[] = [];
-  for (const width of WIDTHS) {
+  for (const width of WIDTHS.filter(width => Object.values(short).some(from => from <= width))) {
     await page.setViewportSize({ width, height: 900 });
     const names = Object.keys(short).filter(name => short[name] <= width);
     const { seen, cut } = await cutNames(page, names);

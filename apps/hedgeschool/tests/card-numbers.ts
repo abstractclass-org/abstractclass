@@ -5,7 +5,7 @@
 import { expect, type Page } from "./page-log.ts";
 
 /** How far each visible card's texts run past its box, in pixels, and the width of the bar between the two. */
-const read = (page: Page) => page.evaluate(async () => {
+export const readCards = (page: Page) => page.evaluate(async () => {
   await document.fonts.ready;
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   const cards = [...document.querySelectorAll<HTMLElement>("[data-player-card]")]
@@ -28,7 +28,7 @@ export async function expectNumbersInCards(page: Page, numbers: RegExp) {
   await expect(cards).toHaveText([numbers, numbers], { timeout: 120_000 });
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
-    const { bar, past } = await read(page);
+    const { bar, past } = await readCards(page);
     expect(past, `the cards at ${width} px`).toHaveLength(2);
     expect(Math.max(...past), `the numbers past their card at ${width} px`).toBeLessThanOrEqual(0);
     if (width === 390) expect(bar, "the bar's width at 390 px").toBeGreaterThanOrEqual(95.9);
