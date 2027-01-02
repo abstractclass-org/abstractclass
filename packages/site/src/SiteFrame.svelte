@@ -38,29 +38,37 @@
 	onMount(keepEntries);
 
 	let area: HTMLElement;
-	/** As a link to a place in the page (`#`) leaves an entry, the entry's own state (the Navigation API) takes the area's
-	 *  place, which a reload keeps. It is used in place of the router's snapshot, which is older. Any other way out of the
-	 *  entry removes it, and so does a page that goes or is hidden, as the router then takes its own. A browser with no
-	 *  Navigation API keeps none. The entry that such a link adds gets a copy of the state, so the state names its
-	 *  entry. */
-	type Left = { entry: string; top: number } | null | undefined;
+	/** As a change of the `#` leaves an entry, the entry's own state (the Navigation API) takes the places of the area
+	 *  and the window, which a reload keeps. They are used in place of the router's snapshot, which can be older. Any
+	 *  other way out of the entry removes them, and so does a page that goes or is hidden, as the router then takes its
+	 *  own. A browser with no Navigation API keeps none. The entry that such a link adds gets a copy of the state, so the
+	 *  state names its entry. */
+	type Left = { entry: string; top: number; windowTop: number } | null | undefined;
 	const keep = (left: Left) => window.navigation?.updateCurrentEntry({ state: left ?? null });
+	/** Goes to the places that the entry holds. Answers whether it holds them. */
+	const toLeft = () => {
+		const entry = window.navigation?.currentEntry, left = entry?.getState() as Left;
+		if (!left || left.entry !== entry!.id) return false;
+		area.scrollTop = left.top;
+		scrollTo(scrollX, left.windowTop);
+		return true;
+	};
 	onMount(() => {
-		const leave = (e: NavigateEvent) =>
-			keep(e.hashChange && e.navigationType === 'push'
-				? { entry: window.navigation!.currentEntry!.id, top: area.scrollTop } : null);
+		const leave = (e: NavigateEvent) => keep(e.hashChange
+			? { entry: window.navigation!.currentEntry!.id, top: area.scrollTop, windowTop: scrollY } : null);
 		const hide = () => { if (document.visibilityState === 'hidden') keep(null); };
 		window.navigation?.addEventListener('navigate', leave);
 		document.addEventListener('visibilitychange', hide);
+		// The games that the tab's memory holds share one number of the router (keepEntries), so the router does
+		// nothing for Back between them
+		addEventListener('hashchange', toLeft);
 		return () => {
 			window.navigation?.removeEventListener('navigate', leave);
 			document.removeEventListener('visibilitychange', hide);
+			removeEventListener('hashchange', toLeft);
 		};
 	});
-	const toPlace = (top = area.scrollTop) => {
-		const entry = window.navigation?.currentEntry, left = entry?.getState() as Left;
-		area.scrollTop = left && left.entry === entry!.id ? left.top : top;
-	};
+	const toPlace = (top = area.scrollTop) => { if (!toLeft()) area.scrollTop = top; };
 	// `reset`: the router has no snapshot of the entry
 	snapshot({ id: 'scroll-place', capture: () => area.scrollTop, restore: toPlace, reset: toPlace });
 	// The earlier build's places had the pages' addresses as their keys, which could hold a game

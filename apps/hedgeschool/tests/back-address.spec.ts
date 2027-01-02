@@ -26,6 +26,10 @@
 // for the window. The reload's touch cases start a browser whose own settings give the touch screen. A player can
 // scroll before the page's code draws the page, and stays there, but for a player at the page's end then.
 //
+// While the tab's memory holds the games (the browser refused its store), the review's games share one number of the
+// router, which does nothing for Back between them. The frame then brings each game's own place (abscls-fv2yf). The
+// case is Hedge School's: the frame is the three sites' own.
+//
 // Cyanotype's cases run when CYANOTYPE_BASE_URL gives its preview, and Mistak's when MISTAK_BASE_URL gives its. The
 // builds have a PostHog key, as check:all's have. Run, with BASE_URL (and CYANOTYPE_BASE_URL, MISTAK_BASE_URL):
 //   npm run test:layout -- tests/back-address.spec.ts --project=chromium
@@ -35,6 +39,7 @@ import { STANDARD_START } from "../src/lib/engine/notation.ts";
 import { STANDARD_START as CYANOTYPE_START } from "../../cyanotype/src/lib/game/position.ts";
 import { testRecord } from "./cyanotype-review.ts";
 import { answeredAndOff } from "./keep-before.ts";
+import { blockStorage, expectTabReview } from "./not-kept.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, withBeacons } from "./posthog.ts";
 import { PAGE_NODES, SITES } from "./three-sites.ts";
 
@@ -189,6 +194,31 @@ const openAbout = (page: Page) =>
 for (const touch of [false, true]) test.describe(() => {
   test.use({ viewport: { width: 1280, height: 400 }, hasTouch: touch, isMobile: touch });
   const top = [0, 0], down = touch ? [0, 120] : [120, 0], screen = touch ? "on a touch screen" : "with a mouse";
+  test(`the scroll place of each game that the tab's memory holds, ${screen}`, async ({ page, context }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 600, height: 500 }); // the review is longer than this window
+    await answeredAndOff(context);
+    await answerPostHog(context);
+    await blockStorage(page);
+    await page.goto("/review");
+    const other = touch ? [0, 60] : [60, 0];
+    const review = async (record: string, to: number[]) => {
+      await page.getByLabel("A game record", { exact: true }).fill(record, { timeout: 60_000 });
+      await page.getByRole("button", { name: "Review", exact: true }).click();
+      const id = await expectTabReview(page, "blocked");
+      await scrollTo(page, to);
+      return `#game=${id}`;
+    };
+    const first = await review("1. A10-D9 *", other);
+    await page.evaluate(() => { location.hash = ""; }); // the Review tab
+    const second = await review("1. A10-D9 2. N11-Q10 K9-N11 *", down);
+    await page.evaluate(() => history.go(-2));
+    await expect(page).toHaveURL(url => url.hash === first);
+    await expect.poll(() => scrolled(page), "the first game's place, after Back").toEqual(other);
+    await page.evaluate(() => history.go(2));
+    await expect(page).toHaveURL(url => url.hash === second);
+    await expect.poll(() => scrolled(page), "the second game's place, after Forward").toEqual(down);
+  });
   for (const { name, at, skip } of SITES) {
     // With a mouse alone: Playwright's touch screen ends at a reload, and the router keeps the window's place
     for (const reload of touch ? [false] : [false, true]) test(`${name}: the scroll place after ${
