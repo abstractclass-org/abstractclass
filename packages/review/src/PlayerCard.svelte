@@ -43,14 +43,16 @@
   // row beside a bar of 6rem, the card takes what they need, and the bar is that much shorter. It is so in a window of 320
   // pixels with a score of four digits: "Score 6,026" and the card's padding take 89.8 pixels in Segoe UI and 104.4 in
   // DejaVu Sans. The share is 80.5 there beside a scroll bar of 15 pixels, and 88 without one. A name or a text gives
-  // the card no more than its share (CARD_SHARE), so the bar keeps its 6rem wherever the numbers fit.
+  // the card no more than its share (CARD_SHARE), so the bar keeps its 6rem wherever the numbers fit. A text's widest
+  // line alone takes more where it must (TEXT_BREAKS), as a larger text size in the browser can make it. The bar's
+  // least is 1rem: at a text size of 20 pixels, a score of four digits leaves it 20.5 pixels in a window of 320.
   // CARD_SHARE is a card's share without its padding: half of the row less 7rem (the bar and the two gaps), less
   // 0.75rem.
   // Mistak's app.css ([data-card-text]) takes the numbers of CARD_SHARE, stripRow and playerBox: change them together.
   const CARD_SHARE = "@max-cards-bar/bar:max-w-[calc(50cqw-4.25rem)]";
   export const stripRow = (gauge: boolean) => ["grid items-center gap-2",
     gauge ? "grid-cols-[auto_1fr_auto]"
-      : "grid-cols-[auto_minmax(6rem,1fr)_auto] @max-cards-bar/bar:grid-cols-[auto_minmax(2rem,1fr)_auto]"];
+      : "grid-cols-[auto_minmax(6rem,1fr)_auto] @max-cards-bar/bar:grid-cols-[auto_minmax(1rem,1fr)_auto]"];
   export const playerBox = (p: Player) => ["flex flex-col leading-tight px-1.5 py-0.5 rounded min-w-0 max-w-64",
     p === 0 ? "items-start" : "items-end"];
   export const playerName = (p: Player) => ["flex items-baseline gap-1.5 min-w-0 max-w-full", CARD_SHARE,
@@ -62,8 +64,9 @@
   export const NUMBER_DOT = "@max-cards-bar/bar:hidden @max-cards-gauge/gauge:hidden";
   /** A card's text in place of the second number (Tak's reserve, "30 stones, 1 capstone"): it breaks where its text
    *  lets it, in each form of the row, when the card is narrower than the line. The rows' widths are set by Enclosure's
-   *  numbers, and Tak's text is longer. The text keeps each number with its word (takView.ts). */
-  export const TEXT_BREAKS = `whitespace-normal ${CARD_SHARE}`;
+   *  numbers, and Tak's text is longer. The text keeps each number with its word (takView.ts). Its least width is its
+   *  widest line's (min-w-min), over the card's share: the card grows and the bar is shorter, as for the numbers. */
+  export const TEXT_BREAKS = `whitespace-normal min-w-min ${CARD_SHARE}`;
 </script>
 
 <script lang="ts">

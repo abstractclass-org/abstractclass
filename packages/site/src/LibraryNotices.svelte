@@ -78,7 +78,7 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
   The sites' monospaced font is <a href="https://github.com/tonsky/FiraCode">Fira Code</a>, under the SIL Open Font
   License, Version 1.1:
 </p>
-<p>Copyright 2014-2020 The Fira Code Project Authors (https://github.com/tonsky/FiraCode)</p>
+<p class="wrap-break-word">Copyright 2014-2020 The Fira Code Project Authors (https://github.com/tonsky/FiraCode)</p>
 
 <h2>The SIL Open Font License, of the font above</h2>
 <pre class="whitespace-pre-wrap">SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007

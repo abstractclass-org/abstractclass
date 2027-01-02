@@ -74,7 +74,8 @@
 	     in DejaVu Sans), "Early Access" shows "EA" (SiteName). -->
 	<span class="lg:hidden"><SiteMenu tabs={NAV} about={ABOUT} support={support.show} /></span>
 	<!-- The name, and the early access in the accent colour beside it: what it means is on the About page (SiteName). -->
-	<SiteName class="max-[400px]:gap-1"><Collie size={28} /><span class="max-[400px]:text-lg">{SITE_NAME}</span></SiteName>
+	<!-- A larger text size in the browser grows the name to 6vw at most: the theme's button stays in the header. -->
+	<SiteName class="max-[400px]:gap-1"><Collie size={28} /><span class="text-[min(1.25rem,6vw)] max-[400px]:text-[min(1.125rem,6vw)]/(--text-lg--line-height)">{SITE_NAME}</span></SiteName>
 	<nav class="flex flex-wrap gap-3 min-[1080px]:gap-4.5 max-lg:hidden">
 		{#each NAV as item (item.label)}<a href={item.href} class={linkClass(item.href)}>{item.label}</a>{/each}
 	</nav>

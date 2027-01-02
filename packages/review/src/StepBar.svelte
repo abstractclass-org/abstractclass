@@ -2,7 +2,8 @@
   // The bar under the moves, on the review, the Analysis board and Practice (design 06): the four steps through the
   // positions on the left, and the page's tools on the right. When the column is too narrow for one row, the tools go
   // under the steps as a group, and the steps then span the bar's width, as Lichess's do. The bar measures whether the
-  // tools fit beside the steps at their own width, and so it does not stay wrapped once the steps are wide.
+  // tools fit beside the steps at their own width, and so it does not stay wrapped once the steps are wide. Tools that
+  // are wider than the bar itself, as a larger text size in the browser can make them, take a second line.
   // In one column (below 800 pixels) the bar is fixed to the bottom of the window, as the Lichess app's bottom bar, so
   // that the step back is in view whenever the board is (the dock, review.css). The page's area then keeps room for it
   // at its end, as high as the bar: there, the bar sets --step-dock on the document for the room and for the scroll
@@ -67,6 +68,6 @@
         <button class={["btn-icon", wrapped && "flex-1"]} onclick={act} aria-label={name} title={name} disabled={off}><Icon name={icon} /></button>
       {/each}
     </div>
-    <div class="flex items-center gap-1 ml-auto">{@render tools?.()}</div>
+    <div class="flex flex-wrap items-center justify-end gap-1 ml-auto">{@render tools?.()}</div>
   </div>
 </div>

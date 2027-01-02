@@ -18282,3 +18282,32 @@ abscls-ky9wn, abscls-4ugt6 and abscls-ihfzi. The rules are in [design 21](../des
   1.5 Mbit/s, with 0.56 seconds for each request and a processor 4 times slower, Hedge School showed it for about 4
   seconds. Mistak's editor showed its empty board for 3.7 seconds, and Cyanotype's an empty place for the board for 3.6
   seconds. With no such limits, Hedge School showed it for 0.06 seconds.
+
+### The body's text grows with the browser's text size (2027-01-02)
+
+abscls-241j5.
+
+- **What was wrong:** the body's text was 15 pixels at each text size of the browser, and the sizes in rem grew. So at a
+  text size of 20 or 24 pixels, the players' names, the buttons and the header's first links stayed small. The widths of
+  the players' row are in the digits (`ch`) of the body's font. They stayed too, and the numbers of the cards passed
+  their cards: at 1,280 pixels and a text size of 24, a score of four digits ran under the bar.
+- **The change:** the body takes 0.9375rem (`site.css`), which is 15 pixels at the default size. At that size, each
+  page of the three sites is the same picture to the pixel, at 320, 400 and 1,280 pixels, in the light and the dark
+  theme. The cards keep their height.
+- **The cards in a narrow row:** the rem alone did not hold Mistak's "0 capstones" at 320 pixels. Now a card's text
+  takes the room of its widest line, and the bar is shorter, as it is for the numbers. The bar's least width is 1rem,
+  for 2rem. At the default size no row reaches it.
+- **Four smaller mends:** the tools under the steps take a second line where they are wider than the bar (Openings
+  scrolled sideways at 1,280 pixels). The hints of the Review tab are never wider than their card, and the address in
+  the font's notice breaks (both scrolled sideways at 320 pixels). The site's name in the header has a greatest size in
+  a narrow window, 6vw on Hedge School and 7.5vw on the jam sites. At a text size of 24 it pushed the theme's button out
+  of the window, and the larger menu button pushed it 9 pixels farther. At the default size the name is below both.
+- **What keeps its size:** the text in a board, which grows with the board, and the buttons that we draw on other sites'
+  pages. The side columns' widths, the pages' greatest widths and the windows' breakpoints stay in pixels, because they
+  divide the window and give the board its size.
+- **Not held:** two cards with a score of four digits at 320 pixels and a text size of 24. They pass their cards by 21
+  to 32 pixels. With the gauge beside the board, so does Mistak's reserve. A text size of 20 in DejaVu Sans has the
+  same limit under 360 pixels.
+- **A text size in a test:** `html { font-size: 20px }` is not the browser's setting. A media query in rem does not read
+  it. Chromium's switch `--blink-settings=defaultFontSize=20` gives what the setting gives.
+- **Test:** `text-size.spec.ts`, the cards at a text size of 20 pixels on each site.

@@ -32,6 +32,6 @@ export async function expectNumbersInCards(page: Page, numbers: RegExp) {
     expect(past, `the cards at ${width} px`).toHaveLength(2);
     expect(Math.max(...past), `the numbers past their card at ${width} px`).toBeLessThanOrEqual(0);
     if (width === 390) expect(bar, "the bar's width at 390 px").toBeGreaterThanOrEqual(95.9);
-    else expect(bar, "the bar's width at 320 px").toBeGreaterThan(32); // its least
+    else expect(bar, "the bar's width at 320 px").toBeGreaterThan(32); // well over its least, 1rem
   }
 }

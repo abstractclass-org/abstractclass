@@ -298,7 +298,7 @@
         {#if importHelp}<p class="mt-1 text-sm">{importHelp}</p>{/if}</div>{/if}
       <div class="flex flex-wrap items-center gap-3 mt-2">
         <button class="btn-primary" type="submit" disabled={!form.text.trim() || importing}>{importing ? imports.waiting?.(form.text) ?? "Checking…" : "Review"}</button>
-        <span id="game-hint" class="flex-1 min-w-56 text-xs text-muted">{@render hint()}</span>
+        <span id="game-hint" class="flex-1 min-w-[min(14rem,100%)] text-xs text-muted">{@render hint()}</span>
       </div>
       <p class="mt-2.5 text-xs text-muted">{@render from()}</p>
     </form>
@@ -311,7 +311,7 @@
                data-ready={chosen || undefined}
                onchange={e => loadInputFile(e.currentTarget)} />
       </label>
-      <span class="flex-1 min-w-56 text-xs text-muted">A review file that {site} exported, from this browser or another. You
+      <span class="flex-1 min-w-[min(14rem,100%)] text-xs text-muted">A review file that {site} exported, from this browser or another. You
         can also drop it on this page. It opens at once, with the engine's results it holds.</span>
     </div>
     {#if fileProblem}<div {@attach intoViewClearOfCard}><p class="mt-1.5 error-quote" role="alert"><AlertText line={fileProblem.text} /></p>

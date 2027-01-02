@@ -157,7 +157,7 @@
     background: var(--bg);
     color: var(--text);
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-    font-size: 15px;
+    font-size: 0.9375rem; /* 15 pixels at the default text size: the text grows with the browser's setting */
     line-height: 1.45;
   }
   /* The reset takes the underline off links. Links that are not in running text (the site's header, the cards, the

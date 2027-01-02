@@ -23,9 +23,11 @@
 <!-- "Early Access" beside the name, in the accent colour, leads to the About page's section on it (SiteName). The links
      and "Support Us" fit in one row from 900 pixels, in Linux's font too, which is wider than Windows' (design 33):
      Cyanotype's row, whose name is the wider, needs 890 pixels in DejaVu Sans with the gaps that the links have from 940
-     pixels, and 858 with the narrower gaps below 940. Below 640 pixels, "Support Us" goes into the menu too. -->
+     pixels, and 858 with the narrower gaps below 940. Below 640 pixels, "Support Us" goes into the menu too.
+     A larger text size in the browser grows the name to 7.5vw at most, so that the theme's button stays in the header
+     of a narrow window. At the default size the name is smaller than that in every window from 320 pixels. -->
 <span class="header-links:hidden"><SiteMenu tabs={NAV} about={ABOUT} {support} /></span>
-<SiteName class="max-header-links:mr-auto">{@render logo()}{name}</SiteName>
+<SiteName class="max-header-links:mr-auto">{@render logo()}<span class="text-[min(1.25rem,7.5vw)]">{name}</span></SiteName>
 <nav class="flex gap-2.5 header-gaps:gap-4.5 max-header-links:hidden">
   {#each NAV as item (item.href)}<a href={item.href} class={linkClass(item.href)}>{item.label}</a>{/each}
 </nav>
