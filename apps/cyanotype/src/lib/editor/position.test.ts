@@ -61,3 +61,11 @@ test("a score is a whole number, 0 or more", () => {
   assert.equal(fields(withScore(withScore(start, 0, 24), 1, 7.6))[5], "24/8");
   assert.equal(fields(withScore(start, 0, -5))[5], "0/0");
 });
+
+test("a score stops at the greatest one that the engine reads, and the position reads back", () => {
+  for (const [typed, held] of [[999_999_999, 999_999_999], [1e9, 999_999_999], [1e21, 999_999_999]] as const) {
+    const p = withScore(start, 1, typed);
+    assert.deepEqual(p.scores, [0, held]);
+    assert.deepEqual(readPosition(writePosition(p)).scores, [0, held]);
+  }
+});

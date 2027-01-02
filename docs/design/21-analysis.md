@@ -295,7 +295,8 @@ engine does by itself.
     - **The edge count and the scores** are fields. The edge count fixes the mover and the edges left in its turn,
       which the page shows (a pass forfeits the rest of its turn, and the forfeited edges count). The page computes
       only the notation's turn structure (`moverOf` in `packages/analysis/src/turns.ts`, which Cyanotype's editor
-      shares). The engine checks the rest.
+      shares). The engine checks the rest. A score is 0 or more, and at most 2^53 - 1. The engine gives no limit, but
+      from 10^21 on the page would write a score with an exponent, which the notation does not have.
     - **Keys and clicks:** a list under the tools, closed until opened, gives the clicks, X and Escape.
     - **The position in the notation** is a field too, with a Copy button: it shows the position, and a position
       pasted there replaces it. The field starts at no width and fills its row beside the button (`w-0 flex-1`). A

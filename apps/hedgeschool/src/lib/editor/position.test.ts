@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { STANDARD_START } from "#lib/engine/notation.ts";
 import { moverOf } from "@abstractclass/analysis/turns.ts";
-import { chooseMover, drawEdge, followBoard, placeable, readPosition, ruleOf, toggleMark, writePosition } from "./position.ts";
+import { chooseMover, drawEdge, followBoard, placeable, readPosition, ruleOf, toggleMark, withScore, writePosition } from "./position.ts";
 
 test("the edge count fixes the mover and the edges left", () => {
   // The notation page's examples: the start, then after Blue's first turn, Red's first edge, and Blue's first edge of
@@ -104,4 +104,13 @@ test("a position that is not well formed says why", () => {
   assert.throws(() => readPosition("A10-D10 Q10-T10 b1? 0/0 0"), /^Error: "b1\?" is not a mover and its edges left$/);
   assert.throws(() => readPosition("A10-D10 Q10-T10 b1 0 0"), /^Error: "0" is not two scores$/);
   assert.throws(() => readPosition("A10-D10 Q10-T10 b1 0/0 121"), /^Error: "121" is not an edge count from 0 to 120$/);
+});
+
+test("a score typed stays from 0 to 2^53 - 1, and the position reads back", () => {
+  const start = readPosition(STANDARD_START), most = Number.MAX_SAFE_INTEGER;
+  for (const [typed, held] of [[12.5, 12.5], [-3, 0], [NaN, 0], [most, most], [1e20, most], [1e21, most], [Infinity, most]]) {
+    const p = withScore(start, 1, typed);
+    assert.deepEqual(p.scores, [0, held]);
+    assert.deepEqual(readPosition(writePosition(p)).scores, [0, held]);
+  }
 });

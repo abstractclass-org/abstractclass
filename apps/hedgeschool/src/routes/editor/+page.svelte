@@ -15,8 +15,8 @@
   import { parseEdge, sameEdge, STANDARD_START } from "#lib/engine/notation.ts";
   import { boardPosition, type DescribeReply, type EdgeReason } from "#lib/engine/position.ts";
   import { otherPlayer, PLAYER_NAME, type Edge, type Player, type Position } from "#lib/review/enclosure.ts";
-  import { chooseMover, drawEdge, followBoard, madeBoard, placeable, readPosition, ruleOf, toggleMark, writePosition,
-           type CountRule, type EditorPosition as Made } from "#lib/editor/position.ts";
+  import { chooseMover, drawEdge, followBoard, madeBoard, placeable, readPosition, ruleOf, toggleMark, withScore,
+           writePosition, type CountRule, type EditorPosition as Made } from "#lib/editor/position.ts";
   import { LAST_COUNT, moverOf } from "@abstractclass/analysis/turns.ts";
   import { errorText } from "@abstractclass/engine/errors.ts";
   import { analytics } from "#lib/analytics.svelte.ts";
@@ -136,10 +136,8 @@
     box.value = String(pos.count);
   }
   function setScore(player: 0 | 1, box: HTMLInputElement) {
-    const scores: [number, number] = [...made.scores];
-    scores[player] = Math.max(0, box.valueAsNumber || 0);
-    made = { ...made, scores };
-    box.value = String(scores[player]);
+    made = withScore(made, player, box.valueAsNumber);
+    box.value = String(made.scores[player]);
   }
   function setMover(player: Player) {
     ({ pos: made, rule } = chooseMover(pos, rule, player));

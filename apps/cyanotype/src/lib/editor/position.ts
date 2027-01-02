@@ -56,9 +56,11 @@ export const withCount = (p: SitePosition, count: number): SitePosition =>
  *  to the last one before it near the game's end (countWithMover). */
 export const withMover = (p: SitePosition, player: Player): SitePosition => ({ ...p, ply: countWithMover(p.ply, player) });
 
-/** The position with a player's score set: a whole number, 0 or more. */
+/** The greatest score that the engine reads in a position: 9 digits (gamerules.h in the engine repository). */
+const MAX_SCORE = 999_999_999;
+/** The position with a player's score set: a whole number from 0 to MAX_SCORE. */
 export function withScore(p: SitePosition, player: Player, score: number): SitePosition {
   const scores: [number, number] = [...p.scores];
-  scores[player] = Math.max(0, Math.round(score) || 0);
+  scores[player] = Math.max(0, Math.min(MAX_SCORE, Math.round(score) || 0));
   return { ...p, scores };
 }

@@ -18248,3 +18248,30 @@ abscls-mwz4j. The rules are in [design 21](../design/21-analysis.md), item 10.
   the end of a sentence, and it was not true for a row with no squares or a comma at a row's end. Now: "a comma must
   have a square on each side. Write x for an empty square", and "one row has no squares". What to do is a sentence of
   its own.
+
+### The board editor and Practice keep the scroll place, and a score keeps its digits (2027-01-02)
+
+abscls-ky9wn, abscls-4ugt6 and abscls-ihfzi. The rules are in [design 21](../design/21-analysis.md), item 10, and in
+[design 22](../design/22-site-map.md).
+
+- **Hedge School's editor opened at its top after Back.** The page was one line high until the engine's first answer.
+  Now it draws the position as it is made from the prerendered page on, with no regions, as the editors of Cyanotype and
+  Mistak do. Its field is in the prerendered page too, so a player can type there before the page's code runs.
+- **Practice opened at its top after a reload on a touch screen.** There the window scrolls. At a reload the router puts
+  it at its place before the page's code draws the page, and the prerendered Practice is no higher than the window, so
+  the place was cut to 0. After Back, the router puts it there once the page is drawn. Now the frame does so after a
+  load too, when the window stands at the page's end: a window above the end is at its place, or where the player has
+  scrolled. With a mouse the frame's own area scrolls, and the frame restored it after the drawing before this.
+- **Most of what was reported was Playwright's touch screen.** There each page opened at 0, Privacy too. Its emulation
+  ends between `beforeunload` and `pagehide` (Chromium 153, headless). The page then takes its form for a mouse, the
+  window's place becomes 0, and the router keeps that as the page is hidden. With a touch screen from Chromium's own
+  switches, which stays until the page is gone, a built Hedge School kept the places of its home, Import, Notation and
+  Privacy pages, and lost those of Practice and of the editor, which was one line high. With both changes each keeps
+  its place, on the three sites. So the reload's case on a touch screen starts such a browser.
+- **Not cured:** a reload while Practice's engine still loads stops that load. The page then shows "The engine did not
+  start" as it goes, and the router keeps the place of that short page, 0. Below 640 pixels, the room for the consent
+  banner comes one frame after the drawing, so a place in that room, at the page's end, is cut by it.
+- **A score of 10^21 or more** was written "1e+21", which the editor could not read again. Hedge School's box now stops
+  at 2^53 - 1, as its engine gives no limit, and Cyanotype's at 999,999,999, the greatest that its engine reads. A
+  number over the limit becomes the limit, as one under 0 becomes 0. Mistak's editor already took safe whole numbers
+  alone.

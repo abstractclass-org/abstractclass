@@ -21,6 +21,14 @@ export const placeable = (ax: number, ay: number, bx: number, by: number) =>
 /** A number as the notation writes a score: exact to the rules' rounding, with no trailing zeros. */
 const scoreText = (s: number) => String(Math.round(s * 1e9) / 1e9);
 
+/** The position with a player's score set: 0 or more, and at most 2^53 - 1. The engine reads a score as a double and
+ *  gives no limit of its own. From 10^21 on, `scoreText` would write an exponent, which the notation does not have. */
+export function withScore(p: EditorPosition, player: Player, score: number): EditorPosition {
+  const scores: [number, number] = [...p.scores];
+  scores[player] = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, score || 0));
+  return { ...p, scores };
+}
+
 /** The position in the notation. */
 export function writePosition(p: EditorPosition): string {
   const mover = moverOf(p.count);

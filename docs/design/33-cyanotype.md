@@ -1231,7 +1231,7 @@ in "Set up a position".
    (`moverOf`, which Hedge School's editor shares, in `packages/analysis/src/turns.ts`). "Blue to play" and "Red to
    play" move the count on to that player's next move. The count does not follow the board, as Hedge School's edge
    count can: the edits and the captured cells leave nothing on a Blueprints board, so no count follows from it. The
-   scores are whole numbers.
+   scores are whole numbers up to 999,999,999, the greatest that the engine reads.
 6. **The engine reads the position at each change,** in its own form ("Decision", item 10). The page shows a refusal
    in the engine's words, with the players' names for its numbers. Then it says whether a game can reach the
    position (the engine's position check, "Decision", item 10), as Hedge School's editor does: "A game can reach this
