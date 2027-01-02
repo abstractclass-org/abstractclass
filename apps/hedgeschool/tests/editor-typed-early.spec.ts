@@ -57,9 +57,9 @@ function earlyCases({ url, label, key, typed, kept, problem }:
   const field = (page: Page) => page.getByLabel(label);
   const alert = (page: Page) => page.locator("main").getByRole("alert");
 
-  for (const { text, keeps, reason } of [
-    { text: typed, keeps: typed, reason: 0 },
-    { text: "not a position", keeps: kept, reason: 1 },
+  for (const { text, keeps, alerts } of [
+    { text: typed, keeps: typed, alerts: 0 },
+    { text: "not a position", keeps: kept, alerts: 1 },
   ]) test(`the editor reads "${text}", typed before its code ran, over the position that the browser kept`, async ({ page }) => {
     await page.addInitScript(([key, kept]) => localStorage.setItem(key, kept), [key, kept]);
     const release = await openHeld(page, url());
@@ -69,13 +69,13 @@ function earlyCases({ url, label, key, typed, kept, problem }:
     // The engine has read the board's position by then: its arrival leaves the field as it is. Beside a reason, its
     // line goes at its answer, and nothing stands there for the board's position
     const status = page.getByRole("status").filter({ hasText: "position" });
-    if (reason) {
+    if (alerts) {
       await expect(alert(page)).toHaveText(problem, { timeout: 120_000 });
       await expect(status).toHaveCount(0, { timeout: 120_000 });
     } else await expect(status).toHaveText("A game can reach this position.", { timeout: 120_000 });
     await expect(field(page)).toHaveValue(text);
     expect(await selectedText(page), "the text selected after the typing").toBe("");
-    await expect(alert(page)).toHaveCount(reason);
+    await expect(alert(page)).toHaveCount(alerts);
     expect(await page.evaluate(k => localStorage.getItem(k), key)).toBe(keeps);
   });
 

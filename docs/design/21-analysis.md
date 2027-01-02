@@ -337,11 +337,11 @@ engine does by itself.
     - **Before the engine's first answer** the page shows its panel and the position as it is made, as the editors of
       Cyanotype and Mistak do. The board has the edges and their marks as the position gives them, with no regions
       (`madeBoard` in `src/lib/editor/position.ts`, which Learn's boards use too). The page says that the engine reads
-      the position, and Analyze is off. The player can already change the position. A position from the field, from a
-      number's box or from a button turns Analyze on, and a press waits for the engine's answer ("Analyze right after a
-      new position", below). So the page has its height at once, and Back opens it at the place where the player left
-      it. The prerendered page shows the standard start. The position of a link, or the one that the browser kept,
-      takes its place when the page's code runs.
+      the position, and Analyze is off. The player can change the position as soon as the page's code runs. A position
+      from the field, from a number's box or from a button turns Analyze on, and a press waits for the engine's answer
+      ("Analyze right after a new position", below). So the page has its height at once, and Back opens it at the place
+      where the player left it. Until the code runs, the page shows the standard start. The position of a link, or the
+      one that the browser kept, then takes its place.
     - **An engine that fails after its start** refuses nothing (design 29, item 11, `answered`). The page shows the
       site's line for a failure ("The engine has an error. Load the page again.") in the place of the engine's answer,
       also when it had refused the position before. The player keeps all that does not need the engine: the tools, the

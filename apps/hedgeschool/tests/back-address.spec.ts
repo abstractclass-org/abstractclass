@@ -23,7 +23,7 @@
 // code draws the page, and Practice is lower until then. Playwright's touch screen cannot show this: its emulation ends
 // after `beforeunload`, before the page is hidden, so the frame then takes the form for a mouse, and the router keeps 0
 // for the window. The reload's touch cases start a browser whose own settings give the touch screen. A player can
-// scroll before the page's code draws the page, and then stays there.
+// scroll before the page's code draws the page, and stays there, but for a player at the page's end then.
 //
 // Cyanotype's cases run when CYANOTYPE_BASE_URL gives its preview, and Mistak's when MISTAK_BASE_URL gives its. The
 // builds have a PostHog key, as check:all's have. Run, with BASE_URL (and CYANOTYPE_BASE_URL, MISTAK_BASE_URL):

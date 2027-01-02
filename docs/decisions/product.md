@@ -18261,7 +18261,8 @@ abscls-ky9wn, abscls-4ugt6 and abscls-ihfzi. The rules are in [design 21](../des
   it at its place before the page's code draws the page, and the prerendered Practice is no higher than the window, so
   the place was cut to 0. After Back, the router puts it there once the page is drawn. Now the frame does so after a
   load too, when the window stands at the page's end: a window above the end is at its place, or where the player has
-  scrolled. With a mouse the frame's own area scrolls, and the frame restored it after the drawing before this.
+  scrolled. A player who leaves that end and comes back to it before the drawing goes to the kept place too. With a
+  mouse the frame's own area scrolls, and the frame restored it after the drawing before this.
 - **Most of what was reported was Playwright's touch screen.** There each page opened at 0, Privacy too. Its emulation
   ends between `beforeunload` and `pagehide` (Chromium 153, headless). The page then takes its form for a mouse, the
   window's place becomes 0, and the router keeps that as the page is hidden. With a touch screen from Chromium's own
@@ -18274,7 +18275,7 @@ abscls-ky9wn, abscls-4ugt6 and abscls-ihfzi. The rules are in [design 21](../des
 - **A score of 10^21 or more** was written "1e+21", which the editor could not read again. Hedge School's editor now
   stops at 2^53 - 1, as its engine gives no limit: in its box, and in a position that is pasted or linked. Cyanotype's
   box stops at 999,999,999, the greatest that its engine reads. A number over the limit becomes the limit, as one under
-  0 becomes 0. Mistak's editor already took safe whole numbers alone.
+  0 becomes 0. Mistak's editor has no scores, and its move number already took safe whole numbers alone.
 - **Two scores still do not read again:** one under 0.000001 in Hedge School's editor, which writes 0.0000001 as "1e-7",
   and one of 22 digits or more in a position that is pasted or linked in Cyanotype's.
 - **A link on a slow connection** shows the standard start until the page's code runs. In one load of each built site at
