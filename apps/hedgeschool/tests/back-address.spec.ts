@@ -18,7 +18,7 @@
 // (packages/site/src/SiteFrame.svelte) once kept the place under the router's address, which still held the link's game.
 // With a mouse the frame's own area scrolls, and on a touch screen the window does. The router keeps no place of the area
 // as a link to a place in the page (`#`) leaves an entry, so the frame does: an older place must not come back, also
-// after a reload between the link and Back (abscls-fv2yf).
+// after a reload between the link and Back, or another load and Back over both (abscls-fv2yf).
 //
 // A reload opens the page at its scroll place too (abscls-4ugt6). The router puts the window there before the page's
 // code draws the page, and Practice is lower until then. Playwright's touch screen cannot show this: its emulation ends
@@ -26,7 +26,7 @@
 // for the window. The reload's touch cases start a browser whose own settings give the touch screen. A player can
 // scroll before the page's code draws the page, and stays there, but for a player at the page's end then. Below 640
 // pixels the consent notice has room at the page's end, a frame after the drawing, and a place in it comes with the
-// room (abscls-fv2yf). A player who presses the page before the room comes stays where the page is.
+// room (abscls-fv2yf).
 // A reload also ends the load of Practice's engine, and Practice then shows one line in place of its page as it goes.
 // That must not cut the place that the router keeps (abscls-fv2yf).
 //
@@ -251,6 +251,25 @@ for (const touch of [false, true]) test.describe(() => {
       await expect(page).toHaveURL(url => !url.hash);
       await expect.poll(() => scrolled(page), "the scroll place after Back over the link").toEqual(down);
     });
+    // The router has no place of the area for an entry that the link alone has left. It keeps the window's
+    if (!touch) test(`${name}: the scroll place after a link to a place in the page, another load, and back over both, ${
+      screen}`, async ({ page, context }) => {
+      test.setTimeout(180_000);
+      test.skip(!!skip, skip);
+      await answeredAndOff(context);
+      await answerPostHog(context);
+      await page.goto(at("/privacy"));
+      await started(page);
+      await scrollTo(page, down);
+      await page.locator('main a[href="#practice-games"]').first().dispatchEvent("click");
+      await expect(page).toHaveURL(url => url.hash === "#practice-games");
+      await page.goto(at("/about"));
+      await started(page);
+      await page.evaluate(() => history.go(-2));
+      await expect(page).toHaveURL(url => url.pathname === "/privacy" && !url.hash);
+      await started(page);
+      await expect.poll(() => scrolled(page), "the scroll place after Back over two entries").toEqual(down);
+    });
     /** A case in a browser whose own settings give the touch screen. */
     const inBrowser = (title: string, run: (page: Page, context: BrowserContext) => Promise<void>) =>
       test(`${name}: ${title}, ${screen}`, async ({ playwright, launchOptions, baseURL }) => {
@@ -310,44 +329,19 @@ for (const touch of [false, true]) test.describe(() => {
       await started(page);
       await expect.poll(() => scrolled(page), "the scroll place after the early reload").toEqual(down);
     });
-    for (const press of [false, true]) inBrowser(press
-      ? "a press before the consent notice's room comes keeps the page still"
-      : "the scroll place in the consent notice's room after a reload", async page => {
+    inBrowser("the scroll place in the consent notice's room after a reload", async page => {
       await page.setViewportSize({ width: 412, height: 700 });
-      // The notice's height waits for the case at the reload, as its room does
-      await page.addInitScript(() => {
-        const set = CSSStyleDeclaration.prototype.setProperty;
-        const held = new Promise<void>(go => Object.assign(window, { giveRoom: go }));
-        CSSStyleDeclaration.prototype.setProperty = function (name, ...value) {
-          if (name === "--corner-card") void held.then(() => set.call(this, name, ...value));
-          else set.call(this, name, ...value);
-        };
-      });
-      const notice = page.locator("div.fixed[role=region]");
-      const giveRoom = async () => {
-        await started(page);
-        await expect(notice).toBeVisible({ timeout: 60_000 });
-        await page.evaluate(() => (window as unknown as { giveRoom(): void }).giveRoom());
-        await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--corner-card")))
-          .not.toBe("");
-      };
-      const toEnd = () => page.evaluate(() => {
-        for (const box of [document.getElementById("page")!, document.documentElement])
-          box.scrollTop = box.scrollHeight;
-      });
       await page.goto(at("/privacy"));
-      await giveRoom();
-      await toEnd();
+      await started(page);
+      await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue("--corner-card")),
+        "the notice's room").not.toBe("");
+      await page.evaluate(() => {
+        for (const box of [document.getElementById("page")!, document.documentElement]) box.scrollTop = box.scrollHeight;
+      });
       const end = await scrolled(page);
       await page.reload();
       await started(page);
-      await expect(notice).toBeVisible({ timeout: 60_000 });
-      const cut = await scrolled(page);
-      expect(Math.max(...cut), "the place without the room").toBeLessThan(Math.max(...end) - 100);
-      if (press) await page.mouse.click(5, 300); // the page's margin
-      await giveRoom();
-      if (press) expect(await scrolled(page), "the place after the press").toEqual(cut);
-      else await expect.poll(() => scrolled(page), "the place once the room is there").toEqual(end);
+      await expect.poll(() => scrolled(page), "the place once the room is there").toEqual(end);
     });
     for (const { place, path, shows, back, only, scrolls, open } of PLACES) {
       if (only && only !== name) continue;

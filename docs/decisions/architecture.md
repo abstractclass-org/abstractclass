@@ -1687,12 +1687,12 @@ a development server of Hedge School, with a mouse and by touch unless the list 
 
 - **A link to a place in the page, a reload, then Back,** with a mouse: the page opened at an older place, 60 pixels in
   place of 700. The browser's own entry of the history (the Navigation API) now keeps the place, where a map in the
-  page's memory did. The entry loses it when the page is hidden or goes, as the router then takes a newer one.
+  page's memory did. The entry loses it when the page is hidden or goes, as the router then takes a newer one. After
+  another load, Back over both entries finds the place too, where the page opened at its top.
 - **A jump between two games that the tab's memory holds:** the other game's place stayed. These entries share one
   number of the router, which then does nothing. The frame brings the place from the browser's entry at `hashchange`.
 - **A reload at the end of a page below 640 pixels, with the consent notice open:** 2,444 pixels in place of 2,746. The
-  notice's room comes a frame after the page. A cut place now waits for that room, and a press, a touch or a scroll
-  ends the wait.
+  notice's room comes a frame after the page. A cut place now comes again with that room, and nothing moves it later.
 - **A reload of Practice while its engine loads:** the top in place of 120 pixels. The reload stops the engine's load,
   Practice shows one line, and the router then takes the places again. The page now keeps its height from `pagehide`.
   WebKit stops a load before `pagehide` (`packages/site/src/leaving.ts`), so this cure should not reach Safari. No

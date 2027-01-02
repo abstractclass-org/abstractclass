@@ -44,24 +44,27 @@
 	 *  other way out of the entry removes them, and so does a page that goes or is hidden, as the router then takes its
 	 *  own. A browser with no Navigation API keeps none. The entry that such a link adds gets a copy of the state, so the
 	 *  state names its entry. */
-	type Left = { entry: string; top: number; windowTop: number } | null | undefined;
-	const keep = (left: Left) => window.navigation?.updateCurrentEntry({ state: left ?? null });
-	/** Goes to the places that the entry holds. Answers whether it holds them. */
-	const toLeft = () => {
-		const entry = window.navigation?.currentEntry, left = entry?.getState() as Left;
-		if (!left || left.entry !== entry!.id) return false;
-		area.scrollTop = left.top;
-		scrollTo(scrollX, left.windowTop);
-		return true;
+	type Left = { entry: string; top: number; windowTop: number } | null;
+	const keep = (state: Left) => window.navigation?.updateCurrentEntry({ state });
+	/** The places that the present entry holds, when they are its own. */
+	const left = () => {
+		const entry = window.navigation?.currentEntry, kept = entry?.getState() as Left | undefined;
+		return kept?.entry === entry?.id ? kept : null;
 	};
 	onMount(() => {
 		const leave = (e: NavigateEvent) => keep(e.hashChange
 			? { entry: window.navigation!.currentEntry!.id, top: area.scrollTop, windowTop: scrollY } : null);
 		const hide = () => { if (document.visibilityState === 'hidden') keep(null); };
-		window.navigation?.addEventListener('navigate', leave);
-		document.addEventListener('visibilitychange', hide);
 		// The games that the tab's memory holds share one number of the router (keepEntries), so the router does
 		// nothing for Back between them
+		const toLeft = () => {
+			const places = left();
+			if (!places) return;
+			area.scrollTop = places.top;
+			scrollTo(scrollX, places.windowTop);
+		};
+		window.navigation?.addEventListener('navigate', leave);
+		document.addEventListener('visibilitychange', hide);
 		addEventListener('hashchange', toLeft);
 		return () => {
 			window.navigation?.removeEventListener('navigate', leave);
@@ -69,31 +72,18 @@
 			removeEventListener('hashchange', toLeft);
 		};
 	});
-	/** Ends the wait for the consent notice's room (`bring`). */
-	let endWait = () => {};
 	/** Scrolls `box` to `top`. As a page loads, the room for the consent notice at the page's end (--corner-card,
-	 *  site.css) comes a frame after the page's code draws the page, and until then a place in that room is cut. So a cut
-	 *  place comes again with the room, unless the player has pressed, touched or scrolled before it, or another page has
-	 *  opened. */
+	 *  site.css) comes in the first frame after the page's code draws the page (publishHeight.ts), and until then a place
+	 *  in that room is cut. So a cut place comes again with the room, in that frame alone: later, the player reads. */
 	const bring = (box: Element, top: number) => {
 		box.scrollTop = top;
-		const cut = box.scrollTop, style = document.documentElement.style;
+		const cut = box.scrollTop;
 		if (cut > top - 1) return; // a screen's scale can round a place
-		endWait();
-		const room = new MutationObserver(() => {
-			if (!style.getPropertyValue('--corner-card')) return;
-			endWait();
-			if (box.scrollTop === cut) box.scrollTop = top;
-		});
-		const acts = ['pointerdown', 'keydown', 'wheel'];
-		endWait = () => {
-			room.disconnect();
-			for (const act of acts) removeEventListener(act, endWait, true);
-		};
+		const room = new MutationObserver(() => { if (box.scrollTop === cut) box.scrollTop = top; });
 		room.observe(document.documentElement, { attributeFilter: ['style'] });
-		for (const act of acts) addEventListener(act, endWait, true);
+		requestAnimationFrame(() => requestAnimationFrame(() => room.disconnect()));
 	};
-	const toPlace = (top = area.scrollTop) => { if (!toLeft()) bring(area, top); };
+	const toPlace = (top = area.scrollTop) => bring(area, left()?.top ?? top);
 	// `reset`: the router has no snapshot of the entry
 	snapshot({ id: 'scroll-place', capture: () => area.scrollTop, restore: toPlace, reset: toPlace });
 	// As the page goes, the browser stops what still loads, and a page whose engine still loads then shows one line in
@@ -113,7 +103,8 @@
 	 *  the place at the page's end. A window that is not at the end is at its place, or where the player has scrolled. */
 	const atEnd = typeof window !== 'undefined' && scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
 	afterNavigate(({ type, to }) => {
-		endWait();
+		// As a page loads, the router restores nothing for an entry that a link to a place in the page alone has left
+		if (type === 'enter') toPlace();
 		if (type === 'enter' && atEnd && to?.scroll && to.scroll.y > scrollY) bring(document.documentElement, to.scroll.y);
 		if (type === 'popstate' || (type !== 'enter' && !to?.url.hash)) area.scrollTop = 0;
 		// The keys that scroll (Page Down, Space, the arrows) scroll what has the focus. The router gives it to the page
