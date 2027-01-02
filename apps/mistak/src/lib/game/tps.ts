@@ -18,6 +18,9 @@ export interface Position { size: number; squares: Stone[][]; player: 1 | 2; num
 
 const TPS = /^([X12SC,/\d-]+)\s+([12])\s+(\d+)$/;
 
+/** What to do about a comma with no square beside it: the last sentence of that problem. */
+export const WRITE_X = "Write x for an empty square";
+
 /** The position of a TPS text, or what is wrong with it. */
 export function readPosition(text: string): Position | string {
   const m = TPS.exec(text.trim().toUpperCase());
@@ -36,7 +39,7 @@ export function readPosition(text: string): Position | string {
       else {
         const stack = /^([12]+)([SC])?$/.exec(square);
         if (!stack) return square ? refusedWord(square, "not a square of a position")
-          : "a comma must have a square on each side. Write x for an empty square";
+          : `a comma must have a square on each side. ${WRITE_X}`;
         squares.push([...stack[1]].map((c, i): Stone => ({
           player: c === "1" ? 1 : 2,
           kind: i < stack[1].length - 1 || !stack[2] ? "flat" : stack[2] === "S" ? "wall" : "capstone",

@@ -18325,3 +18325,15 @@ abscls-241j5.
 - **A text size in a test:** `html { font-size: 20px }` is not the browser's setting. A media query in rem does not read
   it. Chromium's switch `--blink-settings=defaultFontSize=20` gives what the setting gives.
 - **Test:** `text-size.spec.ts`, the cards and the short names on them at a text size of 20 pixels on each site.
+
+### A refusal's place follows the fault, and what to do comes last (2027-01-02)
+
+abscls-98pqu. The rule is in [design 34](../design/34-tak-site.md), at the Import.
+
+- **The place read as the place of the advice:** "a comma must have a square on each side. Write x for an empty square
+  (line 1, column 1)." Now: "a comma must have a square on each side (line 1, column 1). Write x for an empty square."
+  The words are the same. The line shows on Mistak for a pasted record (the Import, the Review tab) and in Practice.
+- **The error carries its last sentence apart** (`RecordError`'s `todo`), and `pastedError` puts the place before it. It
+  does not look for a full stop, because a message quotes the player's text, which can hold one.
+- **No other message of the three sites' readers has a second sentence,** so no other line changes. Where the message
+  shows without a place, such as in the board editor or for a link, it stays as it was.

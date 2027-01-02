@@ -334,6 +334,24 @@ test("a pasted record's problem says where it is in the pasted text, without the
   assert.deepEqual([message, box], ['"9z" is not a word, a turn label or a result (line 2, column 5).', "moves"]);
 });
 
+test("a problem that ends with what to do: the place follows the fault, and what to do comes after it", () => {
+  const shown = (e: RecordError) => pastedError(e, "a\nb c", "a\nb c").message;
+  assert.equal(shown(new RecordError("a comma has no word. Write x for none", 4, "Write x for none")),
+               "a comma has no word (line 2, column 3). Write x for none.");
+  // A player's text can hold a full stop and a blank, and the words of what to do: the place stays after the fault.
+  assert.equal(shown(new RecordError('the Start tag "a. B. Write x for none": a comma has no word. Write x for none', 4, "Write x for none")),
+               'the Start tag "a. B. Write x for none": a comma has no word (line 2, column 3). Write x for none.');
+  assert.equal(shown(new RecordError('the Start tag "a. B" is not a start', 4)),
+               'the Start tag "a. B" is not a start (line 2, column 3).');
+});
+
+test("a PTN game's tag gives what to do with its problem, and the message holds both", () => {
+  const ptn: Ptn = { result: () => null, tagName: n => n,
+                     tagsProblem: () => ({ tag: "Start", problem: "no start. Write 1", todo: "Write 1" }) };
+  assert.throws(() => readRecord('[Event "x"]\n[Start "q"]\n\napple', { ...words, ptn }),
+                { message: "no start. Write 1", offset: 12, todo: "Write 1" });
+});
+
 test("a first number that is not the start's is about no one box, and each later problem is about the moves", () => {
   const box = (text: string) => { try { read(text); } catch (e) { return pastedError(e as RecordError, text, text).box; } throw new Error("read"); };
   for (const before of ["", '[Event "a. 1"]\n\n', "{1. a note}\n"]) assert.equal(box(`${before}7. apple`), undefined, before);

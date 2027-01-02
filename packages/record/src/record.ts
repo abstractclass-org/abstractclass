@@ -49,8 +49,8 @@ export interface Ptn {
   tagName(name: string): string;
   /** What is wrong with the tags once they end, as the page says it, and the tag that it is about, for its place (null:
    *  the tags as a whole), or null. A problem of a tag starts with the tag and its value (quotedTag). Its message comes
-   *  before the komi's limit. */
-  tagsProblem(tags: Record<string, string>): { tag: string | null; problem: string } | null;
+   *  before the komi's limit. `todo`: the problem's last sentence, if it says what to do (RecordError). */
+  tagsProblem(tags: Record<string, string>): { tag: string | null; problem: string; todo?: string } | null;
 }
 
 /** What a game gives the record about its moves. */
@@ -105,9 +105,11 @@ export interface Eval { blueWin: number; margin: number; spread: number }
 
 export class RecordError extends Error {
   readonly offset: number; // where in the text the problem is
-  constructor(message: string, offset: number) {
+  readonly todo: string; // the message's last sentence, if it says what to do: pastedError puts the place before it
+  constructor(message: string, offset: number, todo = "") {
     super(message);
     this.offset = offset;
+    this.todo = todo;
   }
 }
 
@@ -362,7 +364,7 @@ export function readRecord<Mark>(text: string, notation: Notation<Mark>): GameRe
     if (!tagsEnded) {
       tagsEnded = true;
       const wrong = ptn?.tagsProblem(record.tags);
-      if (wrong) throw new RecordError(wrong.problem, wrong.tag === null ? at : tagAt[wrong.tag]);
+      if (wrong) throw new RecordError(wrong.problem, wrong.tag === null ? at : tagAt[wrong.tag], wrong.todo);
     }
     checkKomi();
   };
@@ -526,12 +528,14 @@ const isFirstNumber = (text: string, at: number): boolean =>
   /^(?:\d+\.|--)/.test(text.slice(at)) && NO_MOVE_YET.test(text.slice(0, at));
 
 /** A RecordError of `read`, the text that `pasted` became with a start's tag before it (withStartTag), as an Error that
- *  says where the problem is in the pasted text, by line and column. It is about the Import's moves, or about no one
- *  box when the first number does not fit the start (isFirstNumber). */
+ *  says where the problem is in the pasted text, by line and column. The place follows the problem, and what to do
+ *  (RecordError `todo`) comes last. It is about the Import's moves, or about no one box when the first number does not
+ *  fit the start (isFirstNumber). */
 export function pastedError(e: RecordError, pasted: string, read: string): Error & { box?: ImportBox } {
   const tag = read.length - pasted.length; // the start's tag, put before the pasted text
   const at = Math.max(0, e.offset - tag), before = pasted.slice(0, at).split("\n");
-  return aboutBox(new Error(`${e.message} (line ${before.length}, column ${before.at(-1)!.length + 1}).`),
+  const end = e.todo && `. ${e.todo}`, problem = e.message.slice(0, e.message.length - end.length);
+  return aboutBox(new Error(`${problem} (line ${before.length}, column ${before.at(-1)!.length + 1})${end}.`),
                   isFirstNumber(pasted, at) ? undefined : "moves");
 }
 

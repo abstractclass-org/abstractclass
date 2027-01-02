@@ -9,7 +9,7 @@ import * as shared from "@abstractclass/record/record.ts";
 import { moveName } from "@abstractclass/record/check.ts";
 import { komiLimit, LEARNED_SIZES, TRAINED_SIZES } from "./komi.ts";
 import { readMove } from "./notation.ts";
-import { emptyBoard, readPosition, setUpStart, writePosition } from "./tps.ts";
+import { emptyBoard, readPosition, setUpStart, WRITE_X, writePosition } from "./tps.ts";
 export { RecordError } from "@abstractclass/record/record.ts";
 
 /** A game record of Tak: `marked` gives, by move, whether the record marks it as a flattening (`*`). The `result` is
@@ -59,7 +59,7 @@ export function reservesProblem(tags: Record<string, string>, size: number,
 /** What is wrong with a record's tags. `trained`: the game must be of a size and an opening that the network learns. A
  *  problem that makes the record unreadable comes first, then the size and the opening. The komi comes last (the shared
  *  reader checks it after these), and the engine checks the reserve (reservesProblem). */
-function tagsProblem(tags: Record<string, string>, trained: boolean): { tag: string | null; problem: string } | null {
+function tagsProblem(tags: Record<string, string>, trained: boolean): ReturnType<shared.Ptn["tagsProblem"]> {
   const size = value(tags, "Size"), tps = value(tags, "TPS");
   const named = (tag: string) => shared.quotedTag(tag, tags[tag]);
   if (value(tags, "Position") !== null)
@@ -68,7 +68,8 @@ function tagsProblem(tags: Record<string, string>, trained: boolean): { tag: str
   let side = Number(size);
   if (tps !== null) {
     const position = readPosition(tps);
-    if (typeof position === "string") return { tag: "TPS", problem: `${named("TPS")}: ${position}` };
+    if (typeof position === "string")
+      return { tag: "TPS", problem: `${named("TPS")}: ${position}`, todo: position.endsWith(WRITE_X) ? WRITE_X : "" };
     if (size !== null && side !== position.size)
       return { tag: "Size", problem: `${named("Size")} is not the size of the TPS tag's board (${position.size})` };
     side = position.size;
@@ -136,7 +137,7 @@ function read(text: string, how: shared.Notation<boolean>): GameRecord {
     return shared.readRecord(text, how);
   } catch (e) {
     if (!(e instanceof shared.RecordError)) throw e;
-    throw new shared.RecordError(e.message.replace(LONG_NUMBER, "$1…"), e.offset);
+    throw new shared.RecordError(e.message.replace(LONG_NUMBER, "$1…"), e.offset, e.todo);
   }
 }
 

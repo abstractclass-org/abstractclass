@@ -58,6 +58,16 @@ test("a problem that the position can cause is about both boxes of the Import, a
     assert.throws(() => readPasted(text, SET_UP, 5), { box: "moves" }, text);
 });
 
+test("a comma with no square beside it in the TPS tag: its place, then what to do", () => {
+  const fault = 'the TPS tag "x5/x5/1,,x3/x5/x5 1 1": a comma must have a square on each side';
+  for (const [before, place] of [["", "line 1, column 1"], ['[Site "a. B"]\n', "line 2, column 1"]])
+    assert.throws(() => readPasted(`${before}[TPS "x5/x5/1,,x3/x5/x5 1 1"]\n\na1`, null, 5),
+                  { message: `${fault} (${place}). Write x for an empty square.` });
+  // A position given apart has no place
+  assert.throws(() => givenStart("x5/x5/1,,x3/x5/x5 1 1"),
+                { message: "a comma must have a square on each side. Write x for an empty square" });
+});
+
 test("a move that the notation does not read says where it is in the pasted text", () => {
   for (const word of ["zz9", "a9?", "a9\""])
     assert.throws(() => readPasted(`a1 e5\nc3 ${word}`, null, 5),
