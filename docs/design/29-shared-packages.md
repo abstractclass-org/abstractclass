@@ -577,7 +577,7 @@ edit in the same commit), so their changes still apply.
   for a record, and `moveRefused` for the line of a link or a file. A site whose engine gives a reason that a player
   can read, as Mistak's does, gives it too, and it follows a colon. The readers' messages start in lower case,
   because most pages put words before them. The Import's dialog shows a message alone, so it makes it a whole
-  sentence (`wholeSentence` in `packages/engine/src/errors.ts`). The package
+  sentence (`wholeSentence` in `packages/engine/src/errors.ts`). `packages/record`
   reads a record in PTN's form too, for a game that gives PTN's
   parts (`Notation`'s `ptn`, design 34, "What the sites share"). `packages/analysis/src/turns.ts`: the turns of one
   move, then two, for a game's `turn`, with the mover from the move count (`moverOf`), the last count (`LAST_COUNT`),

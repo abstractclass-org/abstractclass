@@ -2,6 +2,7 @@
 // given apart in TPS or none. The records and positions are made by hand. Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { wholeSentence } from "@abstractclass/engine/errors.ts";
 import { givenStart, readPasted } from "./paste.ts";
 import { startOf } from "./record.ts";
 
@@ -34,7 +35,7 @@ test("a record keeps its own tags: its size, its start and its komi", () => {
 test("a record whose start is not the position given is refused, and so is a size or a komi that the network does not learn", () => {
   assert.throws(() => readPasted('[Size "6"]\n\n1. a1 f6', SET_UP, 5), /the Size tag "6" is not the size of the TPS tag's board \(5\)/);
   assert.throws(() => readPasted('[Size "6"]\n\n1. a1 f6', "x5/x5/x5/x5/x5 1 1", 5),
-                /the record's start is not the position that you gave/);
+                e => wholeSentence(e) === "The record's start is not the position that you gave."); // as the dialog shows it
   assert.throws(() => readPasted("a1 b2", "x4/x4/x4/x4 1 1", 5),
                 { message: "the engine learned the sizes 5 × 5 and 6 × 6 only, and this board is 4 × 4" });
   assert.throws(() => readPasted('[Size "5"]\n[Komi "4"]\n\n1. a1 e5', null, 5), /komi/i);
