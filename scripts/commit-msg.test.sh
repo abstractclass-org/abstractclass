@@ -132,6 +132,14 @@ else
 	expect 0 "a listed word in a comment" "The subject$nl${nl}A body$nl# Git's comment: hostbox$nl"
 	expect 0 "a listed word below the scissors line" \
 		"Subject$nl# ------------------------ >8 ------------------------$nl+ hostbox$nl"
+	# With no editor (-m, -F) Git keeps both, and gives the hook GIT_EDITOR=: as the sign (abscls-kmck7).
+	export GIT_EDITOR=:
+	expect 1 "a listed word in a comment, with no editor" "The subject$nl${nl}A body$nl# ssh to hostbox$nl"
+	check "  it names the line" has "private-check: the commit message, line 4 holds a private word: # ssh to <private>"
+	expect 1 "a listed word below the scissors line, with no editor" \
+		"Subject$nl$nl# ------------------------ >8 ------------------------${nl}ssh to hostbox$nl"
+	expect 0 "a long comment line, with no editor" "Subject$nl$nl# $s73 $s73$nl"
+	unset GIT_EDITOR
 	# A CRLF message of git commit -v: Linux's and macOS's sed keep the CR, so the scissors line must match without it.
 	cr=$(printf '\r')
 	cut="# ------------------------ >8 ------------------------$cr$nl"

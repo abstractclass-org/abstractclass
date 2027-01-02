@@ -7,8 +7,9 @@
 # The line after the subject is blank: Git takes the lines up to the first blank one as the subject. The message
 # holds no private word (the check at the end).
 #
-# The hook reads the message as Git hands it, before Git takes out its comments. So it skips comment lines, and stops
-# at the scissors line of `git commit -v`. It counts characters, not bytes. A body line with no space after its
+# The hook reads the message as Git hands it, before Git takes out its comments. So the form skips comment lines, and
+# stops at the scissors line of `git commit -v`. The check of private words does so only where an editor ran (the
+# comment above it). The form counts characters, not bytes. A body line with no space after its
 # indentation and its list mark (a URL, a path) cannot wrap, so it may be longer. A subject that starts with
 # "fixup! ", "squash! " or "amend! " goes away in a rebase, so it may be longer too. So may a subject that Git writes
 # from other names: `Revert "<subject>"`, `Reapply "<subject>"` and the merges' `Merge branch '<name>' of <URL>`.
@@ -57,10 +58,13 @@ LC_ALL=C awk '
 	exit 1
 }
 # Private words (abscls-jgc0): the message holds no word of the machine's list, as pre-commit checks the added lines
-# (the planning folder's scripts/private-check, found from the main checkout). With no planning folder, no check. The
-# check reads the lines that the awk above reads: with no CR, none from the scissors line on, no comment line. So a
-# CRLF message of `git commit -v` sends no line of its diff (a commit that takes a word out was refused for it). The
-# awk is in no pipe: the check would pass the empty text of an awk that failed (abscls-3yt3.97).
+# (the planning folder's scripts/private-check, found from the main checkout). With no planning folder, no check. After
+# an editor Git takes out the comment lines, and with -v all from the scissors line on, so the check skips both: a CRLF
+# message of `git commit -v` sends no line of its diff (a commit that takes a word out was refused for it). The hook
+# sees no -v and no --cleanup: text below a scissors line that somebody types without -v passes unread. With no editor
+# (-m, -F, --no-edit) Git keeps both, and gives the hook GIT_EDITOR=: as the sign: then the check reads every line
+# (abscls-kmck7). The form above skips them there too, as Git writes long ones itself ("# Conflicts:" and its paths).
+# The awk is in no pipe: the check would pass the empty text of an awk that failed (abscls-3yt3.97).
 unrun() {
 	echo "commit-msg: no commit. The check of private words did not run (a git or awk failed): it found nothing and" \
 		"cleared nothing." >&2
@@ -75,7 +79,12 @@ for c in "$main/scripts/private-check" "$main/../scripts/private-check" "${0%/*}
 		echo "commit-msg: no python, so the check of private words is off" >&2
 		break
 	fi
-	text=$(LC_ALL=C awk '{ sub(/\r$/, "") } /^# -+ >8 -+$/ { exit } /^#/ { next } { print }' "$1") || unrun
+	text=$(LC_ALL=C awk '
+		{ sub(/\r$/, "") }
+		ENVIRON["GIT_EDITOR"] != ":" && /^# -+ >8 -+$/ { exit }
+		ENVIRON["GIT_EDITOR"] != ":" && /^#/ { next }
+		{ print }
+	' "$1") || unrun
 	printf '%s\n' "$text" | PYTHONUTF8=1 "$py" "$c" --label "the commit message" >&2 || {
 		echo "commit-msg: no commit. Take the private word out of the message, then commit again." >&2
 		exit 1
