@@ -23,6 +23,7 @@
 	// (NewerTabNote.svelte). The note comes before the page, so that a page's own short note shows over it.
 	import { onMount, type Snippet } from 'svelte';
 	import { afterNavigate, goto, replaceState, snapshot } from '$app/navigation';
+	import { beforeLeave } from './leaving.ts';
 	import { setSiteOrigin } from './origin.ts';
 	import { startTheme } from './theme.svelte.ts';
 	import NewerTabNote from './NewerTabNote.svelte';
@@ -95,6 +96,16 @@
 	const toPlace = (top = area.scrollTop) => { if (!toLeft()) bring(area, top); };
 	// `reset`: the router has no snapshot of the entry
 	snapshot({ id: 'scroll-place', capture: () => area.scrollTop, restore: toPlace, reset: toPlace });
+	// As the page goes, the browser stops what still loads, and a page whose engine still loads then shows one line in
+	// place of itself (Practice). The router takes the places once more after that. So the page keeps its height as it
+	// goes. The line comes as soon as the first listener of `pagehide` ends, and beforeLeave's calls run in that one.
+	onMount(() => {
+		const height = document.createElement('div');
+		const free = () => height.remove(); // a page that the browser brings back
+		addEventListener('pageshow', free);
+		const end = beforeLeave(() => { height.style.height = `${area.scrollHeight}px`; area.append(height); });
+		return () => { end(); removeEventListener('pageshow', free); };
+	});
 	// The earlier build's places had the pages' addresses as their keys, which could hold a game
 	onMount(() => { try { sessionStorage.removeItem(placesKey); } catch { /* storage blocked */ } });
 	/** On a touch screen the window scrolls. As a page loads (a reload, or Back from another site), the router puts the

@@ -27,6 +27,8 @@
 // scroll before the page's code draws the page, and stays there, but for a player at the page's end then. Below 640
 // pixels the consent notice has room at the page's end, a frame after the drawing, and a place in it comes with the
 // room (abscls-fv2yf). A player who presses the page before the room comes stays where the page is.
+// A reload also ends the load of Practice's engine, and Practice then shows one line in place of its page as it goes.
+// That must not cut the place that the router keeps (abscls-fv2yf).
 //
 // While the tab's memory holds the games (the browser refused its store), the review's games share one number of the
 // router, which does nothing for Back between them. The frame then brings each game's own place (abscls-fv2yf). The
@@ -297,6 +299,16 @@ for (const touch of [false, true]) test.describe(() => {
       await started(page);
       await expect(page.getByRole("button", { name: "Play as Random" })).toBeVisible({ timeout: 60_000 });
       expect(await scrolled(page), "the scroll place once the code has drawn the page").toEqual(top);
+    });
+    inBrowser("the scroll place after a reload while Practice's engine loads", async (page, context) => {
+      await answeredAndOff(context);
+      await page.route(url => url.pathname.startsWith("/engine/"), () => {}); // no answer
+      await page.goto(at("/practice"));
+      await started(page);
+      await scrollTo(page, down);
+      await page.reload();
+      await started(page);
+      await expect.poll(() => scrolled(page), "the scroll place after the early reload").toEqual(down);
     });
     for (const press of [false, true]) inBrowser(press
       ? "a press before the consent notice's room comes keeps the page still"
