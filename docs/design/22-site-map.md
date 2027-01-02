@@ -120,7 +120,10 @@ ask where it goes (design 21): with that choice, "import" again names what the p
      tab's storage holds the entry's number with the place, and no address, which could hold a game. The place that a
      link to a place in the page (`#`) leaves is in the page's memory alone. The area takes the focus after each
      navigation, in the body's place, so that Page Down and Space scroll it. A touch screen keeps the usual page: its
-     scroll bars take no room, and the header scrolls away, so that its browser's bars hide as the page scrolls.
+     scroll bars take no room, and the header scrolls away, so that its browser's bars hide as the page scrolls. There
+     the router keeps the window's place. At a reload it puts the window there before the page's code draws the page,
+     and a prerendered page that is lower until then (Practice) cuts the place. So the frame puts the window at its
+     place once the code has drawn the page, when the window stood at the page's end.
    - **A page whose code does not load says so.** Each page is prerendered, and its code then starts it. When a part
      of that code does not load (a bad connection, or a busy computer), the page stays as it was prerendered: Practice
      shows only its header. A box under the header then says "Part of this page did not load.", with the button "Load

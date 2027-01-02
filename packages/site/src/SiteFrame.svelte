@@ -56,7 +56,12 @@
 	snapshot({ id: 'scroll-place', capture: () => area.scrollTop, restore: toPlace, reset: toPlace });
 	// The earlier build's places had the pages' addresses as their keys, which could hold a game
 	onMount(() => { try { sessionStorage.removeItem(placesKey); } catch { /* storage blocked */ } });
+	/** On a touch screen the window scrolls. As a page loads (a reload, or Back from another site), the router puts the
+	 *  window at its kept place before this code draws the page. The prerendered page can be lower until then, which cuts
+	 *  the place at the page's end. A window that is not at the end is at its place, or where the player has scrolled. */
+	const atEnd = typeof window !== 'undefined' && scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
 	afterNavigate(({ type, to }) => {
+		if (type === 'enter' && atEnd && to?.scroll && to.scroll.y > scrollY) scrollTo(to.scroll.x, to.scroll.y);
 		if (type === 'popstate' || (type !== 'enter' && !to?.url.hash)) area.scrollTop = 0;
 		// The keys that scroll (Page Down, Space, the arrows) scroll what has the focus. The router gives it to the page
 		// (the body) after a navigation. The area takes it in the body's place, so that the keys scroll it, unless the

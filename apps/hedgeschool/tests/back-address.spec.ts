@@ -19,6 +19,11 @@
 // With a mouse the frame's own area scrolls, and on a touch screen the window does. The router keeps no place of the area
 // as a link to a place in the page (`#`) leaves an entry, so the frame does: an older place must not come back.
 //
+// A reload opens the page at its scroll place too (abscls-4ugt6). The router puts the window there before the page's
+// code draws the page, and Practice is lower until then. Playwright's touch screen cannot show this: its emulation ends
+// after `beforeunload`, before the page is hidden, so the frame then takes the form for a mouse, and the router keeps 0
+// for the window. The reload's touch case starts a browser whose own settings give the touch screen.
+//
 // Cyanotype's cases run when CYANOTYPE_BASE_URL gives its preview, and Mistak's when MISTAK_BASE_URL gives its. The
 // builds have a PostHog key, as check:all's have. Run, with BASE_URL (and CYANOTYPE_BASE_URL, MISTAK_BASE_URL):
 //   npm run test:layout -- tests/back-address.spec.ts --project=chromium
@@ -160,6 +165,9 @@ const scrollTo = (page: Page, place: number[]) => expect.poll(async () => {
   await page.evaluate(([area, y]) => { document.getElementById("page")!.scrollTop = area; window.scrollTo(0, y); }, place);
   return scrolled(page);
 }, { timeout: 60_000 }).toEqual(place);
+/** Chromium's switches for a screen with touch and no mouse, until the page is gone: a coarse pointer, and no hover. */
+const TOUCH_SCREEN = ["--touch-events=enabled",
+  "--blink-settings=primaryPointerType=2,availablePointerTypes=2,primaryHoverType=1,availableHoverTypes=1"];
 /** Opens About by the header's link. The event alone, as a click would first scroll the link into view. */
 const openAbout = (page: Page) =>
   page.getByRole("banner").getByRole("link", { name: "About", exact: true }).dispatchEvent("click");
@@ -188,6 +196,30 @@ for (const touch of [false, true]) test.describe(() => {
       await page.goBack();
       await expect(page).toHaveURL(url => !url.hash);
       await expect.poll(() => scrolled(page), "the scroll place after Back over the link").toEqual(down);
+    });
+    test(`${name}: the scroll place after a reload of Practice, ${screen}`, async ({ playwright, launchOptions, baseURL }) => {
+      test.setTimeout(180_000);
+      test.skip(!!skip, skip);
+      const args = [...launchOptions.args ?? [], ...(touch ? TOUCH_SCREEN : [])];
+      const browser = await playwright.chromium.launch({ ...launchOptions, args });
+      try {
+        // No emulation: this browser's contexts take the describe's options too
+        const context = await browser.newContext({ baseURL, hasTouch: false, isMobile: false });
+        await answeredAndOff(context);
+        await answerPostHog(context);
+        const page = await context.newPage(), started = () =>
+          expect(page.locator("#page"), "the frame's code runs").toBeFocused({ timeout: 60_000 });
+        await page.goto(at("/practice"));
+        await started();
+        // A reload before the engine has started ends its load, and Practice then shows one line in place of its page
+        await expect(page.getByRole("button", { name: "Play as Random" })).toBeEnabled({ timeout: 60_000 });
+        await scrollTo(page, down);
+        await page.reload();
+        await started();
+        await expect.poll(() => scrolled(page), "the scroll place after the reload").toEqual(down);
+      } finally {
+        await browser.close();
+      }
     });
     for (const { place, path, shows, back, only, scrolls, open } of PLACES) {
       if (only && only !== name) continue;
