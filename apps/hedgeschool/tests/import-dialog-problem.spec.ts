@@ -42,8 +42,8 @@ const OF: Record<SiteName, Site> = {
   "Hedge School": {
     tag: "Position", start: "A10-D10,D10-E13* Q10-T10 r2 0/0 1", legal: "N11-Q10", illegal: "A10-D10",
     other: "A10-D10 Q10-T10 r1 0/0 0", unreached: "A1-B2,A10-D10 Q10-T10 b1 0/0 0",
-    unread: "Hedge School cannot read the position: a position has 5 fields, not 3 (position)",
-    unreadTag: "The engine refused the game: a position has 5 fields, not 3 (position)",
+    unread: "Hedge School cannot read the position: a position has 5 fields, not 3 (position).",
+    unreadTag: "The engine refused the game: a position has 5 fields, not 3 (position).",
   },
   Cyanotype: {
     tag: "Position", start: writePosition(middle.position), legal: moveText(middle.legal[0], null),

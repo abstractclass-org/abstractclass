@@ -3,8 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { komiLimit } from "./komi.ts";
-import { markFlattenings, markProblem, namedMove, openingOf, parseRecord, playerNames, RecordError, reservesProblem, startOf, takeRecord,
-         turnsOf, writeRecord } from "./record.ts";
+import { markFlattenings, markProblem, namedMove, openingOf, parseRecord, playerNames, RecordError, reservesProblem, startOf,
+         takeRecord, turnsOf, writeRecord } from "./record.ts";
 
 const refused = (text: string): [string, number] => {
   try { parseRecord(text); } catch (e) { assert.ok(e instanceof RecordError, String(e)); return [e.message, e.offset]; }

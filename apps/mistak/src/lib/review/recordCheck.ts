@@ -43,9 +43,9 @@ export const takQuery = (start: string | undefined, size: number, moves: string[
   ({ ...(start ? { position: start } : { size }), moves, ...(komi ? { komi } : {}) });
 
 /** An engine's refusal as a page shows it: the engine's words, then its other reasons, each a sentence (a position
- *  that the engine cannot hold has its first reason as its words). A refused move takes the words that the sites share
- *  (`refused`, by the move's place in the query's moves), with the engine's reason, which tells more than that the move
- *  is not legal. */
+ *  that the engine cannot hold has its first reason as its words). For a refused move, `refused` gives the words that
+ *  the sites share, from the move's place in the query's moves and the engine's reason. The engine gives other reasons
+ *  for a position only, never for a move, so nothing follows those words. */
 export function engineProblem(e: unknown, refused?: (i: number, why: string) => string): string {
   if (!(e instanceof EngineError)) return errorText(e);
   const move = refusedMove(e);
@@ -82,7 +82,8 @@ export async function recordChecked(rules: Rules, record: GameRecord, what: Unre
     const wrong = record.marked.findIndex((marked, i) => marked && !flattens[i]);
     if (wrong >= 0) return refusal(markProblem(record, wrong), "moves");
     return { problem: null, flattens, outcome: positions[positions.length - 1].outcome };
-  }, e => refusal(engineProblem(e, (i, why) => illegalMoveProblem(...namedMove(record, i), why)), refusedBox(e))).catch(failed);
+  }, e => refusal(engineProblem(e, (i, why) => illegalMoveProblem(...namedMove(record, i), why)),
+                  refusedBox(e))).catch(failed);
 }
 
 /** What is wrong with the main line of a link or of an analysis file by the engine's rules, or null

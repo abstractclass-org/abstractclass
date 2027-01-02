@@ -175,11 +175,11 @@ export function numbering(tags: Record<string, string>): (i: number) => { turn: 
   };
 }
 
-/** A move of a record for the words that the sites share (@abstractclass/record's check.ts, moveName's parameters): the
- *  noun, the move's place `i` from the record's first, the move as the record writes it, and its turn, which is PTN's
- *  number before it. */
-export const namedMove = (record: Pick<GameRecord, "tags" | "moves" | "marked">, i: number): Parameters<typeof moveName> =>
-  ["Move", i, record.moves[i] + (record.marked[i] ? "*" : ""), numbering(record.tags)(i).turn];
+/** The record's move at `i`, counted from its first, as the sites' shared words take a move (moveName in
+ *  @abstractclass/record's check.ts): the noun, the place, the move as the record writes it, and its turn. The turn is
+ *  the number that PTN writes before the move. */
+export const namedMove = (record: Pick<GameRecord, "tags" | "moves" | "marked">, i: number) =>
+  ["Move", i, record.moves[i] + (record.marked[i] ? "*" : ""), numbering(record.tags)(i).turn] as const;
 
 /** What is wrong with the record's mark `*` on its move at `i`, which flattens no wall. */
 export const markProblem = (record: Pick<GameRecord, "tags" | "moves" | "marked">, i: number): string =>

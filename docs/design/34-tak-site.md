@@ -1398,7 +1398,8 @@ This document is the plan. The engine's plan is in the engine repository's `game
     the board's size in a `Size` tag when the text names none. The record's reader then checks the tags as for a
     file, with the komi in the size's trained range. The shared paste writes a `Position` tag, which Mistak's reader
     refuses, so Mistak has its own. A position given apart, in the Import or the address, is read as the editor reads
-    its field (`givenStart`): a text that is no TPS gets the line that says what a TPS looks like.
+    its field (`givenStart`): a text that is no TPS gets the line that says what a TPS looks like. A comma with no
+    square beside it gets a line of its own: "a comma must have a square on each side. Write x for an empty square."
   - The shared `PositionCheckStatus` names Tak's places "squares". The page stands on the shared shell of the three
     editors (`packages/review/src/editor.svelte.ts`, design 29, item 11).
   - **The checks:** `src/lib/editor/position.test.ts` and `src/lib/game/paste.test.ts`. `mistak-editor.spec.ts`

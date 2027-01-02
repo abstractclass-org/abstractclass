@@ -18246,4 +18246,5 @@ abscls-mwz4j. The rules are in [design 21](../design/21-analysis.md), item 10.
   the readers put the player's own words in quotes.
 - **Two reasons for a position in TPS replace "nothing between two commas"** (abscls-79aje). That text did not read as
   the end of a sentence, and it was not true for a row with no squares or a comma at a row's end. Now: "a comma must
-  have a square on each side, and an empty square is x", and "one row has no squares".
+  have a square on each side. Write x for an empty square", and "one row has no squares". What to do is a sentence of
+  its own.
