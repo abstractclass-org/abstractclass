@@ -181,17 +181,23 @@ test("--staged checks the index, not the working tree, and says nothing when it 
   }
 });
 
-test("a wide comment is refused in the index and in a range, and a moved file's is not", () => {
+/** A new Git repository in a temporary folder: `git` runs Git in it, and `run` the check. */
+function repository() {
   const dir = mkdtempSync(join(tmpdir(), "doc-widths-"));
   const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir });
   const run = (args, env = {}) =>
     spawnSync(process.execPath, [fileURLToPath(new URL("./doc-widths.mjs", import.meta.url)), ...args],
       { cwd: dir, encoding: "utf8", env: { ...process.env, GITHUB_ACTIONS: "", ...env } });
+  git("init", "-q");
+  git("config", "core.hooksPath", "none"); // not the machine's own hooks
+  return { dir, git, run };
+}
+
+test("a wide comment is refused in the index and in a range, and a moved file's is not", () => {
+  const { dir, git, run } = repository();
   const wide = "// " + long(60) + "\n";
   const github = { GITHUB_ACTIONS: "true" };
   try {
-    git("init", "-q");
-    git("config", "core.hooksPath", "none"); // not the machine's own hooks
     git("config", "diff.renames", "false"); // the check asks for the moves itself
     writeFileSync(join(dir, "old.ts"), wide + "export const a = 1;\n");
     git("add", ".");
@@ -277,21 +283,15 @@ test("one old entry of another level does not set the log's level", () => {
 });
 
 test("the level counts in docs/decisions alone, in the index and in a range, on GitHub too", () => {
-  const dir = mkdtempSync(join(tmpdir(), "doc-widths-"));
-  const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir });
-  const run = (args, env = {}) =>
-    spawnSync(process.execPath, [fileURLToPath(new URL("./doc-widths.mjs", import.meta.url)), ...args],
-      { cwd: dir, encoding: "utf8", env: { ...process.env, GITHUB_ACTIONS: "", ...env } });
+  const { dir, git, run } = repository();
   const write = (...more) => {
     for (const path of ["docs/decisions/product.md", "docs/a.md", "games/a/docs/decisions/a.md"]) {
       writeFileSync(join(dir, path), [...LOG, ...more].join("\n") + "\n");
     }
     git("add", ".");
   };
-  const said = /^docs\/decisions\/product\.md:9: a heading of level 2, where the file's entries have level 3\. Write: ### Three \(2027-01-01\)$/m;
+  const said = /^docs\/decisions\/product\.md:9: a heading of level 2, where the file's entries have level 3 \(a part of an entry: a deeper level, and no date\)\. Write: ### Three \(2027-01-01\)$/m;
   try {
-    git("init", "-q");
-    git("config", "core.hooksPath", "none"); // not the machine's own hooks
     for (const path of ["docs/decisions", "games/a/docs/decisions"]) mkdirSync(join(dir, path), { recursive: true });
     write();
     git("commit", "-q", "-m", "old");
@@ -316,7 +316,8 @@ test("the level counts in docs/decisions alone, in the index and in a range, on 
     assert.match(run(["HEAD~2"]).stdout, /FAIL 3 added lines over 120 characters and 1 added headings of another level/);
 
     write("### Three (2027-01-01)");
-    assert.deepEqual([run(["--staged"]).status, run(["--staged"]).stdout], [0, ""]);
+    const mended = run(["--staged"]);
+    assert.deepEqual([mended.status, mended.stdout], [0, ""]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

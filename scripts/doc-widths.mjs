@@ -11,7 +11,9 @@
 // On GitHub, a range's comment lines are named and refuse nothing: the range is on dev already, and it can hold a
 // branch from before the rule of the comments. The hook and sites-checks refuse them before the push.
 // In a decision log (docs/decisions/*.md) it also refuses an added heading of another level than the log's entries,
-// with the line to write (offLevel()). This rule is for this repository's logs alone.
+// with the line to write (offLevel()). It refuses one on GitHub too, as it does a wide line of Markdown: the fault
+// stays in the log until a commit mends it, and nobody reads the lines of a run that passes. The mend is one line, and
+// a red run of Documents stops no merge.
 // scripts/owner-steps.mjs imports `prose` and `LINK_TARGET` from here. Import no file of the repository here:
 // scripts/pre-commit.test.sh copies this file alone. The planning repository's .githooks/pre-commit has Markdown's
 // rules of the widths in sh, for engines/: change it with them.
@@ -180,29 +182,24 @@ if (import.meta.main) {
       else named++;
     }
     for (const { line, level, own, write } of headed ? offLevel(text, added) : []) {
-      console.log(`${path}:${line}: a heading of level ${level}, where the file's entries have level ${own}. Write: ${write}`);
+      console.log(`${path}:${line}: a heading of level ${level}, where the file's entries have level ${own} `
+        + `(a part of an entry: a deeper level, and no date). Write: ${write}`);
       levels++;
     }
   }
   const range = staged ? "the staged changes" : `${from}..${to}`;
-  if (refused || levels) {
-    const faults = [];
-    const cures = [];
-    if (refused) {
-      faults.push(`${refused} added lines over ${WIDTH} characters`);
-      cures.push(`wrap the lines at ${WIDTH} characters`);
-    }
-    if (levels) {
-      faults.push(`${levels} added headings of another level than their log's entries`);
-      cures.push("write each heading as shown");
-    }
-    const cure = cures.join(" and ");
-    console.log(`doc-widths: FAIL ${faults.join(" and ")} in ${range}`);
+  const faults = [
+    refused && [`${refused} added lines over ${WIDTH} characters`, `wrap the lines at ${WIDTH} characters`],
+    levels && [`${levels} added headings of another level than their log's entries`, "write each heading as shown"],
+  ].filter(Boolean);
+  if (faults.length) {
+    const cure = faults.map(([, how]) => how).join(" and ");
+    console.log(`doc-widths: FAIL ${faults.map(([what]) => what).join(" and ")} in ${range}`);
     console.log(staged ? `doc-widths: no commit. ${cure[0].toUpperCase()}${cure.slice(1)}, stage them, then commit again.`
       : `doc-widths: ${cure}, and commit them.`);
   } else if (!staged) {
     if (named) console.log(`doc-widths: wrap the ${named} comment lines above in a next commit: they refuse nothing here`);
     console.log(`doc-widths: PASS ${count} added lines in ${files.size} files of Markdown and code in ${range}`);
   }
-  process.exit(refused || levels ? 1 : 0);
+  process.exit(faults.length ? 1 : 0);
 }

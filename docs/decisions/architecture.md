@@ -1631,6 +1631,9 @@ of `###`, two on 2026-12-29 and one on 2027-01-01. Later commits mended them.
 - **A part of an entry** may have a deeper heading, with no date in it. No log has one today. A heading above the
   entries' level is refused with a date or without, because it ends the entry before it. The log's title may change, and
   a log with no entry yet refuses nothing.
+- **It refuses on GitHub too,** where a comment's wide line is only named. The fault stays in the log until a commit
+  mends it, and nobody reads the lines of a run that passes. The mend is one line, and a red run of Documents stops no
+  merge. No branch on GitHub had such a heading when the rule came.
 - **What another level costs:** nothing stops. `rebase-dev` looks for an entry that is there twice, and for one with no
   text, in `###` headings alone, so it is silent about a `##` entry. `decision-log-merge` compares whole heading lines,
   so it joins an entry with `##` and its mended copy with `###` as two entries.
