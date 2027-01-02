@@ -13,7 +13,7 @@
 	// an address: the router's address of a page can still hold the game that the page took out of the address bar
 	// (takeHash.ts). It restores the place after afterNavigate, so the top set there stays only where no place is kept.
 	// The router takes no snapshot as a link to a place in the page leaves an entry, and Back over that link would bring
-	// an older one. So the frame keeps that place itself (`leftAt`).
+	// an older one. So the frame keeps that place itself, with the entry (`leave`).
 	//
 	// While the tab's memory holds the site's data (the browser refused its store, tabPage.svelte.ts), a load of the page
 	// mounts the page again here (pageMount), and a link that the router leaves to the browser goes through the router
@@ -38,20 +38,29 @@
 	onMount(keepEntries);
 
 	let area: HTMLElement;
-	/** The place at which a link to a place in the page (`#`) left each entry, by the browser's key of the entry. It is
-	 *  used in place of the router's snapshot, which is older. Any other way out of the entry removes it, as the router then
-	 *  takes its own. A browser with no Navigation API keeps none. */
-	const leftAt = new Map<string, number>();
-	const entry = () => window.navigation?.currentEntry?.key ?? '';
+	/** As a link to a place in the page (`#`) leaves an entry, the entry's own state (the Navigation API) takes the area's
+	 *  place, which a reload keeps. It is used in place of the router's snapshot, which is older. Any other way out of the
+	 *  entry removes it, and so does a page that goes or is hidden, as the router then takes its own. A browser with no
+	 *  Navigation API keeps none. The entry that such a link adds gets a copy of the state, so the state names its
+	 *  entry. */
+	type Left = { entry: string; top: number } | null | undefined;
+	const keep = (left: Left) => window.navigation?.updateCurrentEntry({ state: left ?? null });
 	onMount(() => {
-		const leave = (e: NavigateEvent) => {
-			if (e.hashChange && e.navigationType === 'push') leftAt.set(entry(), area.scrollTop);
-			else leftAt.delete(entry());
-		};
+		const leave = (e: NavigateEvent) =>
+			keep(e.hashChange && e.navigationType === 'push'
+				? { entry: window.navigation!.currentEntry!.id, top: area.scrollTop } : null);
+		const hide = () => { if (document.visibilityState === 'hidden') keep(null); };
 		window.navigation?.addEventListener('navigate', leave);
-		return () => window.navigation?.removeEventListener('navigate', leave);
+		document.addEventListener('visibilitychange', hide);
+		return () => {
+			window.navigation?.removeEventListener('navigate', leave);
+			document.removeEventListener('visibilitychange', hide);
+		};
 	});
-	const toPlace = (top = area.scrollTop) => { area.scrollTop = leftAt.get(entry()) ?? top; };
+	const toPlace = (top = area.scrollTop) => {
+		const entry = window.navigation?.currentEntry, left = entry?.getState() as Left;
+		area.scrollTop = left && left.entry === entry!.id ? left.top : top;
+	};
 	// `reset`: the router has no snapshot of the entry
 	snapshot({ id: 'scroll-place', capture: () => area.scrollTop, restore: toPlace, reset: toPlace });
 	// The earlier build's places had the pages' addresses as their keys, which could hold a game

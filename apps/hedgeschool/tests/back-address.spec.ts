@@ -17,7 +17,8 @@
 // Back also opens the page at its scroll place, and the tab's storage keeps no `#` part (abscls-jatcd). The frame
 // (packages/site/src/SiteFrame.svelte) once kept the place under the router's address, which still held the link's game.
 // With a mouse the frame's own area scrolls, and on a touch screen the window does. The router keeps no place of the area
-// as a link to a place in the page (`#`) leaves an entry, so the frame does: an older place must not come back.
+// as a link to a place in the page (`#`) leaves an entry, so the frame does: an older place must not come back, also
+// after a reload between the link and Back (abscls-fv2yf).
 //
 // A reload opens the page at its scroll place too (abscls-4ugt6). The router puts the window there before the page's
 // code draws the page, and Practice is lower until then. Playwright's touch screen cannot show this: its emulation ends
@@ -189,7 +190,9 @@ for (const touch of [false, true]) test.describe(() => {
   test.use({ viewport: { width: 1280, height: 400 }, hasTouch: touch, isMobile: touch });
   const top = [0, 0], down = touch ? [0, 120] : [120, 0], screen = touch ? "on a touch screen" : "with a mouse";
   for (const { name, at, skip } of SITES) {
-    test(`${name}: the scroll place after Back over a link to a place in the page, ${screen}`, async ({ page, context }) => {
+    // With a mouse alone: Playwright's touch screen ends at a reload, and the router keeps the window's place
+    for (const reload of touch ? [false] : [false, true]) test(`${name}: the scroll place after ${
+      reload ? "a reload and " : ""}Back over a link to a place in the page, ${screen}`, async ({ page, context }) => {
       test.setTimeout(180_000);
       test.skip(!!skip, skip);
       await answeredAndOff(context);
@@ -206,6 +209,10 @@ for (const touch of [false, true]) test.describe(() => {
       await page.locator('main a[href="#practice-games"]').first().dispatchEvent("click");
       await expect(page).toHaveURL(url => url.hash === "#practice-games");
       await expect.poll(() => scrolled(page), "the link's place").not.toEqual(down);
+      if (reload) {
+        await page.reload();
+        await started(page);
+      }
       await page.goBack();
       await expect(page).toHaveURL(url => !url.hash);
       await expect.poll(() => scrolled(page), "the scroll place after Back over the link").toEqual(down);
