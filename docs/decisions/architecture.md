@@ -1678,3 +1678,26 @@ abscls-g25jy. The jobs `test` and `test-windows` of `tests.yml` have a fourth pa
   So a run alone is expected to be about 19 minutes shorter, with `layout` as its longest part. Only when three runs
   start in the same minute does the last one end later, by about 6 minutes: seven of their 27 jobs wait.
 - **The limit stays at 90 minutes** until runs have shown the new parts' times.
+
+### The scroll place holds in four more cases (2027-01-02)
+
+abscls-fv2yf, after abscls-jatcd. Six small cases were open. Headless Chromium 153 showed each fault in 5 of 5 tries on
+a development server of Hedge School, with a mouse and by touch unless the list says otherwise. The cures are in
+`packages/site/src/SiteFrame.svelte`, so the three sites have them.
+
+- **A link to a place in the page, a reload, then Back,** with a mouse: the page opened at an older place, 60 pixels in
+  place of 700. The browser's own entry of the history (the Navigation API) now keeps the place, where a map in the
+  page's memory did. The entry loses it when the page is hidden or goes, as the router then takes a newer one.
+- **A jump between two games that the tab's memory holds:** the other game's place stayed. These entries share one
+  number of the router, which then does nothing. The frame brings the place from the browser's entry at `hashchange`.
+- **A reload at the end of a page below 640 pixels, with the consent notice open:** 2,444 pixels in place of 2,746. The
+  notice's room comes a frame after the page. A cut place now waits for that room, and a press, a touch or a scroll
+  ends the wait.
+- **A reload of Practice while its engine loads:** the top in place of 120 pixels. The reload stops the engine's load,
+  Practice shows one line, and the router then takes the places again. The page now keeps its height from `pagehide`.
+  WebKit stops a load before `pagehide` (`packages/site/src/leaving.ts`), so this cure should not reach Safari. No
+  case ran there.
+- **Left open: a `#` typed by hand, then a reload,** which opens the page at its top. The router gives a typed entry no
+  number, and drops what the browser's entry holds as it starts.
+- **Left open: the first two cases in a browser with no Navigation API.** They need a store of the frame's own.
+- **The checks:** cases of `tests/back-address.spec.ts`. Each failed on the earlier frame.
