@@ -46,17 +46,22 @@
   // the card no more than its share (CARD_SHARE), so the bar keeps its 6rem wherever the numbers fit. A text's widest
   // line alone takes more where it must (TEXT_BREAKS), as a larger text size in the browser can make it. The bar's
   // least is 1rem: at a text size of 20 pixels, a score of four digits leaves it 20.5 pixels in a window of 320.
-  // CARD_SHARE is a card's share without its padding: half of the row less 7rem (the bar and the two gaps), less
-  // 0.75rem.
+  // CARD_SHARE is a card's share without its padding: half of the row less half of the bar (3rem), a gap (0.5rem) and
+  // the padding (0.75rem).
+  // The row's gaps, a card's padding and the gaps beside a name do not grow over their pixels at the default text size:
+  // at a larger one, the names have that room. The bar's 6rem grows, as its percentages need it.
   // Mistak's app.css ([data-card-text]) takes the numbers of CARD_SHARE, stripRow and playerBox: change them together.
-  const CARD_SHARE = "@max-cards-bar/bar:max-w-[calc(50cqw-4.25rem)]";
-  export const stripRow = (gauge: boolean) => ["grid items-center gap-2",
+  const CARD_SHARE = "@max-cards-bar/bar:max-w-[calc(50cqw-3rem-min(1.25rem,20px))]";
+  export const stripRow = (gauge: boolean) => ["grid items-center gap-[min(0.5rem,8px)]",
     gauge ? "grid-cols-[auto_1fr_auto]"
       : "grid-cols-[auto_minmax(6rem,1fr)_auto] @max-cards-bar/bar:grid-cols-[auto_minmax(1rem,1fr)_auto]"];
-  export const playerBox = (p: Player) => ["flex flex-col leading-tight px-1.5 py-0.5 rounded min-w-0 max-w-64",
+  export const playerBox = (p: Player) => ["flex flex-col leading-tight px-[min(0.375rem,6px)] py-0.5 rounded min-w-0 max-w-64",
     p === 0 ? "items-start" : "items-end"];
-  export const playerName = (p: Player) => ["flex items-baseline gap-1.5 min-w-0 max-w-full", CARD_SHARE,
-    p === 1 && "flex-row-reverse"];
+  /** The name's line. It asks for no more than the card's share (CARD_SHARE), and it is as wide as the card
+   *  (min-w-full), which the numbers can make wider. A percentage counts as 0 in the width that the card takes from its
+   *  content, so the line does not widen the card. */
+  export const playerName = (p: Player) => ["flex items-baseline gap-[min(0.375rem,6px)] min-w-full max-w-full",
+    CARD_SHARE, p === 1 && "flex-row-reverse"];
   export const playerNumbers = (p: Player) => ["flex items-baseline gap-x-1 text-sm text-muted tabular-nums whitespace-nowrap",
     "@max-cards-bar/bar:flex-col @max-cards-gauge/gauge:flex-col",
     p === 1 && "text-right @max-cards-bar/bar:items-end @max-cards-gauge/gauge:items-end"];

@@ -152,9 +152,10 @@
    window of 320 pixels. The text breaks after its comma, and "0 capstones" is then its widest line. Where that line is
    wider than the card, the text takes the size of the side's name on the card (text-xs), so that it stays in the card.
    The width comes from PlayerCard.svelte's row (packages/review): the bar's 6rem and the two gaps (stripRow), each
-   card's padding on one side (playerBox), and the line twice (9.2ch in the row's font). Change them together. One size
+   card's padding on one side (playerBox), and the line twice (9.2ch in the row's font). The gaps and the padding do not
+   grow over their pixels at the default text size. Change them together. One size
    for a whole game: it does not follow the count. The line height, 1.25rem over the size as text-sm has it, keeps the
    lines as high as they are at text-sm, so the board keeps its place. */
-@container bar (width < calc(7.75rem + 18.5ch)) {
+@container bar (width < calc(6rem + min(1.75rem, 28px) + 18.5ch)) {
   [data-card-text] { font-size: 0.75rem; line-height: calc(1.25 / 0.75); }
 }

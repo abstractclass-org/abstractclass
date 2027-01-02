@@ -18293,10 +18293,19 @@ abscls-241j5.
   their cards: at 1,280 pixels and a text size of 24, a score of four digits ran under the bar.
 - **The change:** the body takes 0.9375rem (`site.css`), which is 15 pixels at the default size. At that size, each
   page of the three sites is the same picture to the pixel, at 320, 400 and 1,280 pixels, in the light and the dark
-  theme. The cards keep their height.
+  theme. The one exception is a long name that was cut: it can show more letters. The cards keep their height.
 - **The cards in a narrow row:** the rem alone did not hold Mistak's "0 capstones" at 320 pixels. Now a card's text
   takes the room of its widest line, and the bar is shorter, as it is for the numbers. The bar's least width is 1rem,
   for 2rem. At the default size no row reaches it.
+- **The names on the cards:** a name asks for no more than its card's share of the row, so the bar keeps its 6rem. The
+  numbers can make the card wider than the share, and the name then uses the card's whole width. The row's gaps, a
+  card's padding and the gaps beside a name stay at their pixels at the default size, and the names have that room. So
+  the short names ("You", "Red", "Blue", "White", "Black") are whole at 320 pixels and a text size of 20. A name with
+  its side beside it ("Bob", "Black") can still be cut in Mistak's review, and a long name at each width. At a text size
+  of 20, "Bob" is whole from 440 pixels with the bar. With the gauge, it is whole from 320 pixels in Segoe UI and from
+  340 in DejaVu Sans.
+- **Not chosen:** a share with 96 pixels for the bar, in place of 6rem. It gives the names more room, but at a text size
+  of 24 the bar of Mistak's review then has no room for its percentages, at 1,280 pixels too.
 - **Four smaller mends:** the tools under the steps take a second line where they are wider than the bar (Openings
   scrolled sideways at 1,280 pixels). The hints of the Review tab are never wider than their card, and the address in
   the font's notice breaks (both scrolled sideways at 320 pixels). The site's name in the header has a greatest size in
@@ -18310,4 +18319,4 @@ abscls-241j5.
   same limit under 360 pixels.
 - **A text size in a test:** `html { font-size: 20px }` is not the browser's setting. A media query in rem does not read
   it. Chromium's switch `--blink-settings=defaultFontSize=20` gives what the setting gives.
-- **Test:** `text-size.spec.ts`, the cards at a text size of 20 pixels on each site.
+- **Test:** `text-size.spec.ts`, the cards and the short names on them at a text size of 20 pixels on each site.
