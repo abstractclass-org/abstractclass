@@ -49,39 +49,50 @@ async function pasteInClicked(page: Page, url: string, text: string) {
 const selectedText = (page: Page) => page.locator("#position-text").evaluate((field: HTMLInputElement) =>
   field.value.slice(field.selectionStart!, field.selectionEnd!));
 
-test.describe("Hedge School", () => {
-  const KEY = "hedge-school:editor"; // the page's key of the position being made
-  const TYPED = "A10-D10,D10-E12 Q10-T10 r2 0/0 1", KEPT = "A10-D10,D10-D13 Q10-T10 r2 0/0 1";
+/** The cases of Hedge School's editor and of Mistak's: a position and a text that is no position, each typed before the
+ *  page's code runs over the position `kept` at the browser's `key`, and a position pasted. `label`: the field's.
+ *  `problem`: why the text does not read. */
+function earlyCases({ url, label, key, typed, kept, problem }:
+  { url: () => string; label: string; key: string; typed: string; kept: string; problem: RegExp }) {
+  const field = (page: Page) => page.getByLabel(label);
+  const alert = (page: Page) => page.locator("main").getByRole("alert");
 
   for (const { text, keeps, reason } of [
-    { text: TYPED, keeps: TYPED, reason: 0 },
-    { text: "not a position", keeps: KEPT, reason: 1 },
+    { text: typed, keeps: typed, reason: 0 },
+    { text: "not a position", keeps: kept, reason: 1 },
   ]) test(`the editor reads "${text}", typed before its code ran, over the position that the browser kept`, async ({ page }) => {
-    await page.addInitScript(([key, kept]) => localStorage.setItem(key, kept), [KEY, KEPT]);
-    const release = await openHeld(page, "/editor");
-    await positionField(page).fill(text);
-    await positionField(page).press("Enter");
+    await page.addInitScript(([key, kept]) => localStorage.setItem(key, kept), [key, kept]);
+    const release = await openHeld(page, url());
+    await field(page).fill(text);
+    await field(page).press("Enter");
     release();
-    // The engine has read the board's position by then: its arrival leaves the field as it is
-    const status = page.getByRole("status").filter({ hasText: "position" }), problem = page.locator("main").getByRole("alert");
+    // The engine has read the board's position by then: its arrival leaves the field as it is. Beside a reason, its
+    // line goes at its answer, and nothing stands there for the board's position
+    const status = page.getByRole("status").filter({ hasText: "position" });
     if (reason) {
-      await expect(problem).toHaveText(/: a position has five fields/, { timeout: 120_000 });
+      await expect(alert(page)).toHaveText(problem, { timeout: 120_000 });
       await expect(status).toHaveCount(0, { timeout: 120_000 });
     } else await expect(status).toHaveText("A game can reach this position.", { timeout: 120_000 });
-    await expect(positionField(page)).toHaveValue(text);
+    await expect(field(page)).toHaveValue(text);
     expect(await selectedText(page), "the text selected after the typing").toBe("");
-    await expect(problem).toHaveCount(reason);
-    expect(await page.evaluate(k => localStorage.getItem(k), KEY)).toBe(keeps);
+    await expect(alert(page)).toHaveCount(reason);
+    expect(await page.evaluate(k => localStorage.getItem(k), key)).toBe(keeps);
   });
 
   test("a position pasted in the field that was clicked before its code ran takes it alone", async ({ page }) => {
-    await pasteInClicked(page, "/editor", TYPED);
-    await expect(positionField(page), "the pasted text alone").toHaveValue(TYPED);
+    await pasteInClicked(page, url(), typed);
+    await expect(field(page), "the pasted text alone").toHaveValue(typed);
     await page.keyboard.press("Enter");
-    await expect.poll(() => page.evaluate(k => localStorage.getItem(k), KEY)).toBe(TYPED);
-    await expect(page.locator("main").getByRole("alert")).toHaveCount(0);
+    await expect.poll(() => page.evaluate(k => localStorage.getItem(k), key)).toBe(typed);
+    await expect(alert(page)).toHaveCount(0);
     expect(await selectedText(page), "the text selected after Enter").toBe("");
   });
+}
+
+test.describe("Hedge School", () => {
+  earlyCases({ url: () => "/editor", label: "Position, in the notation", key: "hedge-school:editor",
+               typed: "A10-D10,D10-E12 Q10-T10 r2 0/0 1", kept: "A10-D10,D10-D13 Q10-T10 r2 0/0 1",
+               problem: /: a position has five fields/ });
 });
 
 test.describe("Cyanotype", () => {
@@ -140,38 +151,6 @@ test.describe("Cyanotype", () => {
 test.describe("Mistak", () => {
   test.skip(!MISTAK, NO_MISTAK);
   // Two made-up positions after White's first ply, which places a flat of Black's: on a5, and on e1
-  const TYPED = "2,x4/x5/x5/x5/x5 2 1", KEPT = "x5/x5/x5/x5/x4,2 2 1";
-  const field = (page: Page) => page.getByLabel("Position, in TPS");
-  const status = (page: Page) => page.getByRole("status").filter({ hasText: "position" });
-
-  for (const { text, shows, keeps, reason } of [
-    { text: TYPED, shows: TYPED, keeps: TYPED, reason: 0 },
-    { text: "not a position", shows: "not a position", keeps: KEPT, reason: 1 },
-  ]) test(`the editor reads "${text}", typed before its code ran, over the position that the browser kept`, async ({ page }) => {
-    await page.addInitScript(([key, kept]) => localStorage.setItem(key, kept), [MISTAK_EDITOR_KEY, KEPT]);
-    const release = await openHeld(page, atMistak("/editor"));
-    await field(page).fill(text);
-    await field(page).press("Enter");
-    release();
-    // The engine has read the board's position by then: its arrival leaves the field as it is. Beside a reason, its
-    // line goes at its answer, and nothing stands there for the board's position
-    const problem = page.locator("main").getByRole("alert");
-    if (reason) {
-      await expect(problem).toBeVisible({ timeout: 120_000 });
-      await expect(status(page)).toHaveCount(0, { timeout: 120_000 });
-    } else await expect(status(page)).toHaveText("A game can reach this position.", { timeout: 120_000 });
-    await expect(field(page)).toHaveValue(shows);
-    expect(await selectedText(page), "the text selected after the typing").toBe("");
-    await expect(problem).toHaveCount(reason);
-    expect(await page.evaluate(k => localStorage.getItem(k), MISTAK_EDITOR_KEY)).toBe(keeps);
-  });
-
-  test("a position pasted in the field that was clicked before its code ran takes it alone", async ({ page }) => {
-    await pasteInClicked(page, atMistak("/editor"), TYPED);
-    await expect(field(page), "the pasted text alone").toHaveValue(TYPED);
-    await page.keyboard.press("Enter");
-    await expect.poll(() => page.evaluate(k => localStorage.getItem(k), MISTAK_EDITOR_KEY)).toBe(TYPED);
-    await expect(page.locator("main").getByRole("alert")).toHaveCount(0);
-    expect(await selectedText(page), "the text selected after Enter").toBe("");
-  });
+  earlyCases({ url: () => atMistak("/editor"), label: "Position, in TPS", key: MISTAK_EDITOR_KEY,
+               typed: "2,x4/x5/x5/x5/x5 2 1", kept: "x5/x5/x5/x5/x4,2 2 1", problem: /: a position must look like / });
 });

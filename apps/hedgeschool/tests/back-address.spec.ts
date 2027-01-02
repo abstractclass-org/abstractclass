@@ -22,7 +22,8 @@
 // A reload opens the page at its scroll place too (abscls-4ugt6). The router puts the window there before the page's
 // code draws the page, and Practice is lower until then. Playwright's touch screen cannot show this: its emulation ends
 // after `beforeunload`, before the page is hidden, so the frame then takes the form for a mouse, and the router keeps 0
-// for the window. The reload's touch case starts a browser whose own settings give the touch screen.
+// for the window. The reload's touch cases start a browser whose own settings give the touch screen. A player can
+// scroll before the page's code draws the page, and then stays there.
 //
 // Cyanotype's cases run when CYANOTYPE_BASE_URL gives its preview, and Mistak's when MISTAK_BASE_URL gives its. The
 // builds have a PostHog key, as check:all's have. Run, with BASE_URL (and CYANOTYPE_BASE_URL, MISTAK_BASE_URL):
@@ -34,7 +35,7 @@ import { STANDARD_START as CYANOTYPE_START } from "../../cyanotype/src/lib/game/
 import { testRecord } from "./cyanotype-review.ts";
 import { answeredAndOff } from "./keep-before.ts";
 import { answerPostHog, keepBeacons, lookLikeAVisitor, withBeacons } from "./posthog.ts";
-import { SITES } from "./three-sites.ts";
+import { PAGE_NODES, SITES } from "./three-sites.ts";
 
 lookLikeAVisitor();
 
@@ -158,6 +159,9 @@ for (const { name, at, skip } of SITES) {
   }
 }
 
+/** Waits until the frame's code runs. */
+const started = (page: Page) =>
+  expect(page.locator("#page"), "the frame's code runs").toBeFocused({ timeout: 60_000 });
 /** The scroll of the frame's own area and of the window. */
 const scrolled = (page: Page) => page.evaluate(() => [document.getElementById("page")!.scrollTop, window.scrollY]);
 /** Scrolls the area and the window to `place`, once the page is long enough. */
@@ -168,6 +172,15 @@ const scrollTo = (page: Page, place: number[]) => expect.poll(async () => {
 /** Chromium's switches for a screen with touch and no mouse, until the page is gone: a coarse pointer, and no hover. */
 const TOUCH_SCREEN = ["--touch-events=enabled",
   "--blink-settings=primaryPointerType=2,availablePointerTypes=2,primaryHoverType=1,availableHoverTypes=1"];
+/** A finger that moves 200 pixels down the window, which scrolls the page up. */
+async function swipeDown(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x: 200, y }] });
+  await touch("touchStart", 100);
+  for (let y = 120; y <= 300; y += 20) await touch("touchMove", y);
+  await touch("touchEnd");
+}
 /** Opens About by the header's link. The event alone, as a click would first scroll the link into view. */
 const openAbout = (page: Page) =>
   page.getByRole("banner").getByRole("link", { name: "About", exact: true }).dispatchEvent("click");
@@ -182,7 +195,7 @@ for (const touch of [false, true]) test.describe(() => {
       await answeredAndOff(context);
       await answerPostHog(context);
       await page.goto(at("/privacy"));
-      await expect(page.locator("#page"), "the frame's code runs").toBeFocused({ timeout: 60_000 });
+      await started(page);
       const older = down.map(y => y / 2); // a place that the router keeps for the entry
       await scrollTo(page, older);
       await openAbout(page);
@@ -197,29 +210,52 @@ for (const touch of [false, true]) test.describe(() => {
       await expect(page).toHaveURL(url => !url.hash);
       await expect.poll(() => scrolled(page), "the scroll place after Back over the link").toEqual(down);
     });
-    test(`${name}: the scroll place after a reload of Practice, ${screen}`, async ({ playwright, launchOptions, baseURL }) => {
-      test.setTimeout(180_000);
-      test.skip(!!skip, skip);
-      const args = [...launchOptions.args ?? [], ...(touch ? TOUCH_SCREEN : [])];
-      const browser = await playwright.chromium.launch({ ...launchOptions, args });
-      try {
-        // No emulation: this browser's contexts take the describe's options too
-        const context = await browser.newContext({ baseURL, hasTouch: false, isMobile: false });
-        await answeredAndOff(context);
-        await answerPostHog(context);
-        const page = await context.newPage(), started = () =>
-          expect(page.locator("#page"), "the frame's code runs").toBeFocused({ timeout: 60_000 });
-        await page.goto(at("/practice"));
-        await started();
-        // A reload before the engine has started ends its load, and Practice then shows one line in place of its page
-        await expect(page.getByRole("button", { name: "Play as Random" })).toBeEnabled({ timeout: 60_000 });
-        await scrollTo(page, down);
-        await page.reload();
-        await started();
-        await expect.poll(() => scrolled(page), "the scroll place after the reload").toEqual(down);
-      } finally {
-        await browser.close();
-      }
+    const reloads = (title: string, run: (page: Page) => Promise<void>) =>
+      test(`${name}: ${title}, ${screen}`, async ({ playwright, launchOptions, baseURL }) => {
+        test.setTimeout(180_000);
+        test.skip(!!skip, skip);
+        const args = [...launchOptions.args ?? [], ...(touch ? TOUCH_SCREEN : [])];
+        const browser = await playwright.chromium.launch({ ...launchOptions, args });
+        try {
+          // No emulation: this browser's contexts take the describe's options too
+          const context = await browser.newContext({ baseURL, hasTouch: false, isMobile: false });
+          await answeredAndOff(context);
+          await answerPostHog(context);
+          const page = await context.newPage();
+          await page.goto(at("/practice"));
+          await started(page);
+          // A reload before the engine has started ends its load, and Practice then shows one line in place of its page
+          await expect(page.getByRole("button", { name: "Play as Random" })).toBeEnabled({ timeout: 60_000 });
+          await scrollTo(page, down);
+          await run(page);
+        } finally {
+          await browser.close();
+        }
+      });
+    reloads("the scroll place after a reload of Practice", async page => {
+      await page.reload();
+      await started(page);
+      await expect.poll(() => scrolled(page), "the scroll place after the reload").toEqual(down);
+    });
+    if (touch) reloads("a player who scrolls while a reload of Practice loads stays there", async page => {
+      // The prerendered page gets a height that a finger can scroll, and that still cuts the place
+      await page.addInitScript(() => {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync("#page { min-height: 420px }");
+        document.adoptedStyleSheets = [sheet];
+      });
+      const nodes = Promise.withResolvers<void>();
+      await page.route(PAGE_NODES, async route => { await nodes.promise; await route.continue(); });
+      await page.reload({ waitUntil: "commit" });
+      const place = () => page.evaluate(() => window.scrollY); // the page's area is not there yet at first
+      await expect.poll(place, "the router's place, cut").toBeGreaterThan(0);
+      expect(await place(), "the router's place, cut").toBeLessThan(down[1]);
+      await swipeDown(page);
+      await expect.poll(() => scrolled(page), "the finger's place").toEqual(top);
+      nodes.resolve();
+      await started(page);
+      await expect(page.getByRole("button", { name: "Play as Random" })).toBeVisible({ timeout: 60_000 });
+      expect(await scrolled(page), "the scroll place once the code has drawn the page").toEqual(top);
     });
     for (const { place, path, shows, back, only, scrolls, open } of PLACES) {
       if (only && only !== name) continue;

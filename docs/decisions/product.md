@@ -18271,7 +18271,13 @@ abscls-ky9wn, abscls-4ugt6 and abscls-ihfzi. The rules are in [design 21](../des
 - **Not cured:** a reload while Practice's engine still loads stops that load. The page then shows "The engine did not
   start" as it goes, and the router keeps the place of that short page, 0. Below 640 pixels, the room for the consent
   banner comes one frame after the drawing, so a place in that room, at the page's end, is cut by it.
-- **A score of 10^21 or more** was written "1e+21", which the editor could not read again. Hedge School's box now stops
-  at 2^53 - 1, as its engine gives no limit, and Cyanotype's at 999,999,999, the greatest that its engine reads. A
-  number over the limit becomes the limit, as one under 0 becomes 0. Mistak's editor already took safe whole numbers
-  alone.
+- **A score of 10^21 or more** was written "1e+21", which the editor could not read again. Hedge School's editor now
+  stops at 2^53 - 1, as its engine gives no limit: in its box, and in a position that is pasted or linked. Cyanotype's
+  box stops at 999,999,999, the greatest that its engine reads. A number over the limit becomes the limit, as one under
+  0 becomes 0. Mistak's editor already took safe whole numbers alone.
+- **Two scores still do not read again:** one under 0.000001 in Hedge School's editor, which writes 0.0000001 as "1e-7",
+  and one of 22 digits or more in a position that is pasted or linked in Cyanotype's.
+- **A link on a slow connection** shows the standard start until the page's code runs. In one load of each built site at
+  1.5 Mbit/s, with 0.56 seconds for each request and a processor 4 times slower, Hedge School showed it for about 4
+  seconds. Mistak's editor showed its empty board for 3.7 seconds, and Cyanotype's an empty place for the board for 3.6
+  seconds. With no such limits, Hedge School showed it for 0.06 seconds.

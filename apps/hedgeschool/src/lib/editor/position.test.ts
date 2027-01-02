@@ -114,3 +114,9 @@ test("a score typed stays from 0 to 2^53 - 1, and the position reads back", () =
     assert.deepEqual(readPosition(writePosition(p)).scores, [0, held]);
   }
 });
+
+test("a score pasted or linked over 2^53 - 1 becomes that limit, and the position reads back", () => {
+  const p = readPosition(`A10-D10 Q10-T10 b1 1${"0".repeat(21)}/4.5 0`); // 10^21
+  assert.deepEqual(p.scores, [Number.MAX_SAFE_INTEGER, 4.5]);
+  assert.deepEqual(readPosition(writePosition(p)).scores, p.scores);
+});

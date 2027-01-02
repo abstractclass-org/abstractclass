@@ -21,11 +21,15 @@ export const placeable = (ax: number, ay: number, bx: number, by: number) =>
 /** A number as the notation writes a score: exact to the rules' rounding, with no trailing zeros. */
 const scoreText = (s: number) => String(Math.round(s * 1e9) / 1e9);
 
-/** The position with a player's score set: 0 or more, and at most 2^53 - 1. The engine reads a score as a double and
- *  gives no limit of its own. From 10^21 on, `scoreText` would write an exponent, which the notation does not have. */
+/** A score that the editor takes, typed or read: 0 or more, and at most 2^53 - 1. The engine reads a score as a double
+ *  and gives no limit of its own. From 10^21 on, `scoreText` would write an exponent, which the notation does not
+ *  have. */
+const inLimits = (score: number) => Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, score || 0));
+
+/** The position with a player's score set. */
 export function withScore(p: EditorPosition, player: Player, score: number): EditorPosition {
   const scores: [number, number] = [...p.scores];
-  scores[player] = Math.max(0, Math.min(Number.MAX_SAFE_INTEGER, score || 0));
+  scores[player] = inLimits(score);
   return { ...p, scores };
 }
 
@@ -56,7 +60,8 @@ export function readPosition(text: string): EditorPosition {
   if (!s) throw new Error(refusedWord(scores, "not two scores"));
   const n = Number(count);
   if (!/^\d+$/.test(count) || n > LAST_COUNT) throw new Error(refusedWord(count, `not an edge count from 0 to ${LAST_COUNT}`));
-  return { edges: [...edges(blue, 0), ...edges(red, 1)], count: n, scores: [Number(s[1]), Number(s[2])] };
+  return { edges: [...edges(blue, 0), ...edges(red, 1)], count: n,
+           scores: [inLimits(Number(s[1])), inLimits(Number(s[2]))] };
 }
 
 /** The board of a position as it is made, without the engine: the edges and their marks, with no regions. The edge count
