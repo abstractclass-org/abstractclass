@@ -71,7 +71,8 @@
       <p class="text-xs text-muted">More visits play stronger, and take longer. We have not yet measured how strong
         each setting plays.</p>
       <input type="range" min="0" max={VISIT_STOPS.length - 1} step="1" value={visitsStop(choices.bot.visits)}
-             aria-label="Visits for each move" aria-valuetext="{choices.bot.visits.toLocaleString("en")} {choices.bot.visits === 1 ? "visit" : "visits"}"
+             aria-label="Visits for each move"
+             aria-valuetext="{choices.bot.visits.toLocaleString("en")} {choices.bot.visits === 1 ? "visit" : "visits"}"
              class="w-full mt-1 accent-(--accent)"
              oninput={e => { visitsTyped = null; choices.bot.visits = VISIT_STOPS[e.currentTarget.valueAsNumber]; }} />
       <div class="flex justify-between text-xs text-muted tabular-nums"><span>1</span><span>{MAX_VISITS.toLocaleString("en")}</span></div>

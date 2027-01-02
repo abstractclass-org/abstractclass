@@ -418,7 +418,7 @@ jobs:
   # builds.
   #
   # The limit of 75: in the 8 newest full green runs of dev, all of 2026-12-27, the jobs took 44 to 59 minutes ("other",
-  # the longest part), 43 to 45 ("layout") and 27 to 40 ("long"), with about 2 of them for the steps beside the tests.
+  # the longest part), 43 to 45 ("layout") and 27 to 39 ("long"), with about 2 of them for the steps beside the tests.
   # The largest rerun (MAX_RERUN in scripts/fault-rerun.mjs) adds up to about 9: about 68 for "other".
   test-windows:
     name: test-windows (${{ matrix.part }})

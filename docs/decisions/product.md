@@ -18333,7 +18333,8 @@ abscls-98pqu. The rule is in [design 34](../design/34-tak-site.md), at the Impor
 - **The place read as the place of the advice:** "a comma must have a square on each side. Write x for an empty square
   (line 1, column 1)." Now: "a comma must have a square on each side (line 1, column 1). Write x for an empty square."
   The words are the same. The line shows on Mistak for a pasted record (the Import, the Review tab) and in Practice.
-- **The error carries its last sentence apart** (`RecordError`'s `todo`), and `pastedError` puts the place before it. It
-  does not look for a full stop, because a message quotes the player's text, which can hold one.
+- **The error keeps the problem and what to do apart** (`RecordError`'s `problem` and `whatToDo`) and puts its message
+  together from them. `pastedError` puts the place between the two. Nothing looks for a full stop, because a message
+  quotes the player's text, which can hold one.
 - **No other message of the three sites' readers has a second sentence,** so no other line changes. Where the message
   shows without a place, such as in the board editor or for a link, it stays as it was.

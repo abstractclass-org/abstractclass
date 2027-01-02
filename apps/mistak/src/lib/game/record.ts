@@ -9,7 +9,7 @@ import * as shared from "@abstractclass/record/record.ts";
 import { moveName } from "@abstractclass/record/check.ts";
 import { komiLimit, LEARNED_SIZES, TRAINED_SIZES } from "./komi.ts";
 import { readMove } from "./notation.ts";
-import { emptyBoard, readPosition, setUpStart, WRITE_X, writePosition } from "./tps.ts";
+import { BARE_COMMA, emptyBoard, readPosition, setUpStart, writePosition } from "./tps.ts";
 export { RecordError } from "@abstractclass/record/record.ts";
 
 /** A game record of Tak: `marked` gives, by move, whether the record marks it as a flattening (`*`). The `result` is
@@ -68,8 +68,10 @@ function tagsProblem(tags: Record<string, string>, trained: boolean): ReturnType
   let side = Number(size);
   if (tps !== null) {
     const position = readPosition(tps);
-    if (typeof position === "string")
-      return { tag: "TPS", problem: `${named("TPS")}: ${position}`, todo: position.endsWith(WRITE_X) ? WRITE_X : "" };
+    if (typeof position === "string") {
+      const [problem, whatToDo] = position === BARE_COMMA.join(". ") ? BARE_COMMA : [position];
+      return { tag: "TPS", problem: `${named("TPS")}: ${problem}`, whatToDo };
+    }
     if (size !== null && side !== position.size)
       return { tag: "Size", problem: `${named("Size")} is not the size of the TPS tag's board (${position.size})` };
     side = position.size;
@@ -137,7 +139,7 @@ function read(text: string, how: shared.Notation<boolean>): GameRecord {
     return shared.readRecord(text, how);
   } catch (e) {
     if (!(e instanceof shared.RecordError)) throw e;
-    throw new shared.RecordError(e.message.replace(LONG_NUMBER, "$1…"), e.offset, e.todo);
+    throw new shared.RecordError(e.problem.replace(LONG_NUMBER, "$1…"), e.offset, e.whatToDo);
   }
 }
 

@@ -63,6 +63,10 @@ test("a comma with no square beside it in the TPS tag: its place, then what to d
   for (const [before, place] of [["", "line 1, column 1"], ['[Site "a. B"]\n', "line 2, column 1"]])
     assert.throws(() => readPasted(`${before}[TPS "x5/x5/1,,x3/x5/x5 1 1"]\n\na1`, null, 5),
                   { message: `${fault} (${place}). Write x for an empty square.` });
+  // The quoted tag's long number gets shorter (LONG_NUMBER in record.ts), and the place and what to do stay
+  const long = fault.replace("1,,", "1212121212…,,");
+  assert.throws(() => readPasted(`[TPS "x5/x5/${"12".repeat(15)},,x3/x5/x5 1 1"]\n\na1`, null, 5),
+                { message: `${long} (line 1, column 1). Write x for an empty square.` });
   // A position given apart has no place
   assert.throws(() => givenStart("x5/x5/1,,x3/x5/x5 1 1"),
                 { message: "a comma must have a square on each side. Write x for an empty square" });
