@@ -30,7 +30,7 @@ test.use({
 });
 
 /** The windows' widths. Each case has the least of them from which its numbers fit, or its names are whole. */
-const WIDTHS = [320, 340, 360, 400, 440, 1280];
+const WIDTHS = [320, 340, 360, 400, 440, 480, 1280];
 
 // Each site's narrowest window: at 320 pixels, two scores of four digits leave the bar no room in DejaVu Sans
 const HEDGEFUND = "tests/fixtures/hedgefund-review.json";
@@ -85,7 +85,10 @@ const hedgeSchoolMoves = () => parseRecord(JSON.parse(readFileSync(HEDGEFUND, "u
 // A short name is whole where the card is wide enough for it. The numbers can make the card wider than the share of the
 // row that a name may ask for (PlayerCard.svelte), and the name then has that room too. A long name may be cut. Each
 // name has the least window width where it has to be whole. Beside "White" or "Black", a name has less room, and in
-// Linux's font, DejaVu Sans, less again.
+// Linux's font, DejaVu Sans, less again. Each of these is the first of WIDTHS where the name fits. With the gauge at
+// 340 pixels the room is tight: "Alice" has 1.5 pixels to spare in Segoe UI, and "Bob" 0.5 in DejaVu Sans. Both were
+// whole there before the body's text grew. So a case that fails there after a change of one pixel is right: the name is
+// then cut.
 const LINUX_FONT = Boolean(process.env.HS_TEST_FONTS) || process.platform === "linux";
 async function mistakReview(page: Page, win: "bar" | "gauge") {
   await keepAll(page, { [MISTAK_DISPLAY_KEY]: { win } });
@@ -93,7 +96,7 @@ async function mistakReview(page: Page, win: "bar" | "gauge") {
   await page.keyboard.press("End");
 }
 const hedgeSchool = () => test.info().project.use.baseURL!;
-for (const [where, noSite, open, short] of [
+for (const [where, noSite, open, least] of [
   ["Hedge School's Analysis board", "", (page: Page) => page.goto("/analysis"), { Blue: 320, Red: 320 }],
   ["Hedge School's Openings", "", (page: Page) => page.goto("/openings"), { Blue: 320, Red: 320 }],
   ["Hedge School's Practice", "", (page: Page) => practiceOn(page, hedgeSchool(), PRACTICE_GAME_KEY, hedgeSchoolMoves()),
@@ -105,7 +108,7 @@ for (const [where, noSite, open, short] of [
   ["Mistak's Analysis board", MISTAK ? "" : NO_MISTAK, (page: Page) => page.goto(atMistak("/analysis")), { White: 320, Black: 320 }],
   ["Mistak's Practice", MISTAK ? "" : NO_MISTAK, practiceGameOn, { You: 320 }],
   ["Mistak's review with the bar", MISTAK ? "" : NO_MISTAK, (page: Page) => mistakReview(page, "bar"),
-    LINUX_FONT ? { Alice: 1280, Bob: 440 } : { Alice: 440, Bob: 440 }],
+    LINUX_FONT ? { Alice: 480, Bob: 440 } : { Alice: 440, Bob: 440 }],
   ["Mistak's review with the gauge", MISTAK ? "" : NO_MISTAK, (page: Page) => mistakReview(page, "gauge"),
     LINUX_FONT ? { Alice: 400, Bob: 340 } : { Alice: 340, Bob: 320 }],
 ] as [string, string, (page: Page) => Promise<unknown>, Record<string, number>][]) test(`the short names are whole at a text size of ${SIZE} pixels in ${where}`, async ({ page }) => {
@@ -113,9 +116,9 @@ for (const [where, noSite, open, short] of [
   await open(page);
   await expect(page.locator("[data-player-card]").filter({ visible: true })).toHaveCount(2, { timeout: 60_000 });
   const found: string[] = [];
-  for (const width of WIDTHS.filter(width => Object.values(short).some(from => from <= width))) {
+  for (const width of WIDTHS.filter(width => Object.values(least).some(from => from <= width))) {
     await page.setViewportSize({ width, height: 900 });
-    const names = Object.keys(short).filter(name => short[name] <= width);
+    const names = Object.keys(least).filter(name => least[name] <= width);
     const { seen, cut } = await cutNames(page, names);
     expect(seen, `the short names at ${width} px`).toBe(names.length);
     found.push(...cut.map(name => `${width} px: ${name}`));

@@ -39,7 +39,7 @@ import { expect, test, type Locator, type Page } from "./page-log.ts";
 import { readFileSync } from "node:fs";
 import { ONE_COLUMN } from "../../../packages/review/src/oneColumn.ts";
 import { keepAll, keepBefore } from "./keep-before.ts";
-import { expectNumbersInCards } from "./card-numbers.ts";
+import { expectNumbersInCards, readCards } from "./card-numbers.ts";
 import { EARLIER_REVIEWED, earlierReview, loadReviewFile, openReviewFile, type ReviewFileInput } from "./review-file.ts";
 import { BAD_TRY, FIRST_EDGE_RIGHT, GOOD_TRY, TRIES, card, cardIs, learnFile, openLearn, playEdges } from "./learn-review.ts";
 import * as cyanotypeLearn from "./cyanotype-learn-review.ts";
@@ -657,6 +657,10 @@ test("the reserve stays in its card on Mistak's review at 320 pixels", async ({ 
     }
   }
   expect([...heights], "the text's height, the same at each width").toHaveLength(1);
+  // At 326 pixels the widest line just fits, in both fonts: it reaches into its card's padding and takes no room from
+  // the bar (TEXT_BREAKS)
+  await page.setViewportSize({ width: 326, height: 800 });
+  expect((await readCards(page)).bar, "the bar's width at 326 px").toBeGreaterThanOrEqual(95.9);
   await expectNoMistakSearch(page);
 });
 // The reserve's grey bar in the cards' skeleton (PlayerCardSkeleton.svelte), which takes the same rule by the card's

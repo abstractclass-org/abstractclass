@@ -168,7 +168,8 @@ Lichess sizes its Analysis board from the window, and keeps the board whole in v
      The numbers never pass their tag. In the narrowest rows with the bar, a number can be wider than the tag's share of
      the row beside a bar of 6rem. The tag then takes the width of its number, and the bar gets shorter. In a window of
      320 pixels with a score of four digits, the bar is 77.5 pixels long in Segoe UI and 48.2 in DejaVu Sans. A long
-     name or Tak's reserve does not shorten the bar.
+     name does not shorten the bar. Tak's reserve shortens it only where its widest line is wider than the tag's share,
+     as with a larger text size in the browser.
      The page's styles give the row its room, from the window's size alone (`--strip`): three lines where the board,
      with a row of two lines, is as wide as the narrow form's width or less, else two. The board takes the rest of the
      height. So the board has its size in the first frame of the skeleton and of the review. The page does not size the

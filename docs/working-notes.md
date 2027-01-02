@@ -281,8 +281,8 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   `HS_TEST_FONTS` to the folder of the first step instead: `apps/hedgeschool/tests/page-log.ts` then loads the two
   fonts in each page of a case's own context. Without the variable, `npm run test:layout` and `scripts/site-suite` use
   this machine's fonts.
-- **A larger text size in a test:** start Chromium with `--blink-settings=defaultFontSize=20` (Chrome's setting
-  "Large"; 24 is "Very large"). `apps/hedgeschool/tests/text-size.spec.ts` shows how. A style `html { font-size: 20px }`
+- **A larger text size in a test:** start Chromium with `--blink-settings=defaultFontSize=20`, which is Chrome's setting
+  "Large" (24 is "Very large"). `apps/hedgeschool/tests/text-size.spec.ts` shows how. A style `html { font-size: 20px }`
   on the page is not the same: a media query in rem does not read it, so the page keeps the breakpoints of 16 pixels.
 - **A spec in Linux's Chromium:** a font swap does not give all of Linux's text. Linux's Chromium draws some fonts
   at whole-pixel advances: Fira Code (the sites' `font-mono`, the same web font on every system) is 8 pixels a
