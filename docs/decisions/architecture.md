@@ -1643,16 +1643,21 @@ of `###`, two on 2026-12-29 and one on 2027-01-01. Later commits mended them.
 
 ### The browser tests run in four parts (2027-01-02)
 
-abscls-g25jy. The jobs `test` and `test-windows` of `tests.yml` have a fourth part, `failure`, which comes out of
+abscls-g25jy. The jobs `test` and `test-windows` of `tests.yml` have a fourth part, `recovery`, which comes out of
 `other`. In the 14 full green runs of 2027-01-01 and 01-02, `other` took 50 to 70 minutes, and no other part over 48.
 
 - **What it holds:** 38 spec files about what goes wrong (the engine, the store, the network or the site fails,
   something is refused or cannot be read, a page is left while it loads) and about what the browser keeps. The list is
-  `FAILURE_SPECS`, beside `LONG_SPECS`. `other` still takes every file that no list names.
+  `RECOVERY_SPECS`, beside `LONG_SPECS`. `other` still takes every file that no list names.
+- **The list is one YAML value over several lines,** in double quotes with a `\` at each line's end. The reader in
+  Playwright's bundle (yaml 2.9.0) and PyYAML 6.0.5 both give the list with no blank in it. A name that a reader took
+  otherwise would lose no case: the patterns of `recovery` and of `other` take the same variable, so the name's file
+  only moves to `other`. In 33 other written forms of the list, `scripts/test-parts.test.mjs` passes none that one of
+  the two readers refuses or reads as another list.
 - **The files' times** come from the logs of eight of these runs, by the end time of each case. The minutes of browser
   tests, as the mean and the range:
 
-  | System | `failure` | `other` after the split | `other` before |
+  | System | `recovery` | `other` after the split | `other` before |
   | --- | --- | --- | --- |
   | Linux | 28.8 (27.4 to 30.2) | 30.4 (27.1 to 33.6) | 59.3 (54.6 to 63.7) |
   | Windows | 29.7 (27.6 to 31.2) | 31.5 (27.3 to 34.8) | 61.2 (55.0 to 66.0) |

@@ -837,7 +837,7 @@ a push to `main` that the owner did not say to make. The owner's word to release
 
   **A push does not repeat a green run.** The commit that a branch merges has a green run already, so the push to `dev`
   first looks for a run that covers it: the run of the Tests with the newest result at the same commit, if each of its
-  nine test jobs is green. With one, the test jobs stay out, and GitHub lists them as skipped. The job `after-deploy`
+  test jobs is green. With one, the test jobs stay out, and GitHub lists them as skipped. The job `after-deploy`
   names that run in the job's summary and in the last line of its step "Look for a run that covers this one, or wait for
   the Deploy": `after-deploy: covered by run <id>, attempt <n>: <url>`. **A covered run counts by the run that it
   names:** its own green mark says nothing more. In every other case the test jobs run, for example when the newest
@@ -848,31 +848,31 @@ a push to `main` that the owner did not say to make. The owner's word to release
   Tests and waits for no other commit's Tests, so each commit keeps its result.
 
   **The Deploy goes first.** GitHub runs 20 jobs at once for the organization. A push to `dev` starts one job of Tests,
-  `after-deploy`, beside the Deploy's jobs. When no run covers the commit, the nine test jobs start when that Deploy
+  `after-deploy`, beside the Deploy's jobs. When no run covers the commit, the test jobs start when that Deploy
   has ended, green or not. They start without it when no Deploy of the commit shows in 3 minutes, or when it has not
   ended after 15. The last line of the job's step says which (`scripts/after-deploy.mjs`). The Deploys of `dev` run
   one after the other, so the wait can include the Deploy of the push before. In a run by hand, the job ends at once.
   When other runs hold about 19 places or more before the push, the Deploy still waits for them.
 
   Each test job builds the site as production does, with the practice games' storage on:
-  - **`test (layout)`, `test (long)`, `test (failure)` and `test (other)`, on Linux:** the four parts of the job
+  - **`test (layout)`, `test (long)`, `test (recovery)` and `test (other)`, on Linux:** the four parts of the job
     `test`, each a job on its own runner with its own previews. Each runs a part of the browser tests in Chromium: the
     layout test (tests/layout.spec.ts), the files of the variable `LONG_SPECS` in `tests.yml`, those of its variable
-    `FAILURE_SPECS`, or every other spec file in tests/. Each case runs in one part, and a new spec file goes into
+    `RECOVERY_SPECS`, or every other spec file in tests/. Each case runs in one part, and a new spec file goes into
     `other` (`scripts/test-parts.test.mjs` checks both).
-    `LONG_SPECS` holds the files that take the most time, such as Cyanotype's practice games against the bot
+    `LONG_SPECS` holds files that take much time, such as Cyanotype's practice games against the bot
     (`cyanotype-practice.spec.ts`) and the live reviews with the engine (`cyanotype-live-review.spec.ts` and
-    `mistak-live-review.spec.ts`). The other tests of a review load a stored one. `FAILURE_SPECS` holds the files about
+    `mistak-live-review.spec.ts`). The other tests of a review load a stored one. `RECOVERY_SPECS` holds the files about
     what goes wrong, such as an engine that fails or a game that the browser does not keep, and about what the browser
-    keeps. `test (long)` first runs the tests of
-    the three Git hooks (`scripts/*.test.sh`). Before its browser tests, it also runs `npm run check:all` at the root.
-    That command holds the one list of the other checks before the browser tests (`scripts/check-all.mjs`). Run it
-    before a push to get the same result. The three other parts run only its engine and build steps (the variable
-    `BUILD_STEPS`). So a failed check, such as a hook's test, a type check or a unit test, turns `test (long)` red
-    before its browser tests, and the other parts still give their results. A failed engine or build step turns each job
-    red. `test (long)` also makes the partners' test builds of Cyanotype and Mistak, in a copy of the checkout, and runs
-    the two sites' cases of a partner's page on them (`tests/partner-build.ts`). No other job takes these cases.
-  - **`test-windows (layout)`, `test-windows (long)`, `test-windows (failure)` and `test-windows (other)`, on
+    keeps. `test (long)` first runs the tests of the three Git hooks (`scripts/*.test.sh`). Before its browser tests, it
+    also runs `npm run check:all` at the root. That command holds the one list of the other checks before the browser
+    tests (`scripts/check-all.mjs`). Run it before a push to get the same result. The three other parts run only its
+    engine and build steps (the variable `BUILD_STEPS`). So a failed check, such as a hook's test, a type check or a
+    unit test, turns `test (long)` red before its browser tests, and the other parts still give their results. A failed
+    engine or build step turns each job red. `test (long)` also makes the partners' test builds of Cyanotype and Mistak,
+    in a copy of the checkout, and runs the two sites' cases of a partner's page on them (`tests/partner-build.ts`). No
+    other job takes these cases.
+  - **`test-windows (layout)`, `test-windows (long)`, `test-windows (recovery)` and `test-windows (other)`, on
     Windows:** the same four parts, by the same lists, without the cases that need a partners' test build.
     They run in Playwright's own Chromium, with Windows' scroll bars, Windows' fonts (`system-ui` is
     Segoe UI there) and Windows' drawing of text. Linux does not show these. They change where text wraps or overflows.
@@ -917,7 +917,7 @@ a push to `main` that the owner did not say to make. The owner's word to release
   skip without it.
 
   **A run that is red by a skip.** Playwright counts a skipped case as no failure, so a skip would pass the run and test
-  nothing. In CI, the reporter `tests/skip-reporter.ts` fails each of the nine test jobs when a case skipped itself
+  nothing. In CI, the reporter `tests/skip-reporter.ts` fails each of the test jobs when a case skipped itself
   (`test.skip()` or `test.fixme()`, on the case, on its describe or in its body). The job's log ends with the list of
   these cases: each has its file and line, its title and the reason that its skip gives. To fix the run, make each
   case run in CI, or delete it. A case skips for a reason, such as a site's address that is missing or a feature that

@@ -16,15 +16,13 @@ import { CALL, EVERY, LIMIT, TEST_JOBS } from "./after-deploy.mjs";
 const root = join(import.meta.dirname, "..");
 const workflow = readFileSync(join(root, ".github/workflows/tests.yml"), "utf8").replaceAll("\r\n", "\n");
 const specs = readdirSync(join(root, "apps/hedgeschool/tests")).filter(name => name.endsWith(".spec.ts"));
-/** The values that the workflow gives a variable of its env: one for each place that sets it. A value in double quotes
- *  can go over several lines: a \ at a line's end joins the next line to it, without its indent, as YAML does. */
-const envValues = name => {
-  const quoted = String.raw`"((?:[^"\\]|\\\n *)*)"`;
-  return [...workflow.matchAll(new RegExp(String.raw`^ *${name}: (?:${quoted}|(\S+))$`, "gm"))]
-    .map(([, lines, plain]) => lines?.replace(/\\\n */g, "") ?? plain);
-};
+/** The values that the workflow gives a variable of its env: one for each place that sets it, with the deeper lines
+ *  under it. A value in double quotes can go over several lines, each with a \ at its end and four spaces before the
+ *  next: YAML joins them. What is left of any other form (a \, a quote, a blank) is in no spec file's name. */
+const envValues = name => [...workflow.matchAll(new RegExp(`^( *)${name}:(.*(?:\\n\\1 .*)*)$`, "gm"))]
+  .map(([, , value]) => value.trim().replace(/^"([^"]*)"$/, (_, text) => text.replace(/\\\n {4}/g, "")));
 /** The workflow's lists of spec files, by the part that takes each one. */
-const LISTS = { long: "LONG_SPECS", failure: "FAILURE_SPECS" };
+const LISTS = { long: "LONG_SPECS", recovery: "RECOVERY_SPECS" };
 const PARTS = ["layout", ...Object.keys(LISTS), "other"];
 const namesOf = part => envValues(LISTS[part])[0].split("|");
 
