@@ -327,7 +327,8 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   run's end lists each case that passed with a page error (`tests/page-log-reporter.ts`). Some are intended, such as
   those of the load notice's cases, which block the page's code.
 - **A case that skips itself** fails a run with `CI` set, and only such a run: [hosting.md](hosting.md), "A run that is
-  red by a skip".
+  red by a skip". For a case that a site lacks, write `if (site.name !== "Mistak") test("...", ...)`, as
+  `scripts/site-skip.test.mjs` refuses a `test.skip` or a `test.fixme` by the site alone and names its line.
 - **A unit or script test never skips by the system.** CI runs these tests on Linux alone, so
   `scripts/system-skip.test.mjs` refuses such a skip and names its line.
 - **The local server and a build:** stop the server before `npm run build`, then start it again. A build under a
