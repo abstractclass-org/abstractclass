@@ -117,19 +117,22 @@ ask where it goes (design 21): with that choice, "import" again names what the p
      of a page in the room that the document itself keeps (the CSS working group's issue 5232), so the header stopped
      short there on every page that did not scroll. The frame keeps the area's scroll as the browser keeps a page's:
      a place for each entry of the tab's history, for Back, Forward and a reload, and the top of a page opened anew. The
-     tab's storage holds the entry's number with the place, and no address, which could hold a game. The place that a
-     link to a place in the page (`#`) leaves is in the browser's own entry of the history (the Navigation API), and a
-     reload keeps it. While the tab's memory holds the games, a jump between two of them brings each game's place from
-     there too, in both forms. A browser with no Navigation API has neither. The area takes the focus after each
-     navigation, in the body's place, so that Page Down and Space scroll it. A touch screen keeps the usual page: its
-     scroll bars take no room, and the header scrolls away, so that its browser's bars hide as the page scrolls. There
-     the router keeps the window's place. At a reload it puts the window there before the page's code draws the page,
-     and a prerendered page that is lower until then (Practice) cuts the place. So the frame puts the window at its
-     place once the code has drawn the page, when the window stood at the page's end. Below 640 pixels the page's end
-     has room for the consent notice, which comes a frame later. A place in that room comes with the room, in both
-     forms, and nothing moves the page later. As a page goes, the browser stops what still loads, and Practice then
-     shows one line in place of its page. So the page keeps its height as it goes, and the kept place is not cut, in
-     both forms.
+     tab's storage holds the entry's number with the place, and no address, which could hold a game. The router
+     takes no place of the area as a link to a place in the page (`#`) leaves an entry. So the browser's own entry of
+     the history holds the place too (the Navigation API), also over a reload. While the tab's memory holds the games,
+     a jump between two of them brings each game's place from there, with a mouse and on a touch screen. A browser with
+     no Navigation API has neither. The area takes the focus after each navigation, in the body's place, so that Page
+     Down and Space scroll it. A touch screen keeps the usual page: its scroll bars take no room, and the header scrolls
+     away, so that its browser's bars hide as the page scrolls. There the router keeps the window's place. At a reload
+     it puts the window there before the page's code draws the page, and a prerendered page that is lower until then
+     (Practice) cuts the place. So the frame puts the window at its place once the code has drawn the page, when the
+     window stood at the page's end.
+     - **The room for the consent notice:** below 640 pixels the page's end has this room, which comes a frame after
+       the page. A place in the room comes with it, with a mouse and on a touch screen, and nothing moves the page
+       later.
+     - **A page that goes while it loads:** the browser stops what still loads, and Practice then shows one line in
+       place of its page. So the page keeps its height as it goes, and the kept place is not cut. Safari stops the
+       load earlier, before the frame hears that the page goes, so there the place can still be cut.
    - **A page whose code does not load says so.** Each page is prerendered, and its code then starts it. When a part
      of that code does not load (a bad connection, or a busy computer), the page stays as it was prerendered: Practice
      shows only its header. A box under the header then says "Part of this page did not load.", with the button "Load

@@ -13,7 +13,7 @@
 	// an address: the router's address of a page can still hold the game that the page took out of the address bar
 	// (takeHash.ts). It restores the place after afterNavigate, so the top set there stays only where no place is kept.
 	// The router takes no snapshot as a link to a place in the page leaves an entry, and Back over that link would bring
-	// an older one. So the frame keeps that place itself, with the entry (`leave`).
+	// an older one. So the frame keeps the place itself too, with the browser's entry (`leave`).
 	//
 	// While the tab's memory holds the site's data (the browser refused its store, tabPage.svelte.ts), a load of the page
 	// mounts the page again here (pageMount), and a link that the router leaves to the browser goes through the router
@@ -39,37 +39,36 @@
 	onMount(keepEntries);
 
 	let area: HTMLElement;
-	/** As a change of the `#` leaves an entry, the entry's own state (the Navigation API) takes the places of the area
-	 *  and the window, which a reload keeps. They are used in place of the router's snapshot, which can be older. Any
-	 *  other way out of the entry removes them, and so does a page that goes or is hidden, as the router then takes its
-	 *  own. A browser with no Navigation API keeps none. The entry that such a link adds gets a copy of the state, so the
-	 *  state names its entry. */
-	type Left = { entry: string; top: number; windowTop: number } | null;
-	const keep = (state: Left) => window.navigation?.updateCurrentEntry({ state });
+	/** As a navigation leaves an entry, the entry's own state (the Navigation API) takes the places of the area and the
+	 *  window, which a reload keeps. They are used in place of the router's snapshot, which can be older: the router takes
+	 *  none as a change of the `#` leaves the entry. A page that goes or is hidden removes them, as the router then takes
+	 *  its own. A browser with no Navigation API keeps none. The entry that a change of the `#` adds gets a copy of the
+	 *  state, so the state names its entry. */
+	type Places = { entry: string; top: number; windowTop: number } | null;
+	const keep = (state: Places) => window.navigation?.updateCurrentEntry({ state });
 	/** The places that the present entry holds, when they are its own. */
-	const left = () => {
-		const entry = window.navigation?.currentEntry, kept = entry?.getState() as Left | undefined;
-		return kept?.entry === entry?.id ? kept : null;
+	const kept = () => {
+		const entry = window.navigation?.currentEntry, places = entry?.getState() as Places | undefined;
+		return places?.entry === entry?.id ? places : null;
 	};
 	onMount(() => {
-		const leave = (e: NavigateEvent) => keep(e.hashChange
-			? { entry: window.navigation!.currentEntry!.id, top: area.scrollTop, windowTop: scrollY } : null);
+		const leave = () => keep({ entry: window.navigation!.currentEntry!.id, top: area.scrollTop, windowTop: scrollY });
 		const hide = () => { if (document.visibilityState === 'hidden') keep(null); };
 		// The games that the tab's memory holds share one number of the router (keepEntries), so the router does
-		// nothing for Back between them
-		const toLeft = () => {
-			const places = left();
+		// nothing for Back between them. From another page, the router draws the entry's page first (toPlace)
+		const toKept = ({ oldURL, newURL }: HashChangeEvent) => {
+			const places = oldURL.split('#')[0] === newURL.split('#')[0] && kept();
 			if (!places) return;
 			area.scrollTop = places.top;
 			scrollTo(scrollX, places.windowTop);
 		};
 		window.navigation?.addEventListener('navigate', leave);
 		document.addEventListener('visibilitychange', hide);
-		addEventListener('hashchange', toLeft);
+		addEventListener('hashchange', toKept);
 		return () => {
 			window.navigation?.removeEventListener('navigate', leave);
 			document.removeEventListener('visibilitychange', hide);
-			removeEventListener('hashchange', toLeft);
+			removeEventListener('hashchange', toKept);
 		};
 	});
 	/** Scrolls `box` to `top`. As a page loads, the room for the consent notice at the page's end (--corner-card,
@@ -83,17 +82,17 @@
 		room.observe(document.documentElement, { attributeFilter: ['style'] });
 		requestAnimationFrame(() => requestAnimationFrame(() => room.disconnect()));
 	};
-	const toPlace = (top = area.scrollTop) => bring(area, left()?.top ?? top);
+	const toPlace = (top = area.scrollTop) => bring(area, kept()?.top ?? top);
 	// `reset`: the router has no snapshot of the entry
 	snapshot({ id: 'scroll-place', capture: () => area.scrollTop, restore: toPlace, reset: toPlace });
 	// As the page goes, the browser stops what still loads, and a page whose engine still loads then shows one line in
 	// place of itself (Practice). The router takes the places once more after that. So the page keeps its height as it
 	// goes. The line comes as soon as the first listener of `pagehide` ends, and beforeLeave's calls run in that one.
 	onMount(() => {
-		const height = document.createElement('div');
-		const free = () => height.remove(); // a page that the browser brings back
+		const filler = document.createElement('div');
+		const free = () => filler.remove(); // a page that the browser brings back
 		addEventListener('pageshow', free);
-		const end = beforeLeave(() => { height.style.height = `${area.scrollHeight}px`; area.append(height); });
+		const end = beforeLeave(() => { filler.style.height = `${area.scrollHeight}px`; area.append(filler); });
 		return () => { end(); removeEventListener('pageshow', free); };
 	});
 	// The earlier build's places had the pages' addresses as their keys, which could hold a game

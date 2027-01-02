@@ -1691,6 +1691,7 @@ a development server of Hedge School, with a mouse and by touch unless the list 
   another load, Back over both entries finds the place too, where the page opened at its top.
 - **A jump between two games that the tab's memory holds:** the other game's place stayed. These entries share one
   number of the router, which then does nothing. The frame brings the place from the browser's entry at `hashchange`.
+  Each navigation keeps the place in the entry that it leaves, so a game that another page left has its own place too.
 - **A reload at the end of a page below 640 pixels, with the consent notice open:** 2,444 pixels in place of 2,746. The
   notice's room comes a frame after the page. A cut place now comes again with that room, and nothing moves it later.
 - **A reload of Practice while its engine loads:** the top in place of 120 pixels. The reload stops the engine's load,

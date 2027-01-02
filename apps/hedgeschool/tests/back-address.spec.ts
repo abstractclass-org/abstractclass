@@ -205,6 +205,7 @@ for (const touch of [false, true]) test.describe(() => {
     await answerPostHog(context);
     await blockStorage(page);
     await page.goto("/review");
+    await started(page);
     const other = touch ? [0, 60] : [60, 0];
     const review = async (record: string, to: number[]) => {
       await page.getByLabel("A game record", { exact: true }).fill(record, { timeout: 60_000 });
@@ -222,6 +223,15 @@ for (const touch of [false, true]) test.describe(() => {
     await page.evaluate(() => history.go(2));
     await expect(page).toHaveURL(url => url.hash === second);
     await expect.poll(() => scrolled(page), "the second game's place, after Forward").toEqual(down);
+    // A link of the header (in the menu at this width) leaves the second game, and the way back goes by the first
+    await page.locator('header a[href="/about"]').first().dispatchEvent("click");
+    await expect(heading(page, /^About /)).toBeVisible({ timeout: 60_000 });
+    await page.evaluate(() => history.go(-3));
+    await expect(page).toHaveURL(url => url.hash === first);
+    await expectTabReview(page, "blocked"); // the page draws the game after the router brings the place, which is cut
+    await page.evaluate(() => history.go(2));
+    await expect(page).toHaveURL(url => url.hash === second);
+    await expect.poll(() => scrolled(page), "the second game's place, by the first").toEqual(down);
   });
   for (const { name, at, skip } of SITES) {
     // With a mouse alone: Playwright's touch screen ends at a reload, and the router keeps the window's place
