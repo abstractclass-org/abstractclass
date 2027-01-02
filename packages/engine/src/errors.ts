@@ -11,6 +11,14 @@ export const errorSentence = (e: unknown) => {
   return ENDED.test(text) ? text : `${text}.`;
 };
 
+/** A caught error, or a problem's text, as a whole sentence of its own on the page (errorSentence, with a capital): the
+ *  record readers' messages start in lower case, as most pages put words before them. Only a letter that is the very
+ *  first character changes, so that a player's word, which a message quotes, stays as they wrote it. */
+export const wholeSentence = (e: unknown) => {
+  const text = errorSentence(e);
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+
 /** Why a site's review refuses a game, as the page says it: the site's name `site`, then the problem as a whole
  *  sentence (errorSentence). */
 export const cannotReview = (site: string, problem: unknown) =>

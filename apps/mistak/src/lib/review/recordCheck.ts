@@ -18,9 +18,10 @@ import { unreached, type Unreached } from "@abstractclass/engine/protocol.ts";
 import * as shared from "@abstractclass/engine/startCheck.ts";
 import { inSiteWords } from "@abstractclass/site/engineLines.ts";
 import type { BroughtLine } from "@abstractclass/analysis/broughtCheck.ts";
+import { illegalMoveProblem, moveRefused } from "@abstractclass/record/check.ts";
 import { refusedBox, type ImportBox } from "@abstractclass/record/record.ts";
 import type { DescribeReply, GamePosition, Outcome, TakQuery, TakReason } from "#lib/board/described.ts";
-import { moveLabel, reservesProblem, startOf, type GameRecord } from "#lib/game/record.ts";
+import { markProblem, namedMove, reservesProblem, startOf, type GameRecord } from "#lib/game/record.ts";
 import { setUpStart } from "#lib/game/tps.ts";
 import { ENGINE_NAME } from "#lib/site.ts";
 
@@ -42,12 +43,13 @@ export const takQuery = (start: string | undefined, size: number, moves: string[
   ({ ...(start ? { position: start } : { size }), moves, ...(komi ? { komi } : {}) });
 
 /** An engine's refusal as a page shows it: the engine's words, then its other reasons, each a sentence (a position
- *  that the engine cannot hold has its first reason as its words). A refused move names the record's move (`label`, by
- *  the move's place in the query's moves), where the engine counts the moves from 0. */
-export function engineProblem(e: unknown, label?: (i: number) => string): string {
+ *  that the engine cannot hold has its first reason as its words). A refused move takes the words that the sites share
+ *  (`refused`, by the move's place in the query's moves), with the engine's reason, which tells more than that the move
+ *  is not legal. */
+export function engineProblem(e: unknown, refused?: (i: number, why: string) => string): string {
   if (!(e instanceof EngineError)) return errorText(e);
   const move = refusedMove(e);
-  const text = label && move && move.at !== null ? `the rules refuse move ${label(move.at)}: ${move.why}` : e.error;
+  const text = refused && move && move.at !== null ? refused(move.at, move.why) : e.error;
   const more = (e.reasons ?? []).map(r => r.text).filter(reason => reason !== e.error);
   return more.length ? [text, ...more].map(errorSentence).join(" ") : text;
 }
@@ -78,9 +80,9 @@ export async function recordChecked(rules: Rules, record: GameRecord, what: Unre
     const positions = await rules.describeGame(takQuery(start, size, record.moves, record.komi));
     const flattens = positions.slice(1).map(p => p.flattened === true);
     const wrong = record.marked.findIndex((marked, i) => marked && !flattens[i]);
-    if (wrong >= 0) return refusal(`move ${moveLabel(record, wrong)} has the mark *, but the move flattens no wall`, "moves");
+    if (wrong >= 0) return refusal(markProblem(record, wrong), "moves");
     return { problem: null, flattens, outcome: positions[positions.length - 1].outcome };
-  }, e => refusal(engineProblem(e, i => moveLabel(record, i)), refusedBox(e))).catch(failed);
+  }, e => refusal(engineProblem(e, (i, why) => illegalMoveProblem(...namedMove(record, i), why)), refusedBox(e))).catch(failed);
 }
 
 /** What is wrong with the main line of a link or of an analysis file by the engine's rules, or null
@@ -91,7 +93,7 @@ export const lineProblem = (rules: Rules, { main, start, komi }: BroughtLine): P
   return shared.answered(async () => {
     await rules.describeGame(takQuery(setUpStart(tps), tps.split("/").length, main, komi));
     return null;
-  }, e => engineProblem(e, i => moveLabel({ tags, moves: main, marked: [] }, i)));
+  }, e => engineProblem(e, (i, why) => moveRefused(...namedMove({ tags, moves: main, marked: [] }, i), why)));
 };
 
 /** Throws an engine's failure in a check (EngineFailed) in Takumi's line for it (inSiteWords). */

@@ -3,7 +3,7 @@
 // Run: npm test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cannotReview, errorSentence, errorText, fetchReason } from "./errors.ts";
+import { cannotReview, errorSentence, errorText, fetchReason, wholeSentence } from "./errors.ts";
 
 test("an error's text has no \"Error: \" before it", () => {
   assert.equal(errorText(new Error("the file is empty")), "the file is empty");
@@ -39,6 +39,20 @@ test("a space or a line break at a text's end does not hide its stop, and none s
   assert.equal(errorSentence("Sign in first.\n"), "Sign in first.");
   assert.equal(errorSentence("Is this your game? "), "Is this your game?");
   assert.equal(errorSentence("the game has no moves "), "the game has no moves.");
+});
+
+test("a message that stands alone is a whole sentence: a capital, and one stop", () => {
+  assert.equal(wholeSentence(new Error("the record's Position tag is not the position that you gave")),
+               "The record's Position tag is not the position that you gave.");
+  // The place in the text ends it already
+  assert.equal(wholeSentence("the record has no moves (line 1, column 1)."), "The record has no moves (line 1, column 1).");
+  assert.equal(wholeSentence("a { has no closing }"), "A { has no closing }.");
+  // A player's word in quotes and a sign stay as they are
+  assert.equal(wholeSentence('"a9?" is not a move'), '"a9?" is not a move.');
+  assert.equal(wholeSentence('"3a1": a placement has no count'), '"3a1": a placement has no count.');
+  assert.equal(wholeSentence("-- comes right after a number"), "-- comes right after a number.");
+  const whole = "Hedge School cannot read the position: a position has five fields.";
+  assert.equal(wholeSentence(whole), whole);
 });
 
 test("a review's refusal names the site, then the problem as a sentence's end", () => {

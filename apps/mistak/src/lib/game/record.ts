@@ -6,6 +6,7 @@
 // that the reserve tags are the size's (review/recordCheck.ts), and the import refuses a size, an opening or a komi
 // that the network does not learn (takeRecord).
 import * as shared from "@abstractclass/record/record.ts";
+import { moveName } from "@abstractclass/record/check.ts";
 import { komiLimit, LEARNED_SIZES, TRAINED_SIZES } from "./komi.ts";
 import { readMove } from "./notation.ts";
 import { emptyBoard, readPosition, setUpStart, writePosition } from "./tps.ts";
@@ -174,12 +175,15 @@ export function numbering(tags: Record<string, string>): (i: number) => { turn: 
   };
 }
 
-/** A move of a record as a player finds it there: its number, `.` for White's move or `...` for Black's, and the move
- *  as the record writes it, such as `3... b1<*`. `i` counts the moves from the record's first. */
-export function moveLabel(record: Pick<GameRecord, "tags" | "moves" | "marked">, i: number): string {
-  const { turn, white } = numbering(record.tags)(i);
-  return `${turn}${white ? "." : "..."} ${record.moves[i]}${record.marked[i] ? "*" : ""}`;
-}
+/** A move of a record for the words that the sites share (@abstractclass/record's check.ts, moveName's parameters): the
+ *  noun, the move's place `i` from the record's first, the move as the record writes it, and its turn, which is PTN's
+ *  number before it. */
+export const namedMove = (record: Pick<GameRecord, "tags" | "moves" | "marked">, i: number): Parameters<typeof moveName> =>
+  ["Move", i, record.moves[i] + (record.marked[i] ? "*" : ""), numbering(record.tags)(i).turn];
+
+/** What is wrong with the record's mark `*` on its move at `i`, which flattens no wall. */
+export const markProblem = (record: Pick<GameRecord, "tags" | "moves" | "marked">, i: number): string =>
+  `${moveName(...namedMove(record, i))} has the mark *, but the move flattens no wall.`;
 
 /** A record's tags as it writes them, a line for each, in PTN's order. The `Result` tag is `result` as given, and null
  *  or `*` writes none, as ptn.ninja takes no `*` there. A tag's value holds no `"`, because PTN has no escapes: it is

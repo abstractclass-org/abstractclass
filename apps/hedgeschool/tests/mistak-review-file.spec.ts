@@ -62,8 +62,8 @@ const afterTheEnd = (page: Page) =>
 /** The stored review with the record `record`, as a file. */
 const withRecord = (record: string) => asFile("changed-review.json", JSON.stringify({ ...readMistakReview(), record }));
 /** The page's notice for withRecord's illegal move: the rules' reason, as for a pasted record. */
-const ILLEGAL = "Mistak could not load this file: Mistak cannot review this game: the rules refuse move 2. a1: a1 is "
-  + "not empty.";
+const ILLEGAL = "Mistak could not load this file: Mistak cannot review this game: Move 3 (a1), in turn 2, is "
+  + "not legal in its position: a1 is not empty. Check the record from there.";
 
 /** Records of the test game's first move and first three moves, with the players Ann and Bo, for a shared review. */
 const TAGS = '[Player1 "Ann"]\n[Player2 "Bo"]\n[Size "5"]\n[Komi "2"]\n\n';

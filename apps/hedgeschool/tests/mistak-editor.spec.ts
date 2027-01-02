@@ -8,7 +8,8 @@
 //   on the board;
 // - the Import takes a TPS alone, moves from a TPS, and a record with its komi, which the board keeps. It refuses a
 //   position that no game reaches, with the engine's reasons, a komi beyond the size's trained range, and a position
-//   that is not TPS.
+//   that is not TPS. Of moves that the rules refuse, it names the move and its turn, with the engine's reason, and the
+//   board stays.
 // Beyond the standard starts, the board's engine is off, so nothing searches: the engine's rules check what comes in.
 // The positions and records are made by hand. Each test opens a fresh browser context, so its store starts empty. The
 // editor's layout from 360 pixels is in layout.spec.ts, and here at 320 pixels: nothing is cut. Run: npx playwright
@@ -174,6 +175,33 @@ test("the Import takes a TPS, moves from it and a record with its komi, and refu
   await submit("x5/x5", "");
   await expect(dialog.getByRole("alert")).toHaveText("Mistak cannot open this position: a position must look like x5/x5/x5/x5/x5 1 1.");
   await expectBoard(page, { start: EMPTY[5], main: ["a1", "e5", "c3"], komi: 1.5 });
+});
+
+test("the Import of moves that the rules refuse: the dialog names the move and its turn, and the board stays", async ({ page }) => {
+  // The player's own analysis, another game, at its 4th move
+  const main = ["a1", "e5", "c3", "c2", "b3"], moves = page.locator(".movelist .mv");
+  await keepEngineOff(page);
+  await page.goto(atMistak(`/analysis#${new URLSearchParams({ record: '[Size "5"]\n\n1. a1 e5 2. c3 c2 3. b3 *', at: "4" })}`));
+  await expectBoard(page, { start: EMPTY[5], main });
+  await expect(moves.nth(3)).toHaveClass(/\bhere\b/, { timeout: 120_000 });
+  const errors: string[] = [];
+  page.on("pageerror", e => errors.push(String(e)));
+  await newMenu(page, /Import a position or moves/);
+  const dialog = page.getByRole("dialog", { name: "Import a position or moves" });
+  // The 4th move places a flat on b1, where the 3rd placed one
+  const illegal = '[Size "5"]\n\n1. e5 a1 2. b1 b1 *';
+  await dialog.getByLabel("Moves").fill(illegal);
+  await dialog.getByRole("button", { name: "Import" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("Mistak cannot open these moves: Move 4 (b1), in turn 2, is not legal "
+    + "in its position: b1 is not empty. Check the record from there.", { timeout: 120_000 });
+  // The dialog stays open with the pasted moves, over the board as it was
+  await expect(dialog.getByLabel("Moves")).toHaveValue(illegal);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(moves).toHaveCount(main.length);
+  await expect(moves.nth(3)).toHaveClass(/\bhere\b/);
+  await expectBoard(page, { start: EMPTY[5], main });
+  expect(errors).toEqual([]);
 });
 
 // Below the layout test's 360 pixels: at 320 the editor's page does not scroll sideways, and the board, each button,

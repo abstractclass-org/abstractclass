@@ -38,9 +38,9 @@ const REFUSALS = [
   { kind: "a reserve tag that is not the size's", record: THREE_MOVES.replace("\n\n", '\n[Flats "20"]\n\n'),
     problem: /the Flats tag "20" must be \d+, each player's stones on 5 × 5/ },
   { kind: "a move that the rules refuse", record: '[Size "5"]\n\n1. a1 e5\n2. a1 *\n',
-    problem: /the rules refuse move 2\. a1: a1 is not empty/ },
+    problem: /Move 3 \(a1\), in turn 2, is not legal in its position: a1 is not empty\. Check the record from there\./ },
   { kind: "a mark * on a move that flattens no wall", record: '[Size "5"]\n\n1. e5 a1\n2. b1 c1\n3. b1<* *\n',
-    problem: /move 3\. b1<\* has the mark \*, but the move flattens no wall/ },
+    problem: /Move 5 \(b1<\*\), in turn 3, has the mark \*, but the move flattens no wall\./ },
 ];
 
 lookLikeAVisitor();

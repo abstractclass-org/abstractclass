@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { komiLimit } from "./komi.ts";
-import { markFlattenings, moveLabel, openingOf, parseRecord, playerNames, RecordError, reservesProblem, startOf, takeRecord,
+import { markFlattenings, markProblem, namedMove, openingOf, parseRecord, playerNames, RecordError, reservesProblem, startOf, takeRecord,
          turnsOf, writeRecord } from "./record.ts";
 
 const refused = (text: string): [string, number] => {
@@ -303,11 +303,17 @@ test("the reserve: the reader takes any tag, and the engine's reserve checks it"
   assert.equal(reservesProblem(tags('[Flats "?"]\n[Caps ""]'), 6, own), null);
 });
 
-test("a move's label is its number and the record's spelling", () => {
+test("a move's name has its place in the record, the record's spelling and its number as the turn", () => {
   const record = parseRecord('[Size "5"]\n\n1. a1 e5 2. b1 c1 3. Sb2 1b2-*');
-  assert.deepEqual([0, 1, 2, 5].map(i => moveLabel(record, i)), ["1. a1", "1... e5", "2. b1", "3... b2-*"]);
+  assert.deepEqual([0, 1, 2, 5].map(i => namedMove(record, i)),
+                   [["Move", 0, "a1", 1], ["Move", 1, "e5", 1], ["Move", 2, "b1", 2], ["Move", 5, "b2-*", 3]]);
   const black = parseRecord('[TPS "x5/x5/x5/x5/1,2,x3 2 4"]\n\n4... c1 5. d1');
-  assert.deepEqual([0, 1].map(i => moveLabel(black, i)), ["4... c1", "5. d1"]);
+  assert.deepEqual([0, 1].map(i => namedMove(black, i)), [["Move", 0, "c1", 4], ["Move", 1, "d1", 5]]);
+});
+
+test("a false flattening mark: the move's name, then what is wrong", () => {
+  assert.equal(markProblem(parseRecord('[Size "5"]\n\n1. e5 a1 2. b1 c1 3. b1<*'), 4),
+               "Move 5 (b1<*), in turn 3, has the mark *, but the move flattens no wall.");
 });
 
 test("a flattening's mark goes where the record has none, before the evaluation marks", () => {

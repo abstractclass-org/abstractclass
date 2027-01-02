@@ -6,7 +6,7 @@
 import type { GameAnalysis } from "@abstractclass/analysis/analysis.svelte.ts";
 import * as shared from "@abstractclass/analysis/storedReview.ts";
 import { cannotReview } from "@abstractclass/engine/errors.ts";
-import { moveLabel, type GameRecord } from "../game/record.ts";
+import { markProblem, type GameRecord } from "../game/record.ts";
 import { SITE_NAME } from "../site.ts";
 import type { Tak } from "./tak.ts";
 
@@ -15,8 +15,7 @@ import type { Tak } from "./tak.ts";
  *  that the move does not confirm comes only from a record that was kept before its check. */
 export const flatteningMarksStep = (record: GameRecord): shared.StoredStep<Tak> => async g => {
   const wrong = record.marked.findIndex((marked, i) => marked && !g.played[i]?.flattened);
-  return wrong < 0 ? null
-    : cannotReview(SITE_NAME, `move ${moveLabel(record, wrong)} has the mark *, but the move flattens no wall`);
+  return wrong < 0 ? null : cannotReview(SITE_NAME, markProblem(record, wrong));
 };
 
 /** Starts the review of `g`'s game, whose record is `record`, at the review depth `visits`: the engine's rules

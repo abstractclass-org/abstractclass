@@ -59,7 +59,7 @@ test("a review file that cannot load is counted", async ({ page }) => {
 
 test("a review file whose game the rules refuse is counted as rejected", async ({ page }) => {
   await loadReviewFile(page, asFile("review.json", JSON.stringify({ ...readMistakReview(), record: ILLEGAL })));
-  await expect(page.getByText(/^Mistak could not load this file: Mistak cannot review this game: the rules refuse/))
+  await expect(page.getByText(/^Mistak could not load this file: Mistak cannot review this game: Move 3 \(a1\), in turn 2, is not legal/))
     .toBeVisible({ timeout: 60_000 });
   await expect.poll(() => events(page, "load_failed"), EVENT_WAIT).toEqual([{ load_source: "review_file", load_failure: "rejected" }]);
   expect(await events(page, "load_saved")).toEqual([]);

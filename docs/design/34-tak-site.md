@@ -1263,7 +1263,9 @@ This document is the plan. The engine's plan is in the engine repository's `game
   Analysis board, the import page and the Review tab's form. An engine that fails in their check refuses nothing:
   the page gives Takumi's line for the failure (`engineLine`), and the analytics count the import as `engine`.
   Mistak's own refusals stay: a start that no game reaches, a reserve tag, a move that the engine refuses and a mark
-  `*` on a move that flattens no wall.
+  `*` on a move that flattens no wall. The last two name the move as the other sites do (`moveName`, design 29), and a
+  refused move has the engine's reason after a colon: "Move 4 (b1), in turn 2, is not legal in its position: b1 is not
+  empty. Check the record from there."
   When the rules end the game, their result counts, and the page names the record's result beside it. The
   import page and the Review tab's form run the check (`checkRecord`) before they keep a game
   (`src/lib/game/import.ts`, keepChecked). The tests are `input.test.ts`, `input.engine.test.ts` (each legal move of

@@ -31,30 +31,32 @@ engineTest("the rules confirm a record, give each flattening and the end of the 
 engineTest("a false flattening mark refuses the record", async () => {
   const rules = await nodeRules();
   assert.equal((await recordChecked(rules, takeRecord(FIVE + "1. e5 a1 2. b1 c1 3. b1<*"))).problem,
-               "move 3. b1<* has the mark *, but the move flattens no wall");
+               "Move 5 (b1<*), in turn 3, has the mark *, but the move flattens no wall.");
 });
 
 engineTest("a move that the rules refuse names the record's move", async () => {
   const rules = await nodeRules();
   assert.equal((await recordChecked(rules, takeRecord(FIVE + "1. e5 a1 2. b1 b1"))).problem,
-               "the rules refuse move 2... b1: b1 is not empty");
+               "Move 4 (b1), in turn 2, is not legal in its position: b1 is not empty. Check the record from there.");
   // After the road, the game is over
   assert.equal((await recordChecked(rules, takeRecord(FIVE + ROAD + " b2"))).problem,
-               "the rules refuse move 5... b2: the game is over");
+               "Move 10 (b2), in turn 5, is not legal in its position: the game is over. Check the record from there.");
   // From a set-up start, the record numbers its moves from the start's number
   const black = takeRecord('[TPS "x5/x5/x5/x5/1,2,x3 2 2"]\n\n2... a1');
-  assert.equal((await recordChecked(rules, black)).problem, "the rules refuse move 2... a1: a1 is not empty");
+  assert.equal((await recordChecked(rules, black)).problem,
+               "Move 1 (a1), in turn 2, is not legal in its position: a1 is not empty. Check the record from there.");
 });
 
-engineTest("the main line of a link or a file: the move that the rules refuse, as a record's", async () => {
+engineTest("the main line of a link or a file: the move that the rules refuse, with no record to check", async () => {
   const rules = await nodeRules(), start = "x5/x5/x5/x5/x5 1 1", road = ["e5", "a1", "b1", "a2", "c1", "a3", "d1", "a4", "e1"];
   assert.equal(await lineProblem(rules, { main: road, start, komi: 2 }), null);
   assert.equal(await lineProblem(rules, { main: ["e5", "a1", "b1", "b1"], start }),
-               "the rules refuse move 2... b1: b1 is not empty");
-  assert.equal(await lineProblem(rules, { main: [...road, "b2"], start }), "the rules refuse move 5... b2: the game is over");
+               "Move 4 (b1), in turn 2, is not legal in its position: b1 is not empty.");
+  assert.equal(await lineProblem(rules, { main: [...road, "b2"], start }),
+               "Move 10 (b2), in turn 5, is not legal in its position: the game is over.");
   // From a set-up start, the start's number and player
   assert.equal(await lineProblem(rules, { main: ["a1"], start: "x5/x5/x5/x5/1,2,x3 2 2" }),
-               "the rules refuse move 2... a1: a1 is not empty");
+               "Move 1 (a1), in turn 2, is not legal in its position: a1 is not empty.");
 });
 
 test("an engine that fails says nothing of a link's main line", async () => {
@@ -123,9 +125,9 @@ test("the end that the page shows: the rules' result counts, and the record's ot
 });
 
 test("an engine's refusal of a move names the record's move only for the moves' field", () => {
-  const label = (i: number) => `${i + 1}. x`;
-  assert.equal(engineProblem(new EngineError({ id: "g", error: "move 0: a1 is not empty", field: "moves" }), label),
-               "the rules refuse move 1. x: a1 is not empty");
-  assert.equal(engineProblem(new EngineError({ id: "d", error: "move 0: no", field: "position" }), label), "move 0: no");
+  const words = (i: number, why: string) => `move ${i}, ${why}`;
+  assert.equal(engineProblem(new EngineError({ id: "g", error: "move 0: a1 is not empty", field: "moves" }), words),
+               "move 0, a1 is not empty");
+  assert.equal(engineProblem(new EngineError({ id: "d", error: "move 0: no", field: "position" }), words), "move 0: no");
   assert.equal(engineProblem(new Error("the worker stopped")), "the worker stopped");
 });

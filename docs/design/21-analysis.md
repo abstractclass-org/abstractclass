@@ -123,11 +123,11 @@ engine does by itself.
    - **A link or a file with a move that the rules refuse** never opens cut short with no word, on the three sites:
      - **In the main line,** the board refuses the whole link or file, as it refuses a record. The notice names the
        move in the words of a record's refusal: "The Analysis board cannot load this link: Edge 4 (A10-D9), in turn 3,
-       is not legal in its position. Your own analysis is here instead.", or "this file". Cyanotype says "Move" in the
-       place of "Edge", and Mistak says "the rules refuse move 2... a1: a1 is not empty." The words do not say to check
-       the record, because the player has none. The link leaves the address, and the player's own analysis stays. The
-       check comes before the question "Replace your analysis?" (item 6), so the board never asks for a link or a file
-       that it then refuses.
+       is not legal in its position. Your own analysis is here instead.", or "this file". Cyanotype and Mistak say
+       "Move" in the place of "Edge". Mistak adds the engine's reason: "Move 4 (a1), in turn 2, is not legal in its
+       position: a1 is not empty." The words do not say to check the record, because the player has none. The link
+       leaves the address, and the player's own analysis stays. The check comes before the question "Replace your
+       analysis?" (item 6), so the board never asks for a link or a file that it then refuses.
      - **In a variation,** the board opens with all the rest, and the notice says: "This link has a move that the rules
        do not allow. The board left out that move and the moves after it.", or "This file". Several such variations get
        this one notice. The game that the sender shows is whole, so a refusal of it all would take more than the fault

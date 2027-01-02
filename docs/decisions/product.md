@@ -18231,3 +18231,19 @@ abscls-mwz4j. The rules are in [design 21](../design/21-analysis.md), item 10.
   text worked as before. A number typed in the count's box did not: after a position that the engine had turned down,
   Analyze is off until the number is read, and a button that is off gets no click. The press did nothing in 5 of 6
   tries, and today's code opened the board in 6 of 6.
+
+### Mistak's refusals use the words that the sites share (2027-01-02)
+
+- **A refused move and a false mark `*` name the move as on the two other sites** (abscls-ehmbm): "Move 4 (b1), in turn
+  2, is not legal in its position: b1 is not empty. Check the record from there." Before, Mistak said "the rules refuse
+  move 2... b1: b1 is not empty." The turn is PTN's number before the move.
+- **The engine's reason stays, after a colon.** Each of its reasons tells more than "not legal": the square that is not
+  empty, the game that is over, the stack of the other player. None has more than one sentence. Hedge School and
+  Cyanotype give no reason, so their words stay as they were.
+- **The Import's dialog shows each problem as a whole sentence, on the three sites.** It showed a reader's message with
+  nothing before it, such as "the record has no moves (line 1, column 1)." It makes the first letter a capital, and
+  ends the sentence once (`wholeSentence`). No message starts with a bare square or move, which a capital would change:
+  the readers put the player's own words in quotes.
+- **Two reasons for a position in TPS replace "nothing between two commas"** (abscls-79aje). That text did not read as
+  the end of a sentence, and it was not true for a row with no squares or a comma at a row's end. Now: "a comma must
+  have a square on each side, and an empty square is x", and "one row has no squares".

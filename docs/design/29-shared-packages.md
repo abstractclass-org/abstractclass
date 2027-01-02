@@ -572,8 +572,13 @@ edit in the same commit), so their changes still apply.
   set-up start (`setUpRefusal`, and its three parts for a page that makes "the Analysis board" a link,
   `setUpRefusalParts`). The name of a move in a record's problem is there too (`moveName` in `check.ts`), with
   each site's noun for a move and the move's turn, which each site gives (Hedge School's `moveTurn` in
-  `src/lib/game/record.ts`, Cyanotype's in `src/lib/game/position.ts`). So are the words for a move
-  that the rules refuse (`illegalMoveProblem`). It reads a record in PTN's form too, for a game that gives PTN's
+  `src/lib/game/record.ts`, Cyanotype's in `src/lib/game/position.ts`, and for Mistak PTN's number before the move,
+  `namedMove` in `src/lib/game/record.ts`). So are the words for a move that the rules refuse: `illegalMoveProblem`
+  for a record, and `moveRefused` for the line of a link or a file. A site whose engine gives a reason that a player
+  can read, as Mistak's does, gives it too, and it follows a colon. The readers' messages start in lower case,
+  because most pages put words before them. The Import's dialog shows a message alone, so it makes it a whole
+  sentence (`wholeSentence` in `packages/engine/src/errors.ts`). The package
+  reads a record in PTN's form too, for a game that gives PTN's
   parts (`Notation`'s `ptn`, design 34, "What the sites share"). `packages/analysis/src/turns.ts`: the turns of one
   move, then two, for a game's `turn`, with the mover from the move count (`moverOf`), the last count (`LAST_COUNT`),
   the first count with a given player to move (`countWithMover`), which both board editors use, and the turn of a

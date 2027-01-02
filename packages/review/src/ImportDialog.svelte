@@ -5,6 +5,7 @@
   // wrong), and gives the call that opens them. An analysis file has its own Load. Each site gives its board editor's
   // address, its examples, and the word for its moves in a plain list.
   import { Dialog } from "bits-ui";
+  import { wholeSentence } from "@abstractclass/engine/errors.ts";
   import type { ImportBox } from "@abstractclass/record/record.ts";
   let { open = $bindable(false), editor, positionExample, movesExample, moveWord, onimport }: {
     open?: boolean;
@@ -41,7 +42,7 @@
       const held = (["position", "moves"] as const).filter(b => sent[b].trim());
       const boxes = box && held.includes(box) ? [box] : held;
       // A change of a marked box during the check takes the problem away too: the text that was wrong is gone.
-      if (check === sent && boxes.every(b => texts[b] === sent[b])) problem = { text: message, boxes };
+      if (check === sent && boxes.every(b => texts[b] === sent[b])) problem = { text: wholeSentence(message), boxes };
     } finally {
       if (check === sent) check = null;
     }

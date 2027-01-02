@@ -28,6 +28,7 @@ export function readPosition(text: string): Position | string {
   if (number > Number.MAX_SAFE_INTEGER) return `a position's number of the move must be ${Number.MAX_SAFE_INTEGER} or less`;
   const rows: Stone[][][] = [];
   for (const row of m[1].split(/[/-]/)) {
+    if (!row) return "one row has no squares";
     const squares: Stone[][] = [];
     for (const square of row.split(",")) {
       const run = /^X([1-8])?$/.exec(square);
@@ -35,7 +36,7 @@ export function readPosition(text: string): Position | string {
       else {
         const stack = /^([12]+)([SC])?$/.exec(square);
         if (!stack) return square ? refusedWord(square, "not a square of a position")
-          : "not a square of a position: nothing between two commas";
+          : "a comma must have a square on each side, and an empty square is x";
         squares.push([...stack[1]].map((c, i): Stone => ({
           player: c === "1" ? 1 : 2,
           kind: i < stack[1].length - 1 || !stack[2] ? "flat" : stack[2] === "S" ? "wall" : "capstone",

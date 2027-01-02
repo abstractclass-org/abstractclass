@@ -20,3 +20,16 @@ test("a move that the rules refuse: its name, and what to do", () => {
 test("a refused move of a link's or a file's line: its name, and no record to check", () => {
   assert.equal(moveRefused("Edge", 3, "A10-D9", 3), "Edge 4 (A10-D9), in turn 3, is not legal in its position.");
 });
+
+test("an engine's reason for the refusal: after a colon, before what to do, and its sentence ends once", () => {
+  const move = ["Move", 3, "b1", 2] as const;
+  assert.equal(moveRefused(...move, "b1 is not empty"),
+               "Move 4 (b1), in turn 2, is not legal in its position: b1 is not empty.");
+  assert.equal(illegalMoveProblem(...move, "b1 is not empty"),
+               "Move 4 (b1), in turn 2, is not legal in its position: b1 is not empty. Check the record from there.");
+  assert.equal(illegalMoveProblem(...move, "b1 is not empty. A flat is there."),
+               "Move 4 (b1), in turn 2, is not legal in its position: b1 is not empty. A flat is there. Check the record from there.");
+  // No reason, or an empty one: the words without it
+  assert.equal(moveRefused(...move, ""), moveRefused(...move));
+  assert.equal(illegalMoveProblem(...move), "Move 4 (b1), in turn 2, is not legal in its position. Check the record from there.");
+});

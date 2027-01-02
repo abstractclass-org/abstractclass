@@ -67,7 +67,7 @@ const SITES: Site[] = [{
 }, {
   name: "Mistak", base: MISTAK, skip: async () => (MISTAK ? "" : NO_MISTAK), link: mistakLink, format: "mistak-analysis",
   start: "x5/x5/x5/x5/x5 1 1", game: ["a1", "e5", "c3", "c2", "b3"], bad: "a1", at: 2, other: "d4", after: "b4",
-  why: "the rules refuse move 2... a1: a1 is not empty.",
+  why: "Move 4 (a1), in turn 2, is not legal in its position: a1 is not empty.",
   before: async context => {
     await declineMistakGames(context);
     await keepAll(context, { [MISTAK_ENGINE]: { on: false, gpu: "off" } });

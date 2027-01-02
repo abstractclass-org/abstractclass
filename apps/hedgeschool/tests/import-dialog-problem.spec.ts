@@ -55,7 +55,7 @@ const OF: Record<SiteName, Site> = {
     tag: "TPS", start: "x6/x6/x6/x6/x6/2,1,x4 1 2", legal: "c3", illegal: "a1",
     other: "x6/x6/x6/x6/x6/x6 1 1", unreached: "x5/x5/x5/x5/1,1,x3 1 2",
     unread: "Mistak cannot open this position: a position must look like x5/x5/x5/x5/x5 1 1.",
-    unreadTag: 'the TPS tag "not a position": a position must look like x5/x5/x5/x5/x5 1 1 (line 1, column 1).',
+    unreadTag: 'The TPS tag "not a position": a position must look like x5/x5/x5/x5/x5 1 1 (line 1, column 1).',
   },
 };
 
