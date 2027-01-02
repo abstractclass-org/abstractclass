@@ -103,7 +103,7 @@ const DATE = /\b20\d\d-\d\d-\d\d\b/;
  *  entries, each with the line to write in its place. An entry is a heading that holds a date, and the log's level is
  *  the one that most of its entries not in `added` have. A deeper heading with no date is a part of an entry and
  *  passes. One above the entries' level never does, as it ends the entry before it. The log's title (its first heading,
- *  of level 1) has no entry's level. A log with no entry yet refuses nothing. */
+ *  of level 1) is no entry, and passes. A log with no entry yet refuses nothing. */
 export function offLevel(text, added) {
   const headings = prose(text).flatMap((line, i) => {
     const marks = line.match(HEADING)?.[1];
@@ -166,7 +166,7 @@ if (import.meta.main) {
   const files = addedLines(diff);
   let count = 0;
   let refused = 0;
-  let levels = 0;
+  let offLevels = 0;
   let named = 0;
   for (const [path, added] of files) {
     count += added.size;
@@ -184,21 +184,21 @@ if (import.meta.main) {
     for (const { line, level, own, write } of headed ? offLevel(text, added) : []) {
       console.log(`${path}:${line}: a heading of level ${level}, where the file's entries have level ${own} `
         + `(a part of an entry: a deeper level, and no date). Write: ${write}`);
-      levels++;
+      offLevels++;
     }
   }
   const range = staged ? "the staged changes" : `${from}..${to}`;
   const faults = [
     refused && [`${refused} added lines over ${WIDTH} characters`, `wrap the lines at ${WIDTH} characters`],
-    levels && [`${levels} added headings of another level than their log's entries`, "write each heading as shown"],
+    offLevels && [`${offLevels} added headings of another level than their log's entries`, "write each heading as shown"],
   ].filter(Boolean);
+  if (named) console.log(`doc-widths: wrap the ${named} comment lines above in a next commit: they refuse nothing here`);
   if (faults.length) {
     const cure = faults.map(([, how]) => how).join(" and ");
     console.log(`doc-widths: FAIL ${faults.map(([what]) => what).join(" and ")} in ${range}`);
     console.log(staged ? `doc-widths: no commit. ${cure[0].toUpperCase()}${cure.slice(1)}, stage them, then commit again.`
       : `doc-widths: ${cure}, and commit them.`);
   } else if (!staged) {
-    if (named) console.log(`doc-widths: wrap the ${named} comment lines above in a next commit: they refuse nothing here`);
     console.log(`doc-widths: PASS ${count} added lines in ${files.size} files of Markdown and code in ${range}`);
   }
   process.exit(faults.length ? 1 : 0);

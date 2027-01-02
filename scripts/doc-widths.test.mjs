@@ -230,6 +230,9 @@ test("a wide comment is refused in the index and in a range, and a moved file's 
     git("add", ".");
     git("commit", "-q", "-m", "a document");
     assert.equal(run(["HEAD~"], github).status, 1);
+    const both = run(["HEAD~2"], github); // a refusal beside them keeps the note on the comment lines
+    assert.equal(both.status, 1);
+    assert.match(both.stdout, /wrap the 1 comment lines above in a next commit: they refuse nothing here\ndoc-widths: FAIL 1 /);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

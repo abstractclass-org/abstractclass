@@ -85,7 +85,8 @@ learn one, and remove a note when it stops being true. The work itself is in bea
   comment after code on its line do not count, and the workflow Documents names such a line but does not refuse it.
 - **Each entry of a decision log has the log's heading level.** The same hook, command and workflow refuse an added
   heading in `docs/decisions/*.md` that has another level than the log's entries, and print the line to write. An
-  entry is a heading with a date. A part of an entry may have a deeper heading, with no date in it.
+  entry is a heading with a date. A part of an entry may have a deeper heading, with no date in it, and never a higher
+  one.
 - **Each block of the owner's steps is complete.** Start each block of steps that the owner follows with its marker:
   a paragraph in bold that starts with the words "The owner's steps" (as in docs/hosting.md, section 5), or a heading
   that holds "owner's steps". Each step names its URL, its clicks (the menu words in bold, as the page shows them) and
