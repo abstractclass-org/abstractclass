@@ -112,9 +112,12 @@ test.describe("Hedge School: the board on a touch screen", () => {
     });
   }
 
-  /** The editor's board, and its 361 points. */
+  /** The editor's board, and its 361 points. They are in the prerendered page too, where a tap does nothing, and the
+   *  engine's first drawing takes a ghost edge away until the pointer moves. So wait for that answer, which turns
+   *  "Analyze" on. */
   async function openEditor(page: Page) {
     await page.goto("/editor");
+    await expect(page.getByRole("button", { name: "Analyze", exact: true })).toBeEnabled({ timeout: 120_000 });
     const points = page.locator("svg.board circle.hit");
     await expect(points).toHaveCount(361, { timeout: 30_000 });
     return points;
