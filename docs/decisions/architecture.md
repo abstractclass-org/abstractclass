@@ -1619,3 +1619,21 @@ from its review for four such lines.
 - **Where it refuses:** the pre-commit hook, and the light checks of a branch (planning's `scripts/sites-checks`), which
   ran this script on the branch's range before. The workflow Documents names the lines and stays green, because its
   range is on `dev` already and can hold a branch from before the rule.
+
+### The width check refuses a log's entry of another heading level (2027-01-02)
+
+abscls-x2dd.137. `scripts/doc-widths.mjs` refuses an added heading in `docs/decisions/*.md` that has another level than
+the log's entries, and prints the line to write. Three commits gave an entry of `product.md` the heading `##` in place
+of `###`, two on 2026-12-29 and one on 2027-01-01. Later commits mended them.
+
+- **An entry is a heading with a date in it.** Each of the 667 entries has one, two of them not at the end. The log's
+  level is the one that most of its entries not in the commit have.
+- **A part of an entry** may have a deeper heading, with no date in it. No log has one today. A heading above the
+  entries' level is refused with a date or without, because it ends the entry before it. The log's title may change, and
+  a log with no entry yet refuses nothing.
+- **What another level costs:** nothing stops. `rebase-dev` looks for an entry that is there twice, and for one with no
+  text, in `###` headings alone, so it is silent about a `##` entry. `decision-log-merge` compares whole heading lines,
+  so it joins an entry with `##` and its mended copy with `###` as two entries.
+- **Measured on the 200 commits of `dev` before it that touch a log:** it refuses the three entries above and nothing
+  else. On a commit that adds an entry to `product.md` (1.6 MB), the check takes 137 ms, and 95 ms before (the medians
+  of 20 runs each, in turn).

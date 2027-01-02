@@ -1,6 +1,7 @@
 # The documents wrap at 120 characters (docs/working-notes.md): on each push to dev, an added line over 120 in a
-# Markdown file of the pushed range fails the run. What counts is in scripts/doc-widths.mjs. Its own workflow, with no
-# cancel, so that the range of every push is checked: a run of Tests is about the commit, this one is about the range.
+# Markdown file of the pushed range fails the run, and so does a decision log's entry of another heading level than the
+# log's others. What counts is in scripts/doc-widths.mjs. Its own workflow, with no cancel, so that the range of every
+# push is checked: a run of Tests is about the commit, this one is about the range.
 # Beside it, the tests of the check and of the other root scripts. The tests of the three hooks (.githooks/) run in
 # Tests (tests.yml, the job "test (long)"), before a branch's merge. Each push to dev has them too: from its own Tests,
 # or from the green run of its commit that covers it.

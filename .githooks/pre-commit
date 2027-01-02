@@ -15,8 +15,9 @@
 #
 # The widths of the documents and of the code's comments (docs/working-notes.md): an added line over 120 characters in a
 # staged Markdown file, or an added comment line over it in code, stops the commit, as the workflow Documents (a
-# document) and planning's sites-checks (both) would later. What counts is in scripts/doc-widths.mjs. A shell with no
-# node skips this check.
+# document) and planning's sites-checks (both) would later. What counts is in scripts/doc-widths.mjs. It also refuses an
+# added entry of a decision log (docs/decisions/*.md) whose heading has another level than the log's other entries. A
+# shell with no node skips this check.
 #
 # The conflict markers: no line that a commit adds to a text file of any kind starts at its first column with seven <, |
 # or > and then a blank, or is seven < or > (abscls-r21do). A line of seven = or | is named beside them, and passes

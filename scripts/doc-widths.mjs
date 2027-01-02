@@ -10,9 +10,11 @@
 // A file whose first line says "do not edit" is generated: its comments do not count.
 // On GitHub, a range's comment lines are named and refuse nothing: the range is on dev already, and it can hold a
 // branch from before the rule of the comments. The hook and sites-checks refuse them before the push.
+// In a decision log (docs/decisions/*.md) it also refuses an added heading of another level than the log's entries,
+// with the line to write (offLevel()). This rule is for this repository's logs alone.
 // scripts/owner-steps.mjs imports `prose` and `LINK_TARGET` from here. Import no file of the repository here:
 // scripts/pre-commit.test.sh copies this file alone. The planning repository's .githooks/pre-commit has Markdown's
-// rules in sh, for engines/: change it with them.
+// rules of the widths in sh, for engines/: change it with them.
 // Tests: node --test "scripts/*.test.mjs"
 import { execFileSync } from "node:child_process";
 
@@ -89,6 +91,34 @@ export function overlong(text, added, read = prose) {
   return found;
 }
 
+/** The decision logs, whose entries have one level each. */
+const LOG = /^docs\/decisions\/[^/]+\.md$/;
+
+const HEADING = /^ {0,3}(#{1,6})(?=\s|$)/;
+const DATE = /\b20\d\d-\d\d-\d\d\b/;
+
+/** The added headings (`added`: their lines' numbers from 1) of a decision log that have another level than its
+ *  entries, each with the line to write in its place. An entry is a heading that holds a date, and the log's level is
+ *  the one that most of its entries not in `added` have. A deeper heading with no date is a part of an entry and
+ *  passes. One above the entries' level never does, as it ends the entry before it. The log's title (its first heading,
+ *  of level 1) has no entry's level. A log with no entry yet refuses nothing. */
+export function offLevel(text, added) {
+  const headings = prose(text).flatMap((line, i) => {
+    const marks = line.match(HEADING)?.[1];
+    return marks ? [{ line: i + 1, level: marks.length, text: line, entry: DATE.test(line) }] : [];
+  });
+  if (headings[0]?.level === 1) headings.shift();
+  const counts = new Map();
+  for (const { line, level, entry } of headings) {
+    if (entry && !added.has(line)) counts.set(level, (counts.get(level) ?? 0) + 1);
+  }
+  if (!counts.size) return [];
+  const own = [...counts].reduce((most, next) => (next[1] > most[1] ? next : most))[0];
+  return headings
+    .filter(({ line, level, entry }) => added.has(line) && (level < own || (level > own && entry)))
+    .map(({ line, level, text }) => ({ line, level, own, write: text.replace(HEADING, "#".repeat(own)) }));
+}
+
 /** Each file's added lines (their text by their number from 1), from `git diff --unified=0 --no-prefix`. A `+++` line
  *  names the file only in the header between `diff --git` and the first hunk: in a hunk, it is an added line that
  *  starts with `++`. Git ends a path that has a space with a tab. */
@@ -134,26 +164,45 @@ if (import.meta.main) {
   const files = addedLines(diff);
   let count = 0;
   let refused = 0;
+  let levels = 0;
   let named = 0;
   for (const [path, added] of files) {
     count += added.size;
-    if (![...added.values()].some(line => chars(line) > WIDTH)) continue; // no git for a file with no long line
+    const wide = [...added.values()].some(line => chars(line) > WIDTH);
+    const headed = LOG.test(path) && [...added.values()].some(line => HEADING.test(line));
+    if (!wide && !headed) continue; // no git for a file with nothing to read
+    const text = git("show", staged ? `:${path}` : `${to}:${path}`);
     const markdown = path.endsWith(".md");
     const read = markdown ? prose : text => comments(text, path);
-    for (const { line, chars: n } of overlong(git("show", staged ? `:${path}` : `${to}:${path}`), added, read)) {
+    for (const { line, chars: n } of wide ? overlong(text, added, read) : []) {
       console.log(`${path}:${line}: ${n} characters (at most ${WIDTH})${markdown ? "" : " in a comment"}`);
       if (markdown || staged || !process.env.GITHUB_ACTIONS) refused++;
       else named++;
     }
+    for (const { line, level, own, write } of headed ? offLevel(text, added) : []) {
+      console.log(`${path}:${line}: a heading of level ${level}, where the file's entries have level ${own}. Write: ${write}`);
+      levels++;
+    }
   }
   const range = staged ? "the staged changes" : `${from}..${to}`;
-  if (refused) {
-    console.log(`doc-widths: FAIL ${refused} added lines over ${WIDTH} characters in ${range}`);
-    console.log(staged ? `doc-widths: no commit. Wrap the lines at ${WIDTH} characters, stage them, then commit again.`
-      : `doc-widths: wrap the lines at ${WIDTH} characters, and commit them.`);
+  if (refused || levels) {
+    const faults = [];
+    const cures = [];
+    if (refused) {
+      faults.push(`${refused} added lines over ${WIDTH} characters`);
+      cures.push(`wrap the lines at ${WIDTH} characters`);
+    }
+    if (levels) {
+      faults.push(`${levels} added headings of another level than their log's entries`);
+      cures.push("write each heading as shown");
+    }
+    const cure = cures.join(" and ");
+    console.log(`doc-widths: FAIL ${faults.join(" and ")} in ${range}`);
+    console.log(staged ? `doc-widths: no commit. ${cure[0].toUpperCase()}${cure.slice(1)}, stage them, then commit again.`
+      : `doc-widths: ${cure}, and commit them.`);
   } else if (!staged) {
     if (named) console.log(`doc-widths: wrap the ${named} comment lines above in a next commit: they refuse nothing here`);
     console.log(`doc-widths: PASS ${count} added lines in ${files.size} files of Markdown and code in ${range}`);
   }
-  process.exit(refused ? 1 : 0);
+  process.exit(refused || levels ? 1 : 0);
 }

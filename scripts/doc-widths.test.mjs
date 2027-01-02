@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync, execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { addedLines, chars, comments, overlong, WIDTH } from "./doc-widths.mjs";
+import { addedLines, chars, comments, offLevel, overlong, WIDTH } from "./doc-widths.mjs";
 
 const long = (n, word = "a") => Array.from({ length: n }, () => word).join(" ");
 
@@ -224,6 +224,99 @@ test("a wide comment is refused in the index and in a range, and a moved file's 
     git("add", ".");
     git("commit", "-q", "-m", "a document");
     assert.equal(run(["HEAD~"], github).status, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+/** A decision log with two entries, then the lines given: what offLevel() refuses of these, as [its line, the line to
+ *  write]. */
+const LOG = ["# The product", "", "### One (2026-10-09)", "", "Text.", "", "### 2026-10-26: two (abscls-ceau)", ""];
+const offIn = (lines, log = LOG) =>
+  offLevel([...log, ...lines].join("\n"), new Set(lines.map((_, i) => log.length + i + 1)))
+    .map(({ line, write }) => [line - log.length, write]);
+
+test("an entry of another level than the log's others is refused, with the line to write", () => {
+  assert.deepEqual(offIn(["## Three (2027-01-01)"]), [[1, "### Three (2027-01-01)"]]);
+  assert.deepEqual(offIn(["# Three (2027-01-01)"]), [[1, "### Three (2027-01-01)"]]);
+  assert.deepEqual(offIn(["#### Three (2027-01-01)"]), [[1, "### Three (2027-01-01)"]]);
+  assert.deepEqual(offIn(["## 2027-01-01: three (abscls-ceau)"]), [[1, "### 2027-01-01: three (abscls-ceau)"]]);
+  assert.deepEqual(offIn(["## Three (2027-01-01, abscls-ceau)\r"]), [[1, "### Three (2027-01-01, abscls-ceau)"]]);
+  assert.deepEqual(offIn(["### Three (2027-01-01)", "", "## Four (2027-01-02)"]), [[3, "### Four (2027-01-02)"]]);
+});
+
+test("a heading above the entries' level is refused with no date too: it would end the entry", () => {
+  assert.deepEqual(offIn(["## Three"]), [[1, "### Three"]]);
+});
+
+test("an entry of the log's level passes, and so does a part of one: a deeper heading with no date", () => {
+  assert.deepEqual(offIn(["### Three (2027-01-01)", "", "#### What was measured", "", "##### On Linux"]), []);
+  assert.deepEqual(offIn(["### Three"]), []);
+});
+
+test("a line that is no heading passes", () => {
+  assert.deepEqual(offIn(["#2 of the list (2027-01-01)", "```md", "## Three (2027-01-01)", "```", "    ## a (2027-01-01)"]), []);
+});
+
+test("the log's title may change, and a second one is refused", () => {
+  const text = LOG.join("\n");
+  assert.deepEqual(offLevel(text, new Set([1])), []);
+  assert.deepEqual(offLevel("# The site (2027-01-01)\n" + text, new Set([1])), []);
+  assert.deepEqual(offLevel("# The site\n" + text, new Set([2])), [{ line: 2, level: 1, own: 3, write: "### The product" }]);
+});
+
+test("a log with no entry yet takes its first ones at any level", () => {
+  for (const log of [[], ["# The product", ""], ["# Open items", "", "## Topics", ""]]) {
+    assert.deepEqual(offIn(["## One (2027-01-01)", "### Two (2027-01-01)"], log), [], log.join("|"));
+  }
+});
+
+test("one old entry of another level does not set the log's level", () => {
+  const log = ["# The product", "## Old (2026-10-09)", ...LOG.slice(2)];
+  assert.deepEqual(offIn(["### Three (2027-01-01)", "## Four (2027-01-01)"], log), [[2, "### Four (2027-01-01)"]]);
+});
+
+test("the level counts in docs/decisions alone, in the index and in a range, on GitHub too", () => {
+  const dir = mkdtempSync(join(tmpdir(), "doc-widths-"));
+  const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir });
+  const run = (args, env = {}) =>
+    spawnSync(process.execPath, [fileURLToPath(new URL("./doc-widths.mjs", import.meta.url)), ...args],
+      { cwd: dir, encoding: "utf8", env: { ...process.env, GITHUB_ACTIONS: "", ...env } });
+  const write = (...more) => {
+    for (const path of ["docs/decisions/product.md", "docs/a.md", "games/a/docs/decisions/a.md"]) {
+      writeFileSync(join(dir, path), [...LOG, ...more].join("\n") + "\n");
+    }
+    git("add", ".");
+  };
+  const said = /^docs\/decisions\/product\.md:9: a heading of level 2, where the file's entries have level 3\. Write: ### Three \(2027-01-01\)$/m;
+  try {
+    git("init", "-q");
+    git("config", "core.hooksPath", "none"); // not the machine's own hooks
+    for (const path of ["docs/decisions", "games/a/docs/decisions"]) mkdirSync(join(dir, path), { recursive: true });
+    write();
+    git("commit", "-q", "-m", "old");
+
+    write("## Three (2027-01-01)");
+    const staged = run(["--staged"]);
+    assert.equal(staged.status, 1);
+    assert.match(staged.stdout, said);
+    assert.match(staged.stdout, /^doc-widths: FAIL 1 added headings of another level than their log's entries in the staged/m);
+    assert.match(staged.stdout, /no commit\. Write each heading as shown/);
+    assert.equal(staged.stdout.match(/a heading of level/g).length, 1);
+    git("commit", "-q", "-m", "three");
+    for (const env of [{}, { GITHUB_ACTIONS: "true" }]) {
+      const range = run(["HEAD~"], env);
+      assert.equal(range.status, 1);
+      assert.match(range.stdout, said);
+    }
+
+    write("## Three (2027-01-01)", "", long(70));
+    assert.match(run(["HEAD~"]).stdout, /FAIL 1 added headings/); // the range's end, not the index
+    git("commit", "-q", "-m", "a wide line");
+    assert.match(run(["HEAD~2"]).stdout, /FAIL 3 added lines over 120 characters and 1 added headings of another level/);
+
+    write("### Three (2027-01-01)");
+    assert.deepEqual([run(["--staged"]).status, run(["--staged"]).stdout], [0, ""]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

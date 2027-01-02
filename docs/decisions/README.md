@@ -8,7 +8,8 @@ What is still to do and what is in flight are in beads (label `site`). When an i
 result here, in the file whose topic fits.
 
 Add a new entry at the end of the file whose topic fits. Give it a `###` heading with the date. Each file's `###`
-headings list its entries, oldest first, and GitHub shows them as the file's outline.
+headings list its entries, oldest first, and GitHub shows them as the file's outline. The pre-commit hook refuses an
+entry of another level ([../working-notes.md](../working-notes.md)).
 
 The topic files merge by union (`.gitattributes`): when two branches each add an entry at a file's end, a merge or a
 rebase keeps both entries, with no conflict. Union fits only a file that grows by new entries at its end. Two edits
