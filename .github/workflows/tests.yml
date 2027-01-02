@@ -112,11 +112,11 @@ jobs:
   # file layout.spec.ts and not a file such as review-layout.spec.ts. A file filter in one part and --grep-invert in
   # another could lose a case that neither selects.
   #
-  # The time limit of 75. In the 8 newest full green runs of dev, all of 2026-12-27, the jobs took 44 to 53 minutes
-  # ("other", the longest part), 41 to 45 ("layout") and 32 to 44 ("long"), with 1 to 5 of them for the steps beside the
-  # tests. The two live reviews (cyanotype-live-review.spec.ts and mistak-live-review.spec.ts), both in "long", take 1
-  # to 3 minutes each and stop at 12, so one that stops there adds about 11: about 55. An install that needs all of its
-  # two tries adds 14 at most: 69 for "long", and 67 for "other". A job that reaches its limit
+  # The time limit of 90. In the 14 full green runs of 2027-01-01 and 01-02, the jobs took 50 to 68 minutes ("other",
+  # the longest part), 39 to 47 ("layout") and 33 to 48 ("long"), with 1 to 7 of them for the steps beside the tests.
+  # The two live reviews (cyanotype-live-review.spec.ts and mistak-live-review.spec.ts), both in "long", take 1 to 3
+  # minutes each and stop at 12, so one that stops there adds about 11: about 59. An install that needs all of its two
+  # tries adds 14 at most: 73 for "long", and 82 for "other". A job that reaches its limit
   # ends as cancelled, without the failures' screenshots, and CI's run decides a merge. The WebKit cases (the load
   # notice's, engine-leave.spec.ts and site-leave.spec.ts) run in the job test-webkit (abscls-xu4u), so a slow install
   # of WebKit's system packages cannot stop the Chromium tests.
@@ -125,7 +125,7 @@ jobs:
     needs: after-deploy
     if: ${{ !cancelled() && !needs.after-deploy.outputs.covered }}
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -417,15 +417,15 @@ jobs:
   # @partner-build, by the (?!...) at the start of its pattern: they run on Linux alone, where "test (long)" makes their
   # builds.
   #
-  # The limit of 75: in the 8 newest full green runs of dev, all of 2026-12-27, the jobs took 44 to 59 minutes ("other",
-  # the longest part), 43 to 45 ("layout") and 27 to 39 ("long"), with about 2 of them for the steps beside the tests.
-  # The largest rerun (MAX_RERUN in scripts/fault-rerun.mjs) adds up to about 9: about 68 for "other".
+  # The limit of 90: in the 14 full green runs of 2027-01-01 and 01-02, the jobs took 51 to 70 minutes ("other", the
+  # longest part), 43 to 47 ("layout") and 27 to 42 ("long"), with about 2 of them for the steps beside the tests. The
+  # largest rerun (MAX_RERUN in scripts/fault-rerun.mjs) adds up to about 9: about 79 for "other".
   test-windows:
     name: test-windows (${{ matrix.part }})
     needs: after-deploy
     if: ${{ !cancelled() && !needs.after-deploy.outputs.covered }}
     runs-on: windows-latest
-    timeout-minutes: 75
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
